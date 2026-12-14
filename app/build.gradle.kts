@@ -38,7 +38,7 @@ android {
         create("customer") {
             dimension = "audience"
             applicationId = "com.najakat.express.customer"
-            resValue("string", "app_name", "Najakat Express")
+            resValue("string", "app_name", "Najakat Express Customer")
             buildConfigField("String", "APP_ROLE", "\"customer\"")
         }
     }
