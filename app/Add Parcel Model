@@ -1,0 +1,21 @@
+package com.najakat.express
+
+object OwnerMenu {
+    val items = listOf(
+        "Dashboard",
+        "Customer Management",
+        "Seller Management",
+        "Delivery Partner Management",
+        "Parcel Management",
+        "Booking Management",
+        "Tracking Management",
+        "Payments & Reports",
+        "Complaints",
+        "Service Areas",
+        "Delivery Rates",
+        "AI Manager",
+        "Settings",
+        "Security",
+        "Business Reports"
+    )
+}
