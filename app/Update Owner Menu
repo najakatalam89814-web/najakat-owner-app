@@ -1,0 +1,10 @@
+package com.najakat.express
+
+data class OwnerSecurity(
+    val twoFactorEnabled: Boolean = true,
+    val biometricEnabled: Boolean = true,
+    val loginAlertEnabled: Boolean = true,
+    val sessionTimeoutMinutes: Int = 15,
+    val auditLogEnabled: Boolean = true,
+    val ownerApprovalRequired: Boolean = true
+)
