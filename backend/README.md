@@ -93,3 +93,8 @@ This prepares a deployable container, but it does not deploy the service or prov
 - `POST /api/v1/parcels/:trackingId/delivery-confirmation` is restricted to the Delivery Partner assigned to that parcel. Its JSON body is `{"otp":"123456"}`. A successful match marks the parcel `DELIVERED`, records the parcel event and audit log, and consumes the OTP.
 - OTPs expire after 10 minutes, allow at most five incorrect attempts, and cannot be reused. Public tracking and Delivery Partner parcel details never return the OTP.
 - SMS/WhatsApp delivery is not connected yet. Until an approved messaging provider is integrated and tested, the Owner must securely pass the OTP to the receiver; do not treat this as automated customer notification.
+
+
+### Hub receipt and dispatch scanning
+
+The Owner or the Delivery Partner assigned to a parcel can submit a hub scan using `POST /api/v1/parcels/:trackingId/hub-scan`. The request requires `scanType` (`HUB_RECEIVED` or `HUB_DISPATCHED`), `hubName`, measured `weightKg`, and `packageCondition` (`GOOD`, `DAMAGED`, or `REPACK_REQUIRED`). A Delivery Partner can scan only parcels assigned to their own account. The parcel must first be in `PICKED_UP` state to be received at the hub; dispatch is allowed only after a recorded receipt scan and only when the package condition is `GOOD`. Each accepted scan writes a hub scan record, parcel event and audit entry. A separate hub-staff account/role has not been introduced; hub scans currently use Owner or assigned Delivery Partner accounts.
