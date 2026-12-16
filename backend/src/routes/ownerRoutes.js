@@ -38,6 +38,17 @@ const pricingSuggestionSchema = z.object({
   distanceKm: z.number().finite().min(0).max(10000),
 }).strict();
 
+const approvalStatusSchema = z.object({
+  status: z.enum(["APPROVED", "REJECTED", "SUSPENDED"]),
+  note: z.string().trim().max(300).optional(),
+}).strict();
+
+const approvalListSchema = z.object({
+  status: z.enum(["PENDING", "APPROVED", "REJECTED", "SUSPENDED"]).default("PENDING"),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  offset: z.coerce.number().int().min(0).max(100000).default(0),
+}).strict();
+
 const assignmentSchema = z.object({
   deliveryPartnerId: z.number().int().positive(),
 }).strict();
@@ -123,6 +134,170 @@ function writeAudit({ actorId, action, parcelId, details, ip }) {
     "INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details_json, ip_address) VALUES (?, ?, 'PARCEL', ?, ?, ?)",
   ).run(actorId, action, String(parcelId), JSON.stringify(details), ip);
 }
+
+router.get(
+  "/approvals",
+  requireAuth,
+  allowRoles(USER_ROLES.OWNER),
+  (req, res) => {
+    const parsed = approvalListSchema.safeParse(req.query);
+    if (!parsed.success) {
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({
+        success: false,
+        message: "Invalid approval filters.",
+      });
+    }
+
+    const { status, limit, offset } = parsed.data;
+    const sellers = db.prepare(`
+      SELECT u.id AS user_id, u.full_name, u.phone, u.is_active,
+             p.business_name, p.pickup_address, p.service_area,
+             p.approval_status, p.created_at
+      FROM seller_profiles p
+      JOIN users u ON u.id = p.user_id
+      WHERE p.approval_status = ?
+      ORDER BY p.id ASC
+      LIMIT ? OFFSET ?
+    `).all(status, limit, offset);
+    const deliveryPartners = db.prepare(`
+      SELECT u.id AS user_id, u.full_name, u.phone, u.is_active,
+             p.vehicle_type, p.vehicle_number, p.service_area,
+             p.approval_status, p.created_at
+      FROM delivery_profiles p
+      JOIN users u ON u.id = p.user_id
+      WHERE p.approval_status = ?
+      ORDER BY p.id ASC
+      LIMIT ? OFFSET ?
+    `).all(status, limit, offset);
+
+    const sellerTotal = db.prepare(
+      "SELECT COUNT(*) AS count FROM seller_profiles WHERE approval_status = ?",
+    ).get(status).count;
+    const deliveryTotal = db.prepare(
+      "SELECT COUNT(*) AS count FROM delivery_profiles WHERE approval_status = ?",
+    ).get(status).count;
+
+    return res.status(HTTP_STATUS.OK).json({
+      success: true,
+      filter: { status },
+      sellers,
+      deliveryPartners,
+      pagination: {
+        limit,
+        offset,
+        sellersTotal: sellerTotal,
+        deliveryPartnersTotal: deliveryTotal,
+      },
+    });
+  },
+);
+
+function setProfileApproval({ profileTable, entityType, userId, status, note, actorId, ip }) {
+  const update = db.transaction(() => {
+    const profile = db.prepare(
+      `SELECT id FROM ${profileTable} WHERE user_id = ?`,
+    ).get(userId);
+    if (!profile) return false;
+
+    db.prepare(`
+      UPDATE ${profileTable}
+      SET approval_status = ?,
+          approved_by = CASE WHEN ? = 'APPROVED' THEN ? ELSE NULL END,
+          approved_at = CASE WHEN ? = 'APPROVED' THEN datetime('now') ELSE NULL END,
+          updated_at = datetime('now')
+      WHERE user_id = ?
+    `).run(status, status, actorId, status, userId);
+
+    db.prepare(
+      "INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details_json, ip_address) VALUES (?, ?, ?, ?, ?, ?)",
+    ).run(
+      actorId,
+      `${entityType}_${status}`,
+      entityType,
+      String(userId),
+      JSON.stringify({ status, note: note || null }),
+      ip,
+    );
+    return true;
+  });
+  return update();
+}
+
+router.patch(
+  "/sellers/:userId/approval",
+  requireAuth,
+  allowRoles(USER_ROLES.OWNER),
+  (req, res) => {
+    const userId = z.coerce.number().int().positive().safeParse(req.params.userId);
+    const parsed = approvalStatusSchema.safeParse(req.body);
+    if (!userId.success || !parsed.success) {
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({
+        success: false,
+        message: "A valid Seller ID and approval status are required.",
+      });
+    }
+    const exists = db.prepare(
+      "SELECT id FROM users WHERE id = ? AND role = 'SELLER'",
+    ).get(userId.data);
+    if (!exists || !setProfileApproval({
+      profileTable: "seller_profiles",
+      entityType: "SELLER",
+      userId: userId.data,
+      status: parsed.data.status,
+      note: parsed.data.note,
+      actorId: req.auth.userId,
+      ip: req.ip,
+    })) {
+      return res.status(HTTP_STATUS.NOT_FOUND).json({
+        success: false,
+        message: "Seller profile not found.",
+      });
+    }
+    return res.status(HTTP_STATUS.OK).json({
+      success: true,
+      userId: userId.data,
+      approvalStatus: parsed.data.status,
+    });
+  },
+);
+
+router.patch(
+  "/delivery-partners/:userId/approval",
+  requireAuth,
+  allowRoles(USER_ROLES.OWNER),
+  (req, res) => {
+    const userId = z.coerce.number().int().positive().safeParse(req.params.userId);
+    const parsed = approvalStatusSchema.safeParse(req.body);
+    if (!userId.success || !parsed.success) {
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({
+        success: false,
+        message: "A valid Delivery Partner ID and approval status are required.",
+      });
+    }
+    const exists = db.prepare(
+      "SELECT id FROM users WHERE id = ? AND role = 'DELIVERY'",
+    ).get(userId.data);
+    if (!exists || !setProfileApproval({
+      profileTable: "delivery_profiles",
+      entityType: "DELIVERY_PARTNER",
+      userId: userId.data,
+      status: parsed.data.status,
+      note: parsed.data.note,
+      actorId: req.auth.userId,
+      ip: req.ip,
+    })) {
+      return res.status(HTTP_STATUS.NOT_FOUND).json({
+        success: false,
+        message: "Delivery Partner profile not found.",
+      });
+    }
+    return res.status(HTTP_STATUS.OK).json({
+      success: true,
+      userId: userId.data,
+      approvalStatus: parsed.data.status,
+    });
+  },
+);
 
 router.get(
   "/pricing-tariff",
