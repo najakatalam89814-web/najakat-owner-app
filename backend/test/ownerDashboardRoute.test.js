@@ -21,6 +21,20 @@ const customerId = Number(db.prepare(
   "INSERT INTO users (full_name, phone, role) VALUES ('API Customer', '9000000002', 'CUSTOMER')",
 ).run().lastInsertRowid);
 
+const sellerId = Number(db.prepare(
+  "INSERT INTO users (full_name, phone, role) VALUES ('Pending Seller', '9000000004', 'SELLER')",
+).run().lastInsertRowid);
+db.prepare(
+  "INSERT INTO seller_profiles (user_id, business_name, pickup_address, service_area) VALUES (?, 'Home Seller', 'Kasba, Purnia', 'Kasba')",
+).run(sellerId);
+
+const deliveryId = Number(db.prepare(
+  "INSERT INTO users (full_name, phone, role) VALUES ('Pending Delivery', '9000000005', 'DELIVERY')",
+).run().lastInsertRowid);
+db.prepare(
+  "INSERT INTO delivery_profiles (user_id, vehicle_type, vehicle_number, service_area) VALUES (?, 'BIKE', 'BR-11-TEST', 'Kasba')",
+).run(deliveryId);
+
 const inactiveId = Number(db.prepare(
   "INSERT INTO users (full_name, phone, role, is_active) VALUES ('Inactive Customer', '9000000003', 'CUSTOMER', 0)",
 ).run().lastInsertRowid);
@@ -104,6 +118,71 @@ test("Owner audit log rejects authenticated non-Owner roles", async () => {
     headers: { Authorization: `Bearer ${tokenFor(customerId, "CUSTOMER")}` },
   });
   assert.equal(response.status, 403);
+});
+
+test("Owner can list pending Seller and Delivery approvals", async () => {
+  const response = await fetch(`${baseUrl}/api/v1/owner/approvals?status=PENDING`, {
+    headers: { Authorization: `Bearer ${tokenFor(ownerId, "OWNER")}` },
+  });
+  const body = await response.json();
+
+  assert.equal(response.status, 200);
+  assert.equal(body.success, true);
+  assert.equal(body.sellers.length, 1);
+  assert.equal(body.sellers[0].user_id, sellerId);
+  assert.equal(body.deliveryPartners.length, 1);
+  assert.equal(body.deliveryPartners[0].user_id, deliveryId);
+});
+
+test("Owner can approve Seller and Delivery Partner profiles with audit records", async () => {
+  const sellerResponse = await fetch(`${baseUrl}/api/v1/owner/sellers/${sellerId}/approval`, {
+    method: "PATCH",
+    headers: {
+      Authorization: `Bearer ${tokenFor(ownerId, "OWNER")}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ status: "APPROVED", note: "Documents checked" }),
+  });
+  assert.equal(sellerResponse.status, 200);
+  assert.equal(db.prepare("SELECT approval_status FROM seller_profiles WHERE user_id = ?").get(sellerId).approval_status, "APPROVED");
+
+  const deliveryResponse = await fetch(`${baseUrl}/api/v1/owner/delivery-partners/${deliveryId}/approval`, {
+    method: "PATCH",
+    headers: {
+      Authorization: `Bearer ${tokenFor(ownerId, "OWNER")}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ status: "APPROVED" }),
+  });
+  assert.equal(deliveryResponse.status, 200);
+  assert.equal(db.prepare("SELECT approval_status FROM delivery_profiles WHERE user_id = ?").get(deliveryId).approval_status, "APPROVED");
+
+  const auditCount = db.prepare(
+    "SELECT COUNT(*) AS count FROM audit_logs WHERE action IN ('SELLER_APPROVED', 'DELIVERY_PARTNER_APPROVED')",
+  ).get().count;
+  assert.equal(auditCount, 2);
+});
+
+test("Owner approval APIs reject non-Owner roles and invalid states", async () => {
+  const denied = await fetch(`${baseUrl}/api/v1/owner/sellers/${sellerId}/approval`, {
+    method: "PATCH",
+    headers: {
+      Authorization: `Bearer ${tokenFor(customerId, "CUSTOMER")}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ status: "APPROVED" }),
+  });
+  assert.equal(denied.status, 403);
+
+  const invalid = await fetch(`${baseUrl}/api/v1/owner/sellers/${sellerId}/approval`, {
+    method: "PATCH",
+    headers: {
+      Authorization: `Bearer ${tokenFor(ownerId, "OWNER")}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ status: "MAYBE" }),
+  });
+  assert.equal(invalid.status, 400);
 });
 
 test.after(async () => {
