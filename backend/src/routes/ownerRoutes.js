@@ -137,6 +137,17 @@ router.patch(
       });
     }
 
+    const latestReview = db.prepare(
+      "SELECT approved_amount_paise FROM parcel_price_reviews WHERE parcel_id = ? ORDER BY created_at DESC, id DESC LIMIT 1",
+    ).get(parcel.id);
+    if (!latestReview || latestReview.approved_amount_paise !== parsed.data.amountPaise) {
+      return res.status(HTTP_STATUS.CONFLICT).json({
+        success: false,
+        message: "Record the AI suggestion, your proposed price and your approved final price before confirming the customer quote.",
+        priceReviewRequired: true,
+      });
+    }
+
     const update = db.transaction(() => {
       db.prepare(
         "UPDATE parcels SET quoted_amount_paise = ?, final_amount_paise = ?, status = ?, updated_at = datetime('now') WHERE id = ?",
