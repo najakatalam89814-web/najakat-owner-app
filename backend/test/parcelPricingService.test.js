@@ -1,0 +1,52 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+
+import { calculateParcelPriceSuggestion } from "../src/services/parcelPricingService.js";
+
+const validTariff = {
+  baseFeePaise: 10000,
+  perKmPaise: 200,
+  perKgPaise: 300,
+  handlingFeePaise: 500,
+  packagingFeePaise: 400,
+  companyCommissionBps: 1000,
+};
+
+test("does not invent a price when Owner tariff values are missing", () => {
+  const result = calculateParcelPriceSuggestion({
+    weightKg: 2,
+    distanceKm: 10,
+  });
+
+  assert.equal(result.suggestionStatus, "NEEDS_OWNER_INPUT");
+  assert.equal(result.canShowCustomerPrice, false);
+  assert.ok(result.missingTariffFields.includes("baseFeePaise"));
+  assert.equal(result.suggestedAmountPaise, undefined);
+});
+
+test("calculates a transparent suggestion from complete Owner rates", () => {
+  const result = calculateParcelPriceSuggestion({
+    weightKg: 2.5,
+    distanceKm: 10,
+    tariff: validTariff,
+  });
+
+  assert.equal(result.suggestionStatus, "READY_FOR_OWNER_REVIEW");
+  assert.equal(result.canShowCustomerPrice, false);
+  assert.equal(result.breakdown.operationalSubtotalPaise, 13650);
+  assert.equal(result.breakdown.companyCommissionPaise, 1365);
+  assert.equal(result.suggestedAmountPaise, 15015);
+  assert.equal(result.basis.tariffSource, "OWNER_CONFIGURED");
+});
+
+test("rejects invalid measurements and out-of-range commission", () => {
+  const result = calculateParcelPriceSuggestion({
+    weightKg: 0,
+    distanceKm: -1,
+    tariff: { ...validTariff, companyCommissionBps: 10001 },
+  });
+
+  assert.equal(result.suggestionStatus, "NEEDS_OWNER_INPUT");
+  assert.deepEqual(result.missingInputs, ["weightKg", "distanceKm"]);
+  assert.ok(result.missingTariffFields.includes("companyCommissionBps"));
+});
