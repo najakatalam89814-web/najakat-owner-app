@@ -98,3 +98,12 @@ This prepares a deployable container, but it does not deploy the service or prov
 ### Hub receipt and dispatch scanning
 
 The Owner or the Delivery Partner assigned to a parcel can submit a hub scan using `POST /api/v1/parcels/:trackingId/hub-scan`. The request requires `scanType` (`HUB_RECEIVED` or `HUB_DISPATCHED`), `hubName`, measured `weightKg`, and `packageCondition` (`GOOD`, `DAMAGED`, or `REPACK_REQUIRED`). A Delivery Partner can scan only parcels assigned to their own account. The parcel must first be in `PICKED_UP` state to be received at the hub; dispatch is allowed only after a recorded receipt scan and only when the package condition is `GOOD`. Each accepted scan writes a hub scan record, parcel event and audit entry. A separate hub-staff account/role has not been introduced; hub scans currently use Owner or assigned Delivery Partner accounts.
+
+
+### Seller and Delivery Partner self-registration
+
+- Seller submits `POST /api/v1/auth/register-seller` with `fullName`, `phone`, `password`, `businessName`, `pickupAddress`, and `serviceArea`.
+- Delivery Partner submits `POST /api/v1/auth/register-delivery` with `fullName`, `phone`, `password`, `vehicleType` (`TWO_WHEELER`, `THREE_WHEELER`, or `FOUR_WHEELER`), optional `vehicleNumber`, and `serviceArea`.
+- Both endpoints create a PENDING profile and an inactive account. The applicant cannot sign in or access operational APIs while pending.
+- The Owner reviews the application using `GET /api/v1/owner/approvals` and approves/rejects/suspends it using the existing Owner approval endpoints. Approval activates the account; rejection or suspension disables sign-in. All decisions are audit logged.
+- This is application-level onboarding only. Identity/document verification, OTP phone verification, and SMS notifications are not integrated yet.
