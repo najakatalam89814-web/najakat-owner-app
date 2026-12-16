@@ -156,4 +156,96 @@ router.patch(
   },
 );
 
+
+router.patch(
+  "/parcels/:trackingId/cash-payment-confirmation",
+  requireAuth,
+  allowRoles(USER_ROLES.OWNER),
+  (req, res) => {
+    const tracking = trackingSchema.safeParse(req.params.trackingId);
+    if (!tracking.success) {
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({
+        success: false,
+        message: "Invalid tracking ID format.",
+      });
+    }
+
+    const parcel = db.prepare(
+      "SELECT * FROM parcels WHERE tracking_id = ?",
+    ).get(tracking.data);
+
+    if (!parcel) {
+      return res.status(HTTP_STATUS.NOT_FOUND).json({
+        success: false,
+        message: "Parcel not found.",
+      });
+    }
+
+    if (parcel.payment_method !== "CASH") {
+      return res.status(HTTP_STATUS.CONFLICT).json({
+        success: false,
+        message: "This parcel is not configured for cash payment. UPI must be verified by the payment gateway.",
+      });
+    }
+
+    if (parcel.payment_status !== "PENDING") {
+      return res.status(HTTP_STATUS.CONFLICT).json({
+        success: false,
+        message: "Only a pending payment can be confirmed.",
+      });
+    }
+
+    if (parcel.final_amount_paise === null || parcel.final_amount_paise <= 0) {
+      return res.status(HTTP_STATUS.CONFLICT).json({
+        success: false,
+        message: "A confirmed parcel price is required before recording payment.",
+      });
+    }
+
+    if ([PARCEL_STATUSES.CANCELLED, PARCEL_STATUSES.RETURNED].includes(parcel.status)) {
+      return res.status(HTTP_STATUS.CONFLICT).json({
+        success: false,
+        message: "Payment cannot be confirmed for a cancelled or returned parcel.",
+      });
+    }
+
+    const confirmCashPayment = db.transaction(() => {
+      db.prepare(
+        "INSERT INTO payments (parcel_id, amount_paise, method, status, verified_by, verified_at) VALUES (?, ?, 'CASH', 'PAID', ?, datetime('now'))",
+      ).run(parcel.id, parcel.final_amount_paise, req.auth.userId);
+
+      db.prepare(
+        "UPDATE parcels SET payment_status = 'PAID', updated_at = datetime('now') WHERE id = ? AND payment_status = 'PENDING'",
+      ).run(parcel.id);
+
+      db.prepare(
+        "INSERT INTO parcel_events (parcel_id, event_type, description, location, actor_user_id) VALUES (?, 'PAYMENT_RECEIVED', 'Cash payment received and confirmed by NAJAKAT EXPRESS Owner.', NULL, ?)",
+      ).run(parcel.id, req.auth.userId);
+
+      writeAudit({
+        actorId: req.auth.userId,
+        action: "CASH_PAYMENT_CONFIRMED",
+        parcelId: parcel.id,
+        details: {
+          trackingId: parcel.tracking_id,
+          amountPaise: parcel.final_amount_paise,
+          method: "CASH",
+        },
+        ip: req.ip,
+      });
+    });
+
+    confirmCashPayment();
+
+    return res.status(HTTP_STATUS.OK).json({
+      success: true,
+      message: "Cash payment recorded as received.",
+      trackingId: parcel.tracking_id,
+      amountPaise: parcel.final_amount_paise,
+      paymentMethod: "CASH",
+      paymentStatus: "PAID",
+    });
+  },
+);
+
 export default router;
