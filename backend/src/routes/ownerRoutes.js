@@ -54,6 +54,70 @@ router.get(
   },
 );
 
+router.get(
+  "/audit-logs",
+  requireAuth,
+  allowRoles(USER_ROLES.OWNER),
+  (req, res) => {
+    const querySchema = z.object({
+      limit: z.coerce.number().int().min(1).max(100).default(25),
+      offset: z.coerce.number().int().min(0).max(100000).default(0),
+      action: z.string().trim().min(1).max(100).optional(),
+    }).strict();
+    const parsed = querySchema.safeParse(req.query);
+    if (!parsed.success) {
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({
+        success: false,
+        message: "Invalid audit log filters. Limit must be 1-100 and offset must be non-negative.",
+      });
+    }
+
+    const { limit, offset, action } = parsed.data;
+    const rows = action
+      ? db.prepare(`
+          SELECT id, actor_user_id, action, entity_type, entity_id, details_json, created_at
+          FROM audit_logs
+          WHERE action = ?
+          ORDER BY id DESC
+          LIMIT ? OFFSET ?
+        `).all(action, limit, offset)
+      : db.prepare(`
+          SELECT id, actor_user_id, action, entity_type, entity_id, details_json, created_at
+          FROM audit_logs
+          ORDER BY id DESC
+          LIMIT ? OFFSET ?
+        `).all(limit, offset);
+
+    const total = action
+      ? db.prepare("SELECT COUNT(*) AS count FROM audit_logs WHERE action = ?").get(action).count
+      : db.prepare("SELECT COUNT(*) AS count FROM audit_logs").get().count;
+
+    return res.status(HTTP_STATUS.OK).json({
+      success: true,
+      pagination: { limit, offset, total, hasMore: offset + rows.length < total },
+      auditLogs: rows.map((row) => {
+        let details = null;
+        if (row.details_json) {
+          try {
+            details = JSON.parse(row.details_json);
+          } catch {
+            details = { unavailable: true };
+          }
+        }
+        return {
+          id: row.id,
+          actorUserId: row.actor_user_id,
+          action: row.action,
+          entityType: row.entity_type,
+          entityId: row.entity_id,
+          details,
+          createdAt: row.created_at,
+        };
+      }),
+    });
+  },
+);
+
 function writeAudit({ actorId, action, parcelId, details, ip }) {
   db.prepare(
     "INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details_json, ip_address) VALUES (?, ?, 'PARCEL', ?, ?, ?)",
