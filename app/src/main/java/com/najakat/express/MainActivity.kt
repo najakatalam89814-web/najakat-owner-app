@@ -317,6 +317,10 @@ class MainActivity : Activity() {
             showOwnerParcelsScreen()
             return
         }
+        if (BuildConfig.APP_ROLE == "owner" && item.title == "Payments & Reports") {
+            showOwnerDashboardScreen()
+            return
+        }
         if (BuildConfig.APP_ROLE == "owner" &&
             (item.title == "Seller Management" || item.title == "Delivery Management")) {
             showApprovalScreen(item.title == "Seller Management")
@@ -1224,6 +1228,108 @@ class MainActivity : Activity() {
             status.text = "Owner लॉगिन और Backend HTTPS सर्वर जरूरी है।"
             refresh.isEnabled = false
         } else load()
+    }
+
+
+    private fun showOwnerDashboardScreen() {
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(backgroundColor)
+            isFillViewport = true
+        }
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(22), dp(20), dp(30))
+        }
+        scroll.addView(page)
+        addHeader(page, "Payments & Reports")
+        val status = makeText("रिपोर्ट लोड हो रही है...", 14, muted, false).apply {
+            setPadding(0, dp(14), 0, dp(12))
+        }
+        page.addView(status)
+        var reloadDashboard: (() -> Unit)? = null
+        val refresh = Button(this).apply {
+            text = "रिपोर्ट Refresh करें"
+            setOnClickListener { reloadDashboard?.invoke() }
+        }
+        page.addView(refresh, itemParams())
+        val back = Button(this).apply {
+            text = "मुख्य पेज पर वापस जाएँ"
+            setTextColor(white)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
+            setOnClickListener { showHome() }
+        }
+        page.addView(back, itemParams())
+        setContentView(scroll)
+
+        fun addMetric(label: String, value: String) {
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(14), dp(12), dp(14), dp(12))
+                background = rounded(white, 12)
+                elevation = dp(1).toFloat()
+            }
+            card.addView(makeText(label, 13, muted, false))
+            card.addView(makeText(value, 20, navy, true).apply {
+                setPadding(0, dp(5), 0, 0)
+            })
+            page.addView(card, itemParams())
+        }
+        fun money(paise: Long): String = String.format("₹%.2f", paise / 100.0)
+
+        fun render(root: JSONObject) {
+            val dashboard = root.optJSONObject("dashboard") ?: root
+            val parcels = dashboard.optJSONObject("parcels") ?: JSONObject()
+            val payments = dashboard.optJSONObject("payments") ?: JSONObject()
+            val payouts = dashboard.optJSONObject("payouts") ?: JSONObject()
+            val people = dashboard.optJSONObject("people") ?: JSONObject()
+            val approvals = dashboard.optJSONObject("pendingApprovals") ?: JSONObject()
+            page.removeViews(4, (page.childCount - 4).coerceAtLeast(0))
+            status.text = "रिपोर्ट अपडेट: " + dashboard.optString("generatedAt", "अभी")
+            addMetric("कुल पार्सल बुकिंग", parcels.optInt("total").toString())
+            addMetric("कीमत तय होने की प्रतीक्षा", parcels.optInt("awaitingQuote").toString())
+            addMetric("सक्रिय पार्सल", parcels.optInt("active").toString())
+            addMetric("डिलीवर पार्सल", parcels.optInt("delivered").toString())
+            addMetric("कंपनी को प्राप्त भुगतान", money(payments.optLong("receivedPaise")))
+            addMetric("बाकी / लंबित भुगतान", money(payments.optLong("pendingPaise")))
+            addMetric("Seller/Delivery को लंबित भुगतान", money(payouts.optLong("pendingPaise")))
+            addMetric("मंजूरी के लिए Seller", approvals.optInt("sellers").toString())
+            addMetric("मंजूरी के लिए Delivery Partner", approvals.optInt("deliveryPartners").toString())
+            addMetric("सक्रिय ग्राहक / Seller / Delivery",
+                "${people.optInt("customers")} / ${people.optInt("sellers")} / ${people.optInt("deliveryPartners")}")
+            val recent = dashboard.optJSONArray("recentParcels")
+            page.addView(makeText("हाल की बुकिंग", 17, navy, true).apply {
+                setPadding(0, dp(16), 0, dp(8))
+            })
+            if (recent == null || recent.length() == 0) {
+                page.addView(makeText("अभी कोई बुकिंग उपलब्ध नहीं है।", 14, muted, false))
+            } else {
+                for (i in 0 until recent.length()) {
+                    val parcel = recent.optJSONObject(i) ?: continue
+                    page.addView(makeText(
+                        "${parcel.optString("tracking_id")}  •  ${parcel.optString("status")}\nभुगतान: ${parcel.optString("payment_status")}  •  कीमत: ${money(parcel.optLong("final_amount_paise"))}",
+                        14, muted, false
+                    ).apply {
+                        setPadding(dp(12), dp(10), dp(12), dp(10))
+                        background = rounded(white, 8)
+                    }, itemParams())
+                }
+            }
+        }
+
+        fun loadDashboard() {
+            status.text = "रिपोर्ट लोड हो रही है..."
+            ApiClient.request("owner/dashboard", accessToken = accessToken) { result ->
+                result.fold(
+                    onSuccess = { render(it) },
+                    onFailure = { e -> status.text = e.message ?: "रिपोर्ट लोड नहीं हुई।" }
+                )
+            }
+        }
+        reloadDashboard = { loadDashboard() }
+        if (accessToken.isNullOrBlank() || !ApiClient.isConfigured()) {
+            status.text = "Owner लॉगिन और Backend HTTPS सर्वर जरूरी है।"
+            refresh.isEnabled = false
+        } else loadDashboard()
     }
 
     private fun showOwnerOtpScreen() {
