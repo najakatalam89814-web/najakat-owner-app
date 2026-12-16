@@ -9,6 +9,7 @@ import { API_PREFIX, APP_NAME, HTTP_STATUS } from "./config/constants.js";
 import { closeDatabase, initializeDatabase } from "./config/database.js";
 import authRoutes from "./routes/authRoutes.js";
 import parcelRoutes from "./routes/parcelRoutes.js";
+import bookingRoutes from "./routes/bookingRoutes.js";
 
 const app = express();
 const PORT = Number.parseInt(process.env.PORT || "3000", 10);
@@ -74,6 +75,7 @@ app.get("/", (_req, res) => {
 
 app.use(`${API_PREFIX}/auth`, authRoutes);
 app.use(`${API_PREFIX}/parcels`, parcelRoutes);
+app.use(`${API_PREFIX}/bookings`, bookingRoutes);
 
 app.get(`${API_PREFIX}/health`, (_req, res) => {
   res.status(HTTP_STATUS.OK).json({
