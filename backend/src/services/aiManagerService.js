@@ -66,7 +66,8 @@ export function evaluateAiManagerAction({
   );
 
   return {
-    allowed: decision === "RULE_CHECK_REQUIRED",
+    allowed: false,
+    eligibleForRuleValidation: decision === "RULE_CHECK_REQUIRED",
     requiresOwnerApproval: decision === "OWNER_APPROVAL_REQUIRED",
     blocked: decision === "BLOCKED",
     decision,
