@@ -1,0 +1,106 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import jwt from "jsonwebtoken";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const testDirectory = mkdtempSync(join(tmpdir(), "najakat-delivery-otp-"));
+process.env.NODE_ENV = "test";
+process.env.DATABASE_PATH = join(testDirectory, "otp.sqlite");
+process.env.JWT_SECRET = "test-delivery-otp-secret-that-is-at-least-32-bytes";
+
+const { db, initializeDatabase, closeDatabase } = await import("../src/config/database.js");
+const { default: app } = await import("../src/server.js");
+
+initializeDatabase();
+const ownerId = Number(db.prepare(
+  "INSERT INTO users (full_name, phone, role) VALUES ('OTP Owner', '9110000001', 'OWNER')",
+).run().lastInsertRowid);
+const deliveryId = Number(db.prepare(
+  "INSERT INTO users (full_name, phone, role) VALUES ('OTP Delivery', '9110000002', 'DELIVERY')",
+).run().lastInsertRowid);
+const customerId = Number(db.prepare(
+  "INSERT INTO users (full_name, phone, role) VALUES ('OTP Customer', '9110000003', 'CUSTOMER')",
+).run().lastInsertRowid);
+
+const parcelId = Number(db.prepare(`
+  INSERT INTO parcels (
+    tracking_id, customer_id, delivery_partner_id, sender_name, sender_phone,
+    pickup_address, receiver_name, receiver_phone, delivery_address,
+    item_category, item_description, weight_kg, quoted_amount_paise,
+    final_amount_paise, payment_method, payment_status, status
+  ) VALUES (
+    'NRK-2026-000091', ?, ?, 'Sender', '9111111111',
+    'Kasba, Purnia', 'Receiver', '9222222222', 'Amour, Purnia',
+    'STATIONERY', 'Test parcel', 1.0, 5000, 5000, 'CASH', 'PAID', 'OUT_FOR_DELIVERY'
+  )
+`).run(customerId, deliveryId).lastInsertRowid);
+
+const server = app.listen(0);
+await new Promise((resolve) => server.once("listening", resolve));
+const baseUrl = `http://127.0.0.1:${server.address().port}`;
+
+function tokenFor(userId, role) {
+  return jwt.sign({ role }, process.env.JWT_SECRET, {
+    subject: String(userId),
+    issuer: "najakat-express",
+    audience: "najakat-express-apps",
+    expiresIn: "5m",
+    algorithm: "HS256",
+  });
+}
+const auth = (userId, role) => ({ Authorization: `Bearer ${tokenFor(userId, role)}` });
+
+test("only Owner can issue an OTP and plaintext is not stored", async () => {
+  const denied = await fetch(`${baseUrl}/api/v1/parcels/NRK-2026-000091/delivery-otp`, {
+    method: "POST", headers: auth(deliveryId, "DELIVERY"),
+  });
+  assert.equal(denied.status, 403);
+
+  const response = await fetch(`${baseUrl}/api/v1/parcels/NRK-2026-000091/delivery-otp`, {
+    method: "POST", headers: auth(ownerId, "OWNER"),
+  });
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.match(body.otp, /^\\d{6}$/);
+  assert.equal(body.expiresInMinutes, 10);
+  const stored = db.prepare("SELECT otp_hash, otp_salt FROM delivery_otp_challenges WHERE parcel_id = ?").get(parcelId);
+  assert.notEqual(stored.otp_hash, body.otp);
+  assert.equal(stored.otp_hash.length, 64);
+  assert.equal(stored.otp_salt.length, 32);
+  assert.equal(JSON.stringify(await (await fetch(`${baseUrl}/api/v1/parcels/track/NRK-2026-000091`)).json()).includes(body.otp), false);
+  globalThis.issuedOtpForTest = body.otp;
+});
+
+test("assigned Delivery Partner must enter correct OTP; success is single-use", async () => {
+  const wrong = await fetch(`${baseUrl}/api/v1/parcels/NRK-2026-000091/delivery-confirmation`, {
+    method: "POST",
+    headers: { ...auth(deliveryId, "DELIVERY"), "Content-Type": "application/json" },
+    body: JSON.stringify({ otp: "000000" }),
+  });
+  assert.equal(wrong.status, 400);
+
+  const success = await fetch(`${baseUrl}/api/v1/parcels/NRK-2026-000091/delivery-confirmation`, {
+    method: "POST",
+    headers: { ...auth(deliveryId, "DELIVERY"), "Content-Type": "application/json" },
+    body: JSON.stringify({ otp: globalThis.issuedOtpForTest }),
+  });
+  const body = await success.json();
+  assert.equal(success.status, 200);
+  assert.equal(body.status, "DELIVERED");
+  assert.equal(db.prepare("SELECT status FROM parcels WHERE id = ?").get(parcelId).status, "DELIVERED");
+
+  const replay = await fetch(`${baseUrl}/api/v1/parcels/NRK-2026-000091/delivery-confirmation`, {
+    method: "POST",
+    headers: { ...auth(deliveryId, "DELIVERY"), "Content-Type": "application/json" },
+    body: JSON.stringify({ otp: globalThis.issuedOtpForTest }),
+  });
+  assert.equal(replay.status, 409);
+});
+
+test.after(async () => {
+  await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+  closeDatabase();
+  rmSync(testDirectory, { recursive: true, force: true });
+});
