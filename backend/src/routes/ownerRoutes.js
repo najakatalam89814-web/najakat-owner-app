@@ -106,6 +106,15 @@ router.patch(
       });
     }
 
+    if (parcel.payment_status !== "PAID") {
+      return res.status(HTTP_STATUS.CONFLICT).json({
+        success: false,
+        message: "Payment must be verified and marked PAID before pickup assignment is allowed.",
+        paymentStatus: parcel.payment_status,
+        permissionGranted: false,
+      });
+    }
+
     const partner = db.prepare(`
       SELECT u.id, u.full_name
       FROM users u
