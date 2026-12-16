@@ -7,12 +7,15 @@ android {
     namespace = "com.najakat.express"
     compileSdk = 35
 
+    val najakatApiBaseUrl = providers.gradleProperty("NAJAKAT_API_BASE_URL").orElse("").get()
+
     defaultConfig {
         applicationId = "com.najakat.express"
         minSdk = 23
         targetSdk = 35
         versionCode = 1
         versionName = "1.0.0"
+        buildConfigField("String", "API_BASE_URL", "\"${najakatApiBaseUrl}\"")
     }
 
     flavorDimensions += "audience"
