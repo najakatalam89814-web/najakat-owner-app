@@ -1,5 +1,6 @@
 
         
+            
 package com.najakat.express
 
 import android.app.Activity
@@ -8,6 +9,8 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
+import android.view.View
+import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -20,78 +23,182 @@ class MainActivity : Activity() {
     private val backgroundColor = Color.rgb(246, 247, 250)
     private val muted = Color.rgb(105, 112, 125)
 
-    private data class ScreenInfo(
+    private data class MenuItem(
         val title: String,
-        val subtitle: String,
-        val sections: List<Pair<String, String>>
+        val description: String,
+        val details: String
     )
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.statusBarColor = navy
         window.navigationBarColor = navy
-        setContentView(createScreen(getScreenInfo(BuildConfig.APP_ROLE)))
+        showHome()
     }
 
-    private fun getScreenInfo(role: String): ScreenInfo {
+    private fun getMenu(role: String): List<MenuItem> {
         return when (role.lowercase()) {
-            "owner" -> ScreenInfo(
-                "OWNER APP",
-                "NAJAKAT EXPRESS कंपनी का प्रबंधन",
-                listOf(
-                    "Parcel Management" to "कंपनी के सभी पार्सल का प्रबंधन।",
-                    "Hub Management" to "पार्सल प्राप्ति, स्कैनिंग, वजन और छँटाई।",
-                    "Seller Management" to "Seller और पते की जाँच।",
-                    "Delivery Management" to "Delivery Partner और कार्यों का प्रबंधन।",
-                    "Payments & Reports" to "Cash, UPI, कमीशन और भुगतान का हिसाब।",
-                    "Owner AI Manager" to "Owner के लिए अलग AI प्रबंधन सुविधा।"
+            "owner" -> listOf(
+                MenuItem(
+                    "Parcel Management",
+                    "कंपनी के सभी पार्सल का प्रबंधन।",
+                    "यहाँ पार्सल की सूची, NRK Tracking ID, बुकिंग स्थिति, रद्दीकरण और शिकायतों का प्रबंधन होगा।"
+                ),
+                MenuItem(
+                    "Hub Management",
+                    "पार्सल प्राप्ति, स्कैनिंग, वजन और छँटाई।",
+                    "हब पर हर पार्सल का QR स्कैन, वजन, पैकेज जाँच और आगे भेजने से पहले रिकॉर्ड रखा जाएगा।"
+                ),
+                MenuItem(
+                    "Seller Management",
+                    "Seller और पते की जाँच।",
+                    "यहाँ दुकानदार और घर से काम करने वाले Seller का रजिस्ट्रेशन, पता और Owner approval प्रबंधित होगा।"
+                ),
+                MenuItem(
+                    "Delivery Management",
+                    "Delivery Partner और कार्यों का प्रबंधन।",
+                    "यहाँ Delivery Partner की जानकारी, सौंपे गए पार्सल, डिलीवरी स्थिति और OTP पुष्टि का प्रबंधन होगा।"
+                ),
+                MenuItem(
+                    "Payments & Reports",
+                    "Cash, UPI, कमीशन और भुगतान का हिसाब।",
+                    "यहाँ Cash और UPI भुगतान, कंपनी कमीशन, Seller भुगतान, Delivery Partner की कमाई और रिपोर्ट दिखाई जाएगी।"
+                ),
+                MenuItem(
+                    "Owner AI Manager",
+                    "Owner के लिए अलग AI प्रबंधन सुविधा।",
+                    "यह सुविधा केवल Owner के लिए होगी। महत्वपूर्ण कार्रवाई से पहले आपकी पुष्टि ली जाएगी और गतिविधियों का रिकॉर्ड रखा जाएगा।"
                 )
             )
 
-            "seller" -> ScreenInfo(
-                "SELLER APP",
-                "अपने पार्सल और दुकान का प्रबंधन करें",
-                listOf(
-                    "Seller Registration" to "दुकान या घर से रजिस्ट्रेशन।",
-                    "Pickup Address" to "अपना Pickup पता दर्ज करें।",
-                    "Parcel Booking" to "पार्सल की जानकारी दर्ज करें।",
-                    "Packing & Weight" to "पैकिंग और वजन की जानकारी।",
-                    "Parcel Tracking" to "NRK Tracking ID से स्थिति देखें।",
-                    "Payments" to "कमीशन और भुगतान का हिसाब।",
-                    "Seller Tutor" to "हिंदी और उर्दू प्रशिक्षण।"
+            "seller" -> listOf(
+                MenuItem(
+                    "Seller Registration",
+                    "दुकान या घर से रजिस्ट्रेशन।",
+                    "Seller अपनी दुकान या घर का पता दर्ज कर सकता है। रजिस्ट्रेशन Owner की जाँच और मंजूरी के बाद सक्रिय होगा।"
+                ),
+                MenuItem(
+                    "Pickup Address",
+                    "अपना Pickup पता दर्ज करें।",
+                    "पार्सल लेने के लिए सही पता और संपर्क जानकारी दर्ज करें।"
+                ),
+                MenuItem(
+                    "Parcel Booking",
+                    "पार्सल की जानकारी दर्ज करें।",
+                    "पार्सल का नाम, विवरण, वजन, ग्राहक का पता और जरूरी जानकारी दर्ज की जाएगी।"
+                ),
+                MenuItem(
+                    "Packing & Weight",
+                    "पैकिंग और वजन की जानकारी।",
+                    "पार्सल को सुरक्षित पैक करें। हब पर वजन और पैकेज की जाँच होगी।"
+                ),
+                MenuItem(
+                    "Parcel Tracking",
+                    "NRK Tracking ID से स्थिति देखें।",
+                    "हर पार्सल की स्थिति Tracking ID से देखी जा सकेगी।"
+                ),
+                MenuItem(
+                    "Payments",
+                    "कमीशन और भुगतान का हिसाब।",
+                    "Seller अपने पार्सल, कंपनी कमीशन और भुगतान का हिसाब देख सकेगा।"
+                ),
+                MenuItem(
+                    "Seller Tutor",
+                    "हिंदी और उर्दू प्रशिक्षण।",
+                    "ऐप चलाने, बुकिंग, पैकिंग, Pickup, Tracking और भुगतान का प्रशिक्षण मिलेगा।"
                 )
             )
 
-            "delivery" -> ScreenInfo(
-                "DELIVERY APP",
-                "NAJAKAT EXPRESS Delivery Partner",
-                listOf(
-                    "My Delivery Tasks" to "आपको दिए गए पार्सल और कार्य।",
-                    "Pickup Verification" to "Pickup के समय पार्सल की जाँच।",
-                    "Hub Scanning" to "हब पर पार्सल जमा और स्कैन करें।",
-                    "Delivery Verification" to "OTP से डिलीवरी की पुष्टि।",
-                    "Delivery History" to "पूरे किए गए डिलीवरी कार्य।",
-                    "My Earnings" to "डिलीवरी भुगतान का हिसाब।",
-                    "Help & Support" to "समस्या होने पर सहायता।"
+            "delivery" -> listOf(
+                MenuItem(
+                    "My Delivery Tasks",
+                    "आपको दिए गए पार्सल और कार्य।",
+                    "Delivery Partner को सौंपे गए पार्सल और उनके पते यहाँ दिखेंगे।"
+                ),
+                MenuItem(
+                    "Pickup Verification",
+                    "Pickup के समय पार्सल की जाँच।",
+                    "Pickup के समय पार्सल और उसकी जानकारी की पुष्टि की जाएगी।"
+                ),
+                MenuItem(
+                    "Hub Scanning",
+                    "हब पर पार्सल जमा और स्कैन करें।",
+                    "हब पर पार्सल जमा करते समय QR स्कैन करके रिकॉर्ड बनाना जरूरी होगा।"
+                ),
+                MenuItem(
+                    "Delivery Verification",
+                    "OTP से डिलीवरी की पुष्टि।",
+                    "ग्राहक से OTP लेकर डिलीवरी पूरी होने की पुष्टि की जाएगी।"
+                ),
+                MenuItem(
+                    "Delivery History",
+                    "पूरे किए गए डिलीवरी कार्य।",
+                    "पहले किए गए डिलीवरी कार्यों का रिकॉर्ड यहाँ दिखेगा।"
+                ),
+                MenuItem(
+                    "My Earnings",
+                    "डिलीवरी भुगतान का हिसाब।",
+                    "पूरी की गई डिलीवरी और मिलने वाले भुगतान का हिसाब यहाँ होगा।"
+                ),
+                MenuItem(
+                    "Help & Support",
+                    "समस्या होने पर सहायता।",
+                    "पार्सल या डिलीवरी में समस्या होने पर सहायता की जानकारी मिलेगी।"
                 )
             )
 
-            else -> ScreenInfo(
-                "CUSTOMER APP",
-                "आपका पार्सल, आपकी सुविधा",
-                listOf(
-                    "Book a Parcel" to "अपने पार्सल की बुकिंग करें।",
-                    "Parcel Tracking" to "NRK Tracking ID से स्थिति देखें।",
-                    "Pickup & Delivery" to "Pickup और Delivery की जानकारी।",
-                    "Payment" to "Cash और UPI भुगतान।",
-                    "Booking History" to "पुरानी बुकिंग का रिकॉर्ड।",
-                    "Help & Support" to "पार्सल से जुड़ी सहायता।"
+            else -> listOf(
+                MenuItem(
+                    "Book a Parcel",
+                    "अपने पार्सल की बुकिंग करें।",
+                    "भेजने वाले और पाने वाले का पता, पार्सल का विवरण और वजन दर्ज करके बुकिंग की जा सकेगी।"
+                ),
+                MenuItem(
+                    "Parcel Tracking",
+                    "NRK Tracking ID से स्थिति देखें।",
+                    "अपनी NRK Tracking ID डालकर पार्सल की स्थिति देख सकेंगे।"
+                ),
+                MenuItem(
+                    "Pickup & Delivery",
+                    "Pickup और Delivery की जानकारी।",
+                    "Pickup और Delivery से जुड़ी जानकारी यहाँ दिखाई जाएगी।"
+                ),
+                MenuItem(
+                    "Payment",
+                    "Cash और UPI भुगतान।",
+                    "भुगतान के लिए Cash और UPI विकल्प रखे जाएँगे।"
+                ),
+                MenuItem(
+                    "Booking History",
+                    "पुरानी बुकिंग का रिकॉर्ड।",
+                    "पहले किए गए पार्सल बुकिंग का रिकॉर्ड यहाँ दिखेगा।"
+                ),
+                MenuItem(
+                    "Help & Support",
+                    "पार्सल से जुड़ी सहायता।",
+                    "बुकिंग, Pickup, Delivery या शिकायत के लिए सहायता मिलेगी।"
                 )
             )
         }
     }
 
-    private fun createScreen(info: ScreenInfo): android.view.View {
+    private fun showHome() {
+        val role = BuildConfig.APP_ROLE
+
+        val title = when (role.lowercase()) {
+            "owner" -> "OWNER APP"
+            "seller" -> "SELLER APP"
+            "delivery" -> "DELIVERY APP"
+            else -> "CUSTOMER APP"
+        }
+
+        val subtitle = when (role.lowercase()) {
+            "owner" -> "NAJAKAT EXPRESS कंपनी का प्रबंधन"
+            "seller" -> "अपने पार्सल और दुकान का प्रबंधन करें"
+            "delivery" -> "NAJAKAT EXPRESS Delivery Partner"
+            else -> "आपका पार्सल, आपकी सुविधा"
+        }
+
         val scroll = ScrollView(this).apply {
             setBackgroundColor(backgroundColor)
             isFillViewport = true
@@ -103,7 +210,142 @@ class MainActivity : Activity() {
         }
 
         scroll.addView(page)
+        addHeader(page, title)
 
+        page.addView(
+            makeText(subtitle, 15, muted, false, Gravity.CENTER).apply {
+                setPadding(0, dp(18), 0, dp(18))
+            }
+        )
+
+        page.addView(
+            makeText("PARCEL DELIVERY SERVICES", 16, navy, true).apply {
+                setPadding(0, dp(5), 0, dp(12))
+            }
+        )
+
+        getMenu(role).forEachIndexed { index, item ->
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(16), dp(15), dp(16), dp(15))
+                background = rounded(white, 14)
+                isClickable = true
+                isFocusable = true
+                elevation = dp(2).toFloat()
+
+                setOnClickListener {
+                    showDetail(item)
+                }
+            }
+
+            card.addView(
+                makeText("${index + 1}. ${item.title}", 16, navy, true)
+            )
+
+            card.addView(
+                makeText(item.description, 14, muted, false).apply {
+                    setPadding(0, dp(7), 0, 0)
+                }
+            )
+
+            page.addView(card, itemParams())
+        }
+
+        page.addView(
+            makeText(
+                "यह प्रारंभिक ऐप संस्करण है। वास्तविक बुकिंग, लाइव रिकॉर्ड, भुगतान और सर्वर सुविधाएँ Backend जुड़ने के बाद काम करेंगी।",
+                13,
+                muted,
+                false,
+                Gravity.CENTER
+            ).apply {
+                setPadding(dp(8), dp(18), dp(8), dp(8))
+            }
+        )
+
+        setContentView(scroll)
+    }
+
+    private fun showDetail(item: MenuItem) {
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(backgroundColor)
+            isFillViewport = true
+        }
+
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(22), dp(20), dp(30))
+        }
+
+        scroll.addView(page)
+        addHeader(page, item.title)
+
+        page.addView(
+            makeText("इस सुविधा की जानकारी", 18, navy, true).apply {
+                setPadding(0, dp(24), 0, dp(12))
+            }
+        )
+
+        page.addView(
+            makeText(item.description, 15, muted, false).apply {
+                setPadding(0, 0, 0, dp(14))
+            }
+        )
+
+        val detailCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(18), dp(16), dp(18))
+            background = rounded(white, 14)
+            elevation = dp(2).toFloat()
+        }
+
+        detailCard.addView(
+            makeText("विवरण", 16, navy, true)
+        )
+
+        detailCard.addView(
+            makeText(item.details, 15, muted, false).apply {
+                setPadding(0, dp(10), 0, 0)
+            }
+        )
+
+        page.addView(detailCard, itemParams())
+
+        page.addView(
+            makeText(
+                "नोट: यह जानकारी वाला प्रारंभिक पेज है। वास्तविक डेटा और काम करने वाली सुविधाएँ Backend जुड़ने के बाद जोड़ी जाएँगी।",
+                13,
+                muted,
+                false
+            ).apply {
+                setPadding(dp(4), dp(18), dp(4), dp(18))
+            }
+        )
+
+        val backButton = Button(this).apply {
+            text = "मुख्य पेज पर वापस जाएँ"
+            setTextColor(white)
+            textSize = 15f
+            backgroundTintList =
+                android.content.res.ColorStateList.valueOf(navy)
+
+            setOnClickListener {
+                showHome()
+            }
+        }
+
+        page.addView(
+            backButton,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        )
+
+        setContentView(scroll)
+    }
+
+    private fun addHeader(page: LinearLayout, title: String) {
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
@@ -111,11 +353,20 @@ class MainActivity : Activity() {
             background = rounded(navy, 18)
         }
 
-        header.addView(makeText("♛", 35, gold, true, Gravity.CENTER))
-        header.addView(makeText("ROYAL NI", 24, white, true, Gravity.CENTER))
-        header.addView(makeText("NAJAKAT EXPRESS", 17, gold, true, Gravity.CENTER))
         header.addView(
-            makeText(info.title, 22, white, true, Gravity.CENTER).apply {
+            makeText("♛", 35, gold, true, Gravity.CENTER)
+        )
+
+        header.addView(
+            makeText("ROYAL NI", 24, white, true, Gravity.CENTER)
+        )
+
+        header.addView(
+            makeText("NAJAKAT EXPRESS", 17, gold, true, Gravity.CENTER)
+        )
+
+        header.addView(
+            makeText(title, 22, white, true, Gravity.CENTER).apply {
                 setPadding(0, dp(14), 0, dp(5))
             }
         )
@@ -127,57 +378,6 @@ class MainActivity : Activity() {
                 LinearLayout.LayoutParams.WRAP_CONTENT
             )
         )
-
-        page.addView(
-            makeText(info.subtitle, 15, muted, false, Gravity.CENTER).apply {
-                setPadding(0, dp(18), 0, dp(18))
-            }
-        )
-
-        page.addView(
-            makeText("PARCEL DELIVERY SERVICES", 16, navy, true).apply {
-                setPadding(0, dp(5), 0, dp(12))
-            }
-        )
-
-        info.sections.forEachIndexed { index, section ->
-            val card = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(dp(16), dp(15), dp(16), dp(15))
-                background = rounded(white, 14)
-            }
-
-            card.addView(makeText("${index + 1}. ${section.first}", 16, navy, true))
-
-            card.addView(
-                makeText(section.second, 14, muted, false).apply {
-                    setPadding(0, dp(7), 0, 0)
-                }
-            )
-
-            page.addView(
-                card,
-                LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply {
-                    bottomMargin = dp(10)
-                }
-            )
-        }
-
-        val notice = makeText(
-            "प्रारंभिक ऐप स्क्रीन। बुकिंग, भुगतान, लाइव ट्रैकिंग और अन्य सुविधाएँ Backend जुड़ने के बाद काम करेंगी।",
-            13,
-            muted,
-            false,
-            Gravity.CENTER
-        )
-
-        notice.setPadding(dp(8), dp(18), dp(8), dp(8))
-        page.addView(notice)
-
-        return scroll
     }
 
     private fun makeText(
@@ -192,7 +392,10 @@ class MainActivity : Activity() {
             textSize = size.toFloat()
             setTextColor(color)
             gravity = gravityValue
-            if (bold) setTypeface(typeface, Typeface.BOLD)
+
+            if (bold) {
+                setTypeface(typeface, Typeface.BOLD)
+            }
         }
     }
 
@@ -200,6 +403,15 @@ class MainActivity : Activity() {
         return GradientDrawable().apply {
             setColor(color)
             cornerRadius = dp(radius).toFloat()
+        }
+    }
+
+    private fun itemParams(): LinearLayout.LayoutParams {
+        return LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply {
+            bottomMargin = dp(10)
         }
     }
 
