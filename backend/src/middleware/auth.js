@@ -1,0 +1,72 @@
+import jwt from "jsonwebtoken";
+
+import { HTTP_STATUS } from "../config/constants.js";
+
+function unauthorized(res, message = "Authentication required.") {
+  return res.status(HTTP_STATUS.UNAUTHORIZED).json({
+    success: false,
+    message,
+  });
+}
+
+export function requireAuth(req, res, next) {
+  const authorization = req.headers.authorization || "";
+  const [scheme, token] = authorization.split(" ");
+
+  if (scheme !== "Bearer" || !token) {
+    return unauthorized(res);
+  }
+
+  const secret = process.env.JWT_SECRET || "";
+  if (!secret || secret === "REPLACE_WITH_A_LONG_RANDOM_SECRET") {
+    return res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({
+      success: false,
+      message: "Authentication is not configured on the server.",
+    });
+  }
+
+  try {
+    const payload = jwt.verify(token, secret, {
+      algorithms: ["HS256"],
+      issuer: "najakat-express",
+      audience: "najakat-express-apps",
+    });
+
+    if (
+      !payload ||
+      typeof payload !== "object" ||
+      !Number.isInteger(payload.sub) ||
+      typeof payload.role !== "string"
+    ) {
+      return unauthorized(res, "Invalid authentication token.");
+    }
+
+    req.auth = {
+      userId: payload.sub,
+      role: payload.role,
+    };
+
+    return next();
+  } catch {
+    return unauthorized(res, "Invalid or expired authentication token.");
+  }
+}
+
+export function allowRoles(...roles) {
+  const permittedRoles = new Set(roles);
+
+  return (req, res, next) => {
+    if (!req.auth) {
+      return unauthorized(res);
+    }
+
+    if (!permittedRoles.has(req.auth.role)) {
+      return res.status(HTTP_STATUS.FORBIDDEN).json({
+        success: false,
+        message: "You do not have permission to access this resource.",
+      });
+    }
+
+    return next();
+  };
+}
