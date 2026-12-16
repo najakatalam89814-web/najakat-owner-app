@@ -574,7 +574,7 @@ class MainActivity : Activity() {
         fun loadApplications() {
             status.text = "लंबित आवेदन लोड हो रहे हैं..."
             ApiClient.request("owner/approvals?status=PENDING&limit=100&offset=0", accessToken = accessToken) { result ->
-                page.removeViews(2, (page.childCount - 3).coerceAtLeast(0))
+                page.removeViews(3, (page.childCount - 3).coerceAtLeast(0))
                 result.fold(
                     onSuccess = { response ->
                         val key = if (showSellers) "sellers" else "deliveryPartners"
@@ -831,13 +831,13 @@ class MainActivity : Activity() {
                                         val action = Button(this@MainActivity).apply {
                                             text = "पार्सल Pickup की पुष्टि करें"
                                             setOnClickListener {
-                                                isEnabled = false
+                                                this.isEnabled = false
                                                 ApiClient.request("parcels/$tracking/pickup-confirmation",
                                                     method = "POST", accessToken = accessToken,
                                                     body = JSONObject()) { r ->
                                                     r.fold(
                                                         onSuccess = { statusView.text = "Pickup की पुष्टि हो गई। अब हब पर स्कैन करें।"; loadTasks() },
-                                                        onFailure = { e -> statusView.text = e.message ?: "Pickup पुष्टि नहीं हुई।"; isEnabled = true }
+                                                        onFailure = { e -> statusView.text = e.message ?: "Pickup पुष्टि नहीं हुई।"; this.isEnabled = true }
                                                     )
                                                 }
                                             }
@@ -879,7 +879,7 @@ class MainActivity : Activity() {
                                                     statusView.text = "हब का नाम, सही वजन और पैकेज की सही स्थिति भरें।"
                                                     return@setOnClickListener
                                                 }
-                                                isEnabled = false
+                                                this.isEnabled = false
                                                 val body = JSONObject()
                                                     .put("scanType", scanType)
                                                     .put("hubName", hub.text.toString().trim())
@@ -889,7 +889,7 @@ class MainActivity : Activity() {
                                                     method = "POST", accessToken = accessToken, body = body) { r ->
                                                     r.fold(
                                                         onSuccess = { statusView.text = "हब स्कैन सफल।"; loadTasks() },
-                                                        onFailure = { e -> statusView.text = e.message ?: "हब स्कैन नहीं हुआ।"; isEnabled = true }
+                                                        onFailure = { e -> statusView.text = e.message ?: "हब स्कैन नहीं हुआ।"; this.isEnabled = true }
                                                     )
                                                 }
                                             }
@@ -913,13 +913,13 @@ class MainActivity : Activity() {
                                                     statusView.text = "ग्राहक से सही 6 अंकों का OTP लें।"
                                                     return@setOnClickListener
                                                 }
-                                                isEnabled = false
+                                                this.isEnabled = false
                                                 ApiClient.request("parcels/$tracking/delivery-confirmation",
                                                     method = "POST", accessToken = accessToken,
                                                     body = JSONObject().put("otp", code)) { r ->
                                                     r.fold(
                                                         onSuccess = { statusView.text = "OTP सही है। पार्सल Delivered दर्ज हुआ।"; loadTasks() },
-                                                        onFailure = { e -> statusView.text = e.message ?: "OTP सत्यापन असफल।"; isEnabled = true }
+                                                        onFailure = { e -> statusView.text = e.message ?: "OTP सत्यापन असफल।"; this.isEnabled = true }
                                                     )
                                                 }
                                             }
@@ -978,10 +978,10 @@ class MainActivity : Activity() {
                     result.text = "सही NRK Tracking ID दर्ज करें।"
                     return@setOnClickListener
                 }
-                isEnabled = false
+                this.isEnabled = false
                 result.text = "OTP जारी किया जा रहा है..."
                 ApiClient.request("parcels/$id/delivery-otp", method = "POST", accessToken = accessToken) { response ->
-                    isEnabled = true
+                    this.isEnabled = true
                     result.text = response.fold(
                         onSuccess = { json ->
                             "Tracking ID: $id\nOTP: ${json.optString("otp")}\nसमय सीमा: 10 मिनट\nइस OTP को केवल सही ग्राहक को सुरक्षित रूप से दें।"
