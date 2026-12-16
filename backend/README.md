@@ -85,3 +85,11 @@ The container runs as the unprivileged `node` user and includes an HTTP health c
 The container image does not create an Owner account. Provision the first Owner once using the private environment variables and `npm run owner:create` as described above, then remove the temporary Owner setup variables. Do not publish the database file or include it in APKs.
 
 This prepares a deployable container, but it does not deploy the service or provide a public HTTPS address. Hosting provider, persistent-volume availability, cost, domain, TLS and backup policy must be configured before the Android apps can connect to a live API.
+
+
+### Parcel delivery OTP confirmation
+
+- `POST /api/v1/parcels/:trackingId/delivery-otp` is Owner-only and works only when the parcel is assigned and has status `OUT_FOR_DELIVERY`. It creates a random six-digit OTP valid for 10 minutes. The plaintext is returned only in this Owner response; the database stores a salted hash. The Owner must share it with the receiver through a secure channel.
+- `POST /api/v1/parcels/:trackingId/delivery-confirmation` is restricted to the Delivery Partner assigned to that parcel. Its JSON body is `{"otp":"123456"}`. A successful match marks the parcel `DELIVERED`, records the parcel event and audit log, and consumes the OTP.
+- OTPs expire after 10 minutes, allow at most five incorrect attempts, and cannot be reused. Public tracking and Delivery Partner parcel details never return the OTP.
+- SMS/WhatsApp delivery is not connected yet. Until an approved messaging provider is integrated and tested, the Owner must securely pass the OTP to the receiver; do not treat this as automated customer notification.
