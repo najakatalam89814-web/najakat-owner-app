@@ -65,6 +65,11 @@ class MainActivity : Activity() {
                     "यहाँ Delivery Partner की जानकारी, सौंपे गए पार्सल, डिलीवरी स्थिति और OTP पुष्टि का प्रबंधन होगा।"
                 ),
                 MenuItem(
+                    "Issue Delivery OTP",
+                    "ग्राहक को देने के लिए सुरक्षित OTP जारी करें।",
+                    "डिलीवरी पार्टनर के पार्सल के लिए Owner यहाँ एक बार उपयोग होने वाला OTP जारी करेगा।"
+                ),
+                MenuItem(
                     "Payments & Reports",
                     "Cash, UPI, कमीशन और भुगतान का हिसाब।",
                     "यहाँ Cash और UPI भुगतान, कंपनी कमीशन, Seller भुगतान, Delivery Partner की कमाई और रिपोर्ट दिखाई जाएगी।"
@@ -294,6 +299,14 @@ class MainActivity : Activity() {
         }
         if (BuildConfig.APP_ROLE == "customer" && item.title == "Book a Parcel") {
             showBookingScreen()
+            return
+        }
+        if (BuildConfig.APP_ROLE == "delivery" && item.title == "My Delivery Tasks") {
+            showDeliveryTasks()
+            return
+        }
+        if (BuildConfig.APP_ROLE == "owner" && item.title == "Issue Delivery OTP") {
+            showOwnerOtpScreen()
             return
         }
         if (BuildConfig.APP_ROLE == "owner" &&
@@ -757,6 +770,239 @@ class MainActivity : Activity() {
         } else if (!ApiClient.isConfigured()) {
             status.text = "Backend HTTPS सर्वर सेट होने के बाद बुकिंग शुरू होगी।"
             submit.isEnabled = false
+        }
+        setContentView(scroll)
+    }
+
+    private fun showDeliveryTasks() {
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(backgroundColor)
+            isFillViewport = true
+        }
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(22), dp(20), dp(30))
+        }
+        scroll.addView(page)
+        addHeader(page, "My Delivery Tasks")
+        val statusView = makeText("आपके पार्सल लोड हो रहे हैं...", 14, muted, false).apply {
+            setPadding(0, dp(16), 0, dp(12))
+        }
+        page.addView(statusView)
+        val back = Button(this).apply {
+            text = "मुख्य पेज पर वापस जाएँ"
+            setTextColor(white)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
+            setOnClickListener { showHome() }
+        }
+        page.addView(back, itemParams())
+        setContentView(scroll)
+
+        fun loadTasks() {
+            statusView.text = "आपके पार्सल लोड हो रहे हैं..."
+            ApiClient.request("parcels?limit=100&page=1", accessToken = accessToken) { result ->
+                page.removeViews(2, (page.childCount - 3).coerceAtLeast(0))
+                result.fold(
+                    onSuccess = { response ->
+                        val parcels = response.optJSONArray("parcels")
+                        if (parcels == null || parcels.length() == 0) {
+                            statusView.text = "अभी आपको कोई पार्सल नहीं सौंपा गया है।"
+                        } else {
+                            statusView.text = "कुल पार्सल: ${parcels.length()}"
+                            for (i in 0 until parcels.length()) {
+                                val parcel = parcels.optJSONObject(i) ?: continue
+                                val tracking = parcel.optString("tracking_id")
+                                val state = parcel.optString("status")
+                                val weight = parcel.optDouble("weight_kg", 0.0)
+                                val card = LinearLayout(this@MainActivity).apply {
+                                    orientation = LinearLayout.VERTICAL
+                                    setPadding(dp(14), dp(14), dp(14), dp(14))
+                                    background = rounded(white, 12)
+                                    elevation = dp(1).toFloat()
+                                }
+                                card.addView(makeText(tracking, 16, navy, true))
+                                card.addView(makeText(
+                                    "स्थिति: $state\nसामान: ${parcel.optString("item_category")}\nवजन: $weight kg",
+                                    14, muted, false
+                                ).apply { setPadding(0, dp(7), 0, dp(10)) })
+
+                                when (state) {
+                                    "PICKUP_ASSIGNED" -> {
+                                        val action = Button(this@MainActivity).apply {
+                                            text = "पार्सल Pickup की पुष्टि करें"
+                                            setOnClickListener {
+                                                isEnabled = false
+                                                ApiClient.request("parcels/$tracking/pickup-confirmation",
+                                                    method = "POST", accessToken = accessToken,
+                                                    body = JSONObject()) { r ->
+                                                    r.fold(
+                                                        onSuccess = { statusView.text = "Pickup की पुष्टि हो गई। अब हब पर स्कैन करें।"; loadTasks() },
+                                                        onFailure = { e -> statusView.text = e.message ?: "Pickup पुष्टि नहीं हुई।"; isEnabled = true }
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        card.addView(action)
+                                    }
+                                    "PICKED_UP", "HUB_RECEIVED" -> {
+                                        val hub = EditText(this@MainActivity).apply {
+                                            hint = "हब का नाम"
+                                            setText("NAJAKAT EXPRESS HUB")
+                                            setPadding(dp(10), dp(8), dp(10), dp(8))
+                                            background = rounded(backgroundColor, 8)
+                                        }
+                                        val actualWeight = EditText(this@MainActivity).apply {
+                                            hint = "हब पर जाँचा गया वजन (kg)"
+                                            setText(if (weight > 0) weight.toString() else "")
+                                            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+                                            setPadding(dp(10), dp(8), dp(10), dp(8))
+                                            background = rounded(backgroundColor, 8)
+                                        }
+                                        val condition = EditText(this@MainActivity).apply {
+                                            hint = "स्थिति: GOOD / DAMAGED / REPACK_REQUIRED"
+                                            setText("GOOD")
+                                            isSingleLine = true
+                                            setPadding(dp(10), dp(8), dp(10), dp(8))
+                                            background = rounded(backgroundColor, 8)
+                                        }
+                                        card.addView(hub, itemParams())
+                                        card.addView(actualWeight, itemParams())
+                                        card.addView(condition, itemParams())
+                                        val scanType = if (state == "PICKED_UP") "HUB_RECEIVED" else "HUB_DISPATCHED"
+                                        val action = Button(this@MainActivity).apply {
+                                            text = if (scanType == "HUB_RECEIVED") "हब पर प्राप्ति स्कैन करें" else "हब से Delivery के लिए भेजें"
+                                            setOnClickListener {
+                                                val kg = actualWeight.text.toString().toDoubleOrNull()
+                                                val cond = condition.text.toString().trim().uppercase()
+                                                if (hub.text.toString().trim().length < 2 || kg == null || kg <= 0 ||
+                                                    cond !in setOf("GOOD", "DAMAGED", "REPACK_REQUIRED")) {
+                                                    statusView.text = "हब का नाम, सही वजन और पैकेज की सही स्थिति भरें।"
+                                                    return@setOnClickListener
+                                                }
+                                                isEnabled = false
+                                                val body = JSONObject()
+                                                    .put("scanType", scanType)
+                                                    .put("hubName", hub.text.toString().trim())
+                                                    .put("weightKg", kg)
+                                                    .put("packageCondition", cond)
+                                                ApiClient.request("parcels/$tracking/hub-scan",
+                                                    method = "POST", accessToken = accessToken, body = body) { r ->
+                                                    r.fold(
+                                                        onSuccess = { statusView.text = "हब स्कैन सफल।"; loadTasks() },
+                                                        onFailure = { e -> statusView.text = e.message ?: "हब स्कैन नहीं हुआ।"; isEnabled = true }
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        card.addView(action)
+                                    }
+                                    "OUT_FOR_DELIVERY" -> {
+                                        val otp = EditText(this@MainActivity).apply {
+                                            hint = "ग्राहक का 6 अंकों का OTP"
+                                            inputType = InputType.TYPE_CLASS_NUMBER
+                                            filters = arrayOf(InputFilter.LengthFilter(6))
+                                            setPadding(dp(10), dp(8), dp(10), dp(8))
+                                            background = rounded(backgroundColor, 8)
+                                        }
+                                        card.addView(otp, itemParams())
+                                        val action = Button(this@MainActivity).apply {
+                                            text = "OTP जाँचकर डिलीवरी पूरी करें"
+                                            setOnClickListener {
+                                                val code = otp.text.toString().trim()
+                                                if (!code.matches(Regex("^\\d{6}$"))) {
+                                                    statusView.text = "ग्राहक से सही 6 अंकों का OTP लें।"
+                                                    return@setOnClickListener
+                                                }
+                                                isEnabled = false
+                                                ApiClient.request("parcels/$tracking/delivery-confirmation",
+                                                    method = "POST", accessToken = accessToken,
+                                                    body = JSONObject().put("otp", code)) { r ->
+                                                    r.fold(
+                                                        onSuccess = { statusView.text = "OTP सही है। पार्सल Delivered दर्ज हुआ।"; loadTasks() },
+                                                        onFailure = { e -> statusView.text = e.message ?: "OTP सत्यापन असफल।"; isEnabled = true }
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        card.addView(action)
+                                    }
+                                    else -> card.addView(makeText("इस स्थिति में अभी कोई कार्रवाई उपलब्ध नहीं है।", 13, muted, false))
+                                }
+                                page.addView(card, itemParams())
+                            }
+                        }
+                    },
+                    onFailure = { error -> statusView.text = error.message ?: "पार्सल लोड नहीं हो सके।" }
+                )
+            }
+        }
+        if (accessToken.isNullOrBlank()) statusView.text = "Delivery Partner लॉगिन जरूरी है।"
+        else if (!ApiClient.isConfigured()) statusView.text = "Backend HTTPS सर्वर सेट होने के बाद Delivery Tasks चलेंगे।"
+        else loadTasks()
+    }
+
+    private fun showOwnerOtpScreen() {
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(backgroundColor)
+            isFillViewport = true
+        }
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(22), dp(20), dp(30))
+        }
+        scroll.addView(page)
+        addHeader(page, "Issue Delivery OTP")
+        page.addView(makeText(
+            "केवल OUT_FOR_DELIVERY स्थिति वाले सौंपे गए पार्सल के लिए OTP जारी करें। OTP ग्राहक को सुरक्षित रूप से बताएँ।",
+            14, muted, false
+        ).apply { setPadding(0, dp(16), 0, dp(12)) })
+        val tracking = EditText(this).apply {
+            hint = "NRK-2026-000001"
+            isSingleLine = true
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            background = rounded(white, 10)
+        }
+        page.addView(tracking, itemParams())
+        val result = makeText("", 16, navy, true).apply {
+            setPadding(dp(10), dp(14), dp(10), dp(14))
+            background = rounded(white, 10)
+        }
+        val issue = Button(this).apply {
+            text = "OTP जारी करें"
+            setTextColor(white)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
+            setOnClickListener {
+                val id = tracking.text.toString().trim().uppercase()
+                if (!id.matches(Regex("^NRK-\\d{4}-\\d{6}$"))) {
+                    result.text = "सही NRK Tracking ID दर्ज करें।"
+                    return@setOnClickListener
+                }
+                isEnabled = false
+                result.text = "OTP जारी किया जा रहा है..."
+                ApiClient.request("parcels/$id/delivery-otp", method = "POST", accessToken = accessToken) { response ->
+                    isEnabled = true
+                    result.text = response.fold(
+                        onSuccess = { json ->
+                            "Tracking ID: $id\nOTP: ${json.optString("otp")}\nसमय सीमा: 10 मिनट\nइस OTP को केवल सही ग्राहक को सुरक्षित रूप से दें।"
+                        },
+                        onFailure = { error -> error.message ?: "OTP जारी नहीं हुआ।" }
+                    )
+                }
+            }
+        }
+        page.addView(issue, itemParams())
+        page.addView(result, itemParams())
+        val back = Button(this).apply {
+            text = "मुख्य पेज पर वापस जाएँ"
+            setTextColor(white)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
+            setOnClickListener { showHome() }
+        }
+        page.addView(back, itemParams())
+        if (accessToken.isNullOrBlank() || !ApiClient.isConfigured()) {
+            issue.isEnabled = false
+            result.text = "Owner लॉगिन और Backend HTTPS सर्वर जरूरी है।"
         }
         setContentView(scroll)
     }
