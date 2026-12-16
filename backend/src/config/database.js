@@ -130,6 +130,18 @@ export function initializeDatabase() {
     CREATE INDEX IF NOT EXISTS idx_price_reviews_parcel_created
       ON parcel_price_reviews(parcel_id, created_at DESC);
 
+    CREATE TABLE IF NOT EXISTS parcel_pricing_tariff (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      base_fee_paise INTEGER NOT NULL CHECK (base_fee_paise >= 0),
+      per_km_paise INTEGER NOT NULL CHECK (per_km_paise >= 0),
+      per_kg_paise INTEGER NOT NULL CHECK (per_kg_paise >= 0),
+      handling_fee_paise INTEGER NOT NULL CHECK (handling_fee_paise >= 0),
+      packaging_fee_paise INTEGER NOT NULL CHECK (packaging_fee_paise >= 0),
+      company_commission_bps INTEGER NOT NULL CHECK (company_commission_bps BETWEEN 0 AND 10000),
+      updated_by INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
     CREATE TABLE IF NOT EXISTS payments (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       parcel_id INTEGER NOT NULL REFERENCES parcels(id) ON DELETE RESTRICT,
