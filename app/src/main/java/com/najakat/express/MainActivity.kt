@@ -1059,9 +1059,10 @@ class MainActivity : Activity() {
         addHeader(page, "Parcel Management")
         val status = makeText("पार्सल लोड हो रहे हैं...", 14, muted, false).apply { setPadding(0, dp(14), 0, dp(12)) }
         page.addView(status)
+        var reloadParcels: (() -> Unit)? = null
         val refresh = Button(this).apply {
             text = "सूची Refresh करें"
-            setOnClickListener { load() }
+            setOnClickListener { reloadParcels?.invoke() }
         }
         page.addView(refresh, itemParams())
         val back = Button(this).apply {
@@ -1218,6 +1219,7 @@ class MainActivity : Activity() {
                 )
             }
         }
+        reloadParcels = { load() }
         if (accessToken.isNullOrBlank() || !ApiClient.isConfigured()) {
             status.text = "Owner लॉगिन और Backend HTTPS सर्वर जरूरी है।"
             refresh.isEnabled = false
