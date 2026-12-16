@@ -16,6 +16,18 @@ const registerSchema = z.object({
   password: z.string().min(8).max(72),
 }).strict();
 
+const sellerRegistrationSchema = registerSchema.extend({
+  businessName: z.string().trim().min(2).max(120),
+  pickupAddress: z.string().trim().min(8).max(500),
+  serviceArea: z.string().trim().min(2).max(120),
+}).strict();
+
+const deliveryRegistrationSchema = registerSchema.extend({
+  vehicleType: z.enum(["TWO_WHEELER", "THREE_WHEELER", "FOUR_WHEELER"]),
+  vehicleNumber: z.string().trim().max(20).optional(),
+  serviceArea: z.string().trim().min(2).max(120),
+}).strict();
+
 const loginSchema = z.object({
   phone: phoneSchema,
   password: z.string().min(1).max(72),
@@ -92,6 +104,90 @@ router.post("/register", async (req, res, next) => {
       accessToken,
       tokenType: "Bearer",
       expiresIn: process.env.JWT_EXPIRES_IN || "1d",
+    });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+// Seller self-registration creates an inactive account until Owner approval.
+router.post("/register-seller", async (req, res, next) => {
+  try {
+    const parsed = sellerRegistrationSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({
+        success: false,
+        message: "Please check the Seller registration details.",
+        errors: parsed.error.issues.map(({ path, message }) => ({ field: path.join("."), message })),
+      });
+    }
+    const { fullName, phone, password, businessName, pickupAddress, serviceArea } = parsed.data;
+    if (db.prepare("SELECT id FROM users WHERE phone = ?").get(phone)) {
+      return res.status(HTTP_STATUS.CONFLICT).json({ success: false, message: "An account with this mobile number already exists." });
+    }
+    const passwordHash = await hashPassword(password);
+    const create = db.transaction(() => {
+      const user = db.prepare(
+        "INSERT INTO users (full_name, phone, password_hash, role, is_active) VALUES (?, ?, ?, 'SELLER', 0)",
+      ).run(fullName, phone, passwordHash);
+      db.prepare(
+        "INSERT INTO seller_profiles (user_id, business_name, pickup_address, service_area, approval_status) VALUES (?, ?, ?, ?, 'PENDING')",
+      ).run(user.lastInsertRowid, businessName, pickupAddress, serviceArea);
+      db.prepare(
+        "INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details_json) VALUES (NULL, 'SELLER_REGISTRATION_SUBMITTED', 'SELLER', ?, ?)",
+      ).run(String(user.lastInsertRowid), JSON.stringify({ serviceArea }));
+      return Number(user.lastInsertRowid);
+    });
+    const userId = create();
+    return res.status(HTTP_STATUS.CREATED).json({
+      success: true,
+      message: "Seller registration submitted. Login will be available after NAJAKAT EXPRESS Owner approval.",
+      userId,
+      role: "SELLER",
+      approvalStatus: "PENDING",
+      loginEnabled: false,
+    });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+// Delivery Partner self-registration creates an inactive account until Owner approval.
+router.post("/register-delivery", async (req, res, next) => {
+  try {
+    const parsed = deliveryRegistrationSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({
+        success: false,
+        message: "Please check the Delivery Partner registration details.",
+        errors: parsed.error.issues.map(({ path, message }) => ({ field: path.join("."), message })),
+      });
+    }
+    const { fullName, phone, password, vehicleType, vehicleNumber, serviceArea } = parsed.data;
+    if (db.prepare("SELECT id FROM users WHERE phone = ?").get(phone)) {
+      return res.status(HTTP_STATUS.CONFLICT).json({ success: false, message: "An account with this mobile number already exists." });
+    }
+    const passwordHash = await hashPassword(password);
+    const create = db.transaction(() => {
+      const user = db.prepare(
+        "INSERT INTO users (full_name, phone, password_hash, role, is_active) VALUES (?, ?, ?, 'DELIVERY', 0)",
+      ).run(fullName, phone, passwordHash);
+      db.prepare(
+        "INSERT INTO delivery_profiles (user_id, vehicle_type, vehicle_number, service_area, approval_status) VALUES (?, ?, ?, ?, 'PENDING')",
+      ).run(user.lastInsertRowid, vehicleType, vehicleNumber || null, serviceArea);
+      db.prepare(
+        "INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details_json) VALUES (NULL, 'DELIVERY_REGISTRATION_SUBMITTED', 'DELIVERY_PARTNER', ?, ?)",
+      ).run(String(user.lastInsertRowid), JSON.stringify({ serviceArea, vehicleType }));
+      return Number(user.lastInsertRowid);
+    });
+    const userId = create();
+    return res.status(HTTP_STATUS.CREATED).json({
+      success: true,
+      message: "Delivery Partner registration submitted. Login will be available after NAJAKAT EXPRESS Owner approval.",
+      userId,
+      role: "DELIVERY",
+      approvalStatus: "PENDING",
+      loginEnabled: false,
     });
   } catch (error) {
     return next(error);
