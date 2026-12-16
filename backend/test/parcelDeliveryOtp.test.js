@@ -63,7 +63,7 @@ test("only Owner can issue an OTP and plaintext is not stored", async () => {
   });
   const body = await response.json();
   assert.equal(response.status, 200);
-  assert.match(body.otp, /^\\d{6}$/);
+  assert.match(body.otp, /^\d{6}$/);
   assert.equal(body.expiresInMinutes, 10);
   const stored = db.prepare("SELECT otp_hash, otp_salt FROM delivery_otp_challenges WHERE parcel_id = ?").get(parcelId);
   assert.notEqual(stored.otp_hash, body.otp);
