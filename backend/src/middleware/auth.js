@@ -1,6 +1,7 @@
 import jwt from "jsonwebtoken";
 
 import { HTTP_STATUS } from "../config/constants.js";
+import { db } from "../config/database.js";
 
 function unauthorized(res, message = "Authentication required.") {
   return res.status(HTTP_STATUS.UNAUTHORIZED).json({
@@ -46,9 +47,17 @@ export function requireAuth(req, res, next) {
       return unauthorized(res, "Invalid authentication token.");
     }
 
+    const account = db.prepare(
+      "SELECT id, role, is_active FROM users WHERE id = ?",
+    ).get(userId);
+
+    if (!account || account.is_active !== 1 || account.role !== payload.role) {
+      return unauthorized(res, "Account is unavailable or authentication is no longer valid.");
+    }
+
     req.auth = {
-      userId,
-      role: payload.role,
+      userId: account.id,
+      role: account.role,
     };
 
     return next();
