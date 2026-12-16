@@ -1,3 +1,5 @@
+
+        
 package com.najakat.express
 
 import android.app.Activity
@@ -6,175 +8,202 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
-import android.view.View
-import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import android.widget.Toast
 
 class MainActivity : Activity() {
-    private val wine = Color.rgb(127, 38, 59)
-    private val ink = Color.rgb(40, 35, 37)
-    private val muted = Color.rgb(112, 103, 106)
-    private val paper = Color.rgb(250, 247, 246)
 
-    private data class Dashboard(
+    private val navy = Color.rgb(15, 31, 58)
+    private val gold = Color.rgb(205, 166, 74)
+    private val white = Color.WHITE
+    private val backgroundColor = Color.rgb(246, 247, 250)
+    private val muted = Color.rgb(105, 112, 125)
+
+    private data class ScreenInfo(
         val title: String,
         val subtitle: String,
-        val metrics: List<Pair<String, String>>,
-        val section: String,
-        val items: List<Pair<String, String>>,
-        val actions: List<String>
+        val sections: List<Pair<String, String>>
     )
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = Color.rgb(127, 38, 59)
-        window.navigationBarColor = Color.WHITE
-        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
-        setContentView(createScreen(dashboardFor(BuildConfig.APP_ROLE)))
+        window.statusBarColor = navy
+        window.navigationBarColor = navy
+        setContentView(createScreen(getScreenInfo(BuildConfig.APP_ROLE)))
     }
 
-    private fun dashboardFor(role: String): Dashboard = when (role) {
-        "owner" -> Dashboard(
-            "Owner Dashboard",
-            "आपके business का एक नज़र में हाल",
-            listOf("आज के orders" to "24", "कुल बिक्री" to "₹18,450", "Active sellers" to "12"),
-            "आज की गतिविधि",
-            listOf("नए orders" to "8 orders पुष्टि की प्रतीक्षा में", "Delivery" to "6 orders रास्ते में", "Sellers" to "2 seller profiles समीक्षा में"),
-            listOf("Orders देखें", "Seller सूची", "Reports")
-        )
-        "seller" -> Dashboard(
-            "Seller Dashboard",
-            "अपने orders और products संभालें",
-            listOf("नए orders" to "5", "तैयार करने हैं" to "3", "आज की बिक्री" to "₹4,250"),
-            "नए orders",
-            listOf("Order #NE-1042" to "2 items · ₹850 · पुष्टि बाकी", "Order #NE-1041" to "1 item · ₹1,200 · तैयार करें", "Order #NE-1039" to "3 items · ₹640 · तैयार करें"),
-            listOf("Orders संभालें", "Products", "दुकान की जानकारी")
-        )
-        "delivery" -> Dashboard(
-            "Delivery Partner",
-            "आपकी आज की delivery सूची",
-            listOf("नए tasks" to "3", "पूरी हुईं" to "7", "आज की कमाई" to "₹980"),
-            "आपके delivery tasks",
-            listOf("Order #NE-1042" to "Pickup: Najakat Store · Customer: A. Khan", "Order #NE-1040" to "Pickup: City Market · Customer: S. Ali", "Order #NE-1038" to "Pickup: Central Shop · Customer: R. Das"),
-            listOf("Tasks देखें", "आज की कमाई", "मदद")
-        )
-        else -> Dashboard(
-            "Najakat Express",
-            "आपकी पसंद, आपके दरवाज़े तक",
-            listOf("लोकप्रिय" to "नए arrivals", "तेज़ delivery" to "चुनिंदा शहर", "सहायता" to "हम आपके साथ"),
-            "आपके लिए",
-            listOf("नए arrivals" to "इस हफ्ते के नए products देखें", "लोकप्रिय products" to "ग्राहकों की पसंदीदा चीज़ें", "आपके orders" to "अपने order का status देखें"),
-            listOf("Products देखें", "मेरे orders", "मदद")
-        )
+    private fun getScreenInfo(role: String): ScreenInfo {
+        return when (role.lowercase()) {
+            "owner" -> ScreenInfo(
+                "OWNER APP",
+                "NAJAKAT EXPRESS कंपनी का प्रबंधन",
+                listOf(
+                    "Parcel Management" to "कंपनी के सभी पार्सल का प्रबंधन।",
+                    "Hub Management" to "पार्सल प्राप्ति, स्कैनिंग, वजन और छँटाई।",
+                    "Seller Management" to "Seller और पते की जाँच।",
+                    "Delivery Management" to "Delivery Partner और कार्यों का प्रबंधन।",
+                    "Payments & Reports" to "Cash, UPI, कमीशन और भुगतान का हिसाब।",
+                    "Owner AI Manager" to "Owner के लिए अलग AI प्रबंधन सुविधा।"
+                )
+            )
+
+            "seller" -> ScreenInfo(
+                "SELLER APP",
+                "अपने पार्सल और दुकान का प्रबंधन करें",
+                listOf(
+                    "Seller Registration" to "दुकान या घर से रजिस्ट्रेशन।",
+                    "Pickup Address" to "अपना Pickup पता दर्ज करें।",
+                    "Parcel Booking" to "पार्सल की जानकारी दर्ज करें।",
+                    "Packing & Weight" to "पैकिंग और वजन की जानकारी।",
+                    "Parcel Tracking" to "NRK Tracking ID से स्थिति देखें।",
+                    "Payments" to "कमीशन और भुगतान का हिसाब।",
+                    "Seller Tutor" to "हिंदी और उर्दू प्रशिक्षण।"
+                )
+            )
+
+            "delivery" -> ScreenInfo(
+                "DELIVERY APP",
+                "NAJAKAT EXPRESS Delivery Partner",
+                listOf(
+                    "My Delivery Tasks" to "आपको दिए गए पार्सल और कार्य।",
+                    "Pickup Verification" to "Pickup के समय पार्सल की जाँच।",
+                    "Hub Scanning" to "हब पर पार्सल जमा और स्कैन करें।",
+                    "Delivery Verification" to "OTP से डिलीवरी की पुष्टि।",
+                    "Delivery History" to "पूरे किए गए डिलीवरी कार्य।",
+                    "My Earnings" to "डिलीवरी भुगतान का हिसाब।",
+                    "Help & Support" to "समस्या होने पर सहायता।"
+                )
+            )
+
+            else -> ScreenInfo(
+                "CUSTOMER APP",
+                "आपका पार्सल, आपकी सुविधा",
+                listOf(
+                    "Book a Parcel" to "अपने पार्सल की बुकिंग करें।",
+                    "Parcel Tracking" to "NRK Tracking ID से स्थिति देखें।",
+                    "Pickup & Delivery" to "Pickup और Delivery की जानकारी।",
+                    "Payment" to "Cash और UPI भुगतान।",
+                    "Booking History" to "पुरानी बुकिंग का रिकॉर्ड।",
+                    "Help & Support" to "पार्सल से जुड़ी सहायता।"
+                )
+            )
+        }
     }
 
-    private fun createScreen(data: Dashboard): View {
+    private fun createScreen(info: ScreenInfo): android.view.View {
         val scroll = ScrollView(this).apply {
-            setBackgroundColor(paper)
+            setBackgroundColor(backgroundColor)
             isFillViewport = true
         }
+
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(20), dp(20), dp(28))
+            setPadding(dp(20), dp(22), dp(20), dp(30))
         }
+
         scroll.addView(page)
 
-        page.addView(label("NAJAKAT EXPRESS", 13, wine, true))
-        page.addView(label(data.title, 28, ink, true, top = 8))
-        page.addView(label(data.subtitle, 15, muted, false, top = 6, bottom = 20))
-
-        val metrics = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(18), dp(25), dp(18), dp(25))
+            background = rounded(navy, 18)
         }
-        data.metrics.forEach { (name, value) ->
-            val card = cardColumn()
-            card.addView(label(name, 12, muted, false))
-            card.addView(label(value, 19, ink, true, top = 8))
-            metrics.addView(card, LinearLayout.LayoutParams(0, dp(91), 1f).apply {
-                marginEnd = dp(8)
-            })
-        }
-        page.addView(metrics)
-        page.addView(label(data.section, 19, ink, true, top = 26, bottom = 10))
 
-        data.items.forEach { (title, description) ->
-            val item = cardColumn().apply {
-                setPadding(dp(16), dp(14), dp(16), dp(14))
+        header.addView(makeText("♛", 35, gold, true, Gravity.CENTER))
+        header.addView(makeText("ROYAL NI", 24, white, true, Gravity.CENTER))
+        header.addView(makeText("NAJAKAT EXPRESS", 17, gold, true, Gravity.CENTER))
+        header.addView(
+            makeText(info.title, 22, white, true, Gravity.CENTER).apply {
+                setPadding(0, dp(14), 0, dp(5))
             }
-            item.addView(label(title, 15, ink, true))
-            item.addView(label(description, 13, muted, false, top = 5))
-            page.addView(item, LinearLayout.LayoutParams(
+        )
+
+        page.addView(
+            header,
+            LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply {
-                bottomMargin = dp(9)
-            })
+            )
+        )
+
+        page.addView(
+            makeText(info.subtitle, 15, muted, false, Gravity.CENTER).apply {
+                setPadding(0, dp(18), 0, dp(18))
+            }
+        )
+
+        page.addView(
+            makeText("PARCEL DELIVERY SERVICES", 16, navy, true).apply {
+                setPadding(0, dp(5), 0, dp(12))
+            }
+        )
+
+        info.sections.forEachIndexed { index, section ->
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(16), dp(15), dp(16), dp(15))
+                background = rounded(white, 14)
+            }
+
+            card.addView(makeText("${index + 1}. ${section.first}", 16, navy, true))
+
+            card.addView(
+                makeText(section.second, 14, muted, false).apply {
+                    setPadding(0, dp(7), 0, 0)
+                }
+            )
+
+            page.addView(
+                card,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    bottomMargin = dp(10)
+                }
+            )
         }
 
-        page.addView(label("जल्दी पहुँचें", 19, ink, true, top = 18, bottom = 8))
-        data.actions.forEach { action ->
-            val button = Button(this).apply {
-                text = action
-                isAllCaps = false
-                textSize = 15f
-                setTextColor(wine)
-                background = rounded(Color.WHITE, 12)
-                setOnClickListener {
-                    Toast.makeText(
-                        this@MainActivity,
-                        "यह demo screen है। $action सुविधा आगे जोड़ी जाएगी।",
-                        Toast.LENGTH_SHORT
-                    ).show()
-                }
-            }
-            page.addView(button, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(52)
-            ).apply {
-                bottomMargin = dp(8)
-            })
-        }
-        page.addView(
-            label(
-                "Demo version · जानकारी उदाहरण के लिए है",
-                12,
-                muted,
-                false,
-                top = 12
-            ).apply { gravity = Gravity.CENTER_HORIZONTAL }
+        val notice = makeText(
+            "प्रारंभिक ऐप स्क्रीन। बुकिंग, भुगतान, लाइव ट्रैकिंग और अन्य सुविधाएँ Backend जुड़ने के बाद काम करेंगी।",
+            13,
+            muted,
+            false,
+            Gravity.CENTER
         )
+
+        notice.setPadding(dp(8), dp(18), dp(8), dp(8))
+        page.addView(notice)
+
         return scroll
     }
 
-    private fun cardColumn() = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        setPadding(dp(12), dp(12), dp(12), dp(12))
-        background = rounded(Color.WHITE, 14)
-    }
-
-    private fun label(
-        text: String,
+    private fun makeText(
+        value: String,
         size: Int,
         color: Int,
         bold: Boolean,
-        top: Int = 0,
-        bottom: Int = 0
-    ) = TextView(this).apply {
-        this.text = text
-        textSize = size.toFloat()
-        setTextColor(color)
-        if (bold) setTypeface(typeface, Typeface.BOLD)
-        setPadding(0, dp(top), 0, dp(bottom))
+        gravityValue: Int = Gravity.START
+    ): TextView {
+        return TextView(this).apply {
+            text = value
+            textSize = size.toFloat()
+            setTextColor(color)
+            gravity = gravityValue
+            if (bold) setTypeface(typeface, Typeface.BOLD)
+        }
     }
 
-    private fun rounded(color: Int, radius: Int) = GradientDrawable().apply {
-        setColor(color)
-        cornerRadius = dp(radius).toFloat()
+    private fun rounded(color: Int, radius: Int): GradientDrawable {
+        return GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = dp(radius).toFloat()
+        }
     }
 
-    private fun dp(value: Int): Int =
-        (value * resources.displayMetrics.density).toInt()
+    private fun dp(value: Int): Int {
+        return (value * resources.displayMetrics.density).toInt()
+    }
 }
