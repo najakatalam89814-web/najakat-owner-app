@@ -15,7 +15,7 @@ import { allowRoles, requireAuth } from "../middleware/auth.js";
 const router = Router();
 
 const trackingSchema = z.string().regex(PARCEL.TRACKING_ID_PATTERN);
-const deliveryOtpSchema = z.object({ otp: z.string().regex(/^\\d{6}$/) }).strict();
+const deliveryOtpSchema = z.object({ otp: z.string().regex(/^\d{6}$/) }).strict();
 
 // Owner creates a short-lived OTP for the receiver and shares it through an approved
 // offline channel until SMS/WhatsApp delivery is integrated. The plaintext is returned
