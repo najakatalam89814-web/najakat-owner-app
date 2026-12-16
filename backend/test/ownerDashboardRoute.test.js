@@ -21,6 +21,10 @@ const customerId = Number(db.prepare(
   "INSERT INTO users (full_name, phone, role) VALUES ('API Customer', '9000000002', 'CUSTOMER')",
 ).run().lastInsertRowid);
 
+const inactiveId = Number(db.prepare(
+  "INSERT INTO users (full_name, phone, role, is_active) VALUES ('Inactive Customer', '9000000003', 'CUSTOMER', 0)",
+).run().lastInsertRowid);
+
 const server = app.listen(0);
 await new Promise((resolve) => server.once("listening", resolve));
 const baseUrl = `http://127.0.0.1:${server.address().port}`;
@@ -45,6 +49,13 @@ test("Owner dashboard rejects authenticated non-Owner roles", async () => {
     headers: { Authorization: `Bearer ${tokenFor(customerId, "CUSTOMER")}` },
   });
   assert.equal(response.status, 403);
+});
+
+test("Owner dashboard rejects a valid token for an inactive account", async () => {
+  const response = await fetch(`${baseUrl}/api/v1/owner/dashboard`, {
+    headers: { Authorization: `Bearer ${tokenFor(inactiveId, "CUSTOMER")}` },
+  });
+  assert.equal(response.status, 401);
 });
 
 test("Owner dashboard returns summary data only to an authenticated Owner", async () => {
