@@ -44,3 +44,26 @@ Authenticated Owner accounts can load operational summary data from:
 Send the Owner JWT in the `Authorization: Bearer <token>` header. Other roles are rejected. The response contains parcel counts and status totals, verified and pending payment totals (in paise), payout ledger totals (in paise), active user counts, pending Seller/Delivery approvals, and the eight most recent parcels. It does not include sender/receiver names, phone numbers, or addresses.
 
 All amounts are integers in paise; divide by 100 only for display as rupees. Dashboard values are a read-only summary of the current database, not proof of bank settlement. Payout ledger status is shown separately from actual bank transfer confirmation.
+## Container deployment preparation
+
+A production container image can be built from the `backend` directory:
+
+```sh
+docker build -t najakat-express-api .
+```
+
+Run it only with a persistent volume mounted at `/app/backend/data`. SQLite stores the live parcel, account, payment and audit records in this directory; an ephemeral container filesystem is not an acceptable production database location.
+
+Required private environment settings:
+
+- `JWT_SECRET`: a randomly generated secret with at least 32 UTF-8 bytes
+- `DATABASE_PATH=/app/backend/data/najakat-express.sqlite`
+- `NODE_ENV=production`
+- `PORT`: the port supplied by the hosting platform
+- `CORS_ORIGIN`: exact comma-separated browser origins if a browser dashboard is later hosted
+
+The container runs as the unprivileged `node` user and includes an HTTP health check at `/api/v1/health`. Keep the persistent volume mounted across restarts and deployments, configure automated encrypted backups, and test restoration before accepting real parcels or payments.
+
+The container image does not create an Owner account. Provision the first Owner once using the private environment variables and `npm run owner:create` as described above, then remove the temporary Owner setup variables. Do not publish the database file or include it in APKs.
+
+This prepares a deployable container, but it does not deploy the service or provide a public HTTPS address. Hosting provider, persistent-volume availability, cost, domain, TLS and backup policy must be configured before the Android apps can connect to a live API.
