@@ -309,6 +309,14 @@ class MainActivity : Activity() {
             showOwnerOtpScreen()
             return
         }
+        if (BuildConfig.APP_ROLE == "owner" && item.title == "Pricing & Commission Settings") {
+            showOwnerPricingScreen()
+            return
+        }
+        if (BuildConfig.APP_ROLE == "owner" && item.title == "Parcel Management") {
+            showOwnerParcelsScreen()
+            return
+        }
         if (BuildConfig.APP_ROLE == "owner" &&
             (item.title == "Seller Management" || item.title == "Delivery Management")) {
             showApprovalScreen(item.title == "Seller Management")
@@ -939,6 +947,158 @@ class MainActivity : Activity() {
         if (accessToken.isNullOrBlank()) statusView.text = "Delivery Partner लॉगिन जरूरी है।"
         else if (!ApiClient.isConfigured()) statusView.text = "Backend HTTPS सर्वर सेट होने के बाद Delivery Tasks चलेंगे।"
         else loadTasks()
+    }
+
+
+    private fun showOwnerPricingScreen() {
+        val scroll = ScrollView(this).apply { setBackgroundColor(backgroundColor); isFillViewport = true }
+        val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(22), dp(20), dp(30)) }
+        scroll.addView(page)
+        addHeader(page, "Pricing & Commission Settings")
+        page.addView(makeText("सभी रकम रुपये में भरें। ये दरें केवल कीमत का सुझाव बनाने के लिए हैं। ग्राहक को अंतिम कीमत Owner की मंजूरी के बाद ही जाएगी।", 14, muted, false).apply { setPadding(0, dp(14), 0, dp(12)) })
+        fun field(label: String, hint: String): EditText {
+            page.addView(makeText(label, 14, navy, true).apply { setPadding(0, dp(10), 0, dp(5)) })
+            return EditText(this).apply {
+                this.hint = hint
+                inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+                setPadding(dp(12), dp(10), dp(12), dp(10))
+                background = rounded(white, 9)
+                page.addView(this, itemParams())
+            }
+        }
+        val base = field("बेस चार्ज (₹)", "जैसे 20")
+        val km = field("प्रति किलोमीटर (₹)", "जैसे 5")
+        val kg = field("प्रति किलो वजन (₹)", "जैसे 3")
+        val handling = field("हैंडलिंग चार्ज (₹)", "जैसे 0")
+        val packing = field("पैकिंग चार्ज (₹)", "जैसे 0")
+        val commission = field("कंपनी कमीशन (%)", "जैसे 15")
+        val status = makeText("Backend से दरें लोड हो रही हैं...", 14, muted, false).apply { setPadding(0, dp(12), 0, dp(12)) }
+        page.addView(status)
+        val save = Button(this).apply {
+            text = "दरें सुरक्षित करें"
+            setTextColor(white)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
+            setOnClickListener {
+                fun paise(edit: EditText): Long? = edit.text.toString().trim().toDoubleOrNull()
+                    ?.takeIf { it >= 0 && it <= 1000000 }?.let { kotlin.math.round(it * 100).toLong() }
+                val baseP = paise(base); val kmP = paise(km); val kgP = paise(kg)
+                val handlingP = paise(handling); val packingP = paise(packing)
+                val percent = commission.text.toString().trim().toDoubleOrNull()
+                if (baseP == null || kmP == null || kgP == null || handlingP == null || packingP == null ||
+                    percent == null || percent < 0 || percent > 100) {
+                    status.text = "सभी दरें सही भरें। कमीशन 0 से 100 प्रतिशत के बीच रखें।"
+                    return@setOnClickListener
+                }
+                val body = JSONObject()
+                    .put("baseFeePaise", baseP)
+                    .put("perKmPaise", kmP)
+                    .put("perKgPaise", kgP)
+                    .put("handlingFeePaise", handlingP)
+                    .put("packagingFeePaise", packingP)
+                    .put("companyCommissionBps", kotlin.math.round(percent * 100).toInt())
+                this.isEnabled = false
+                status.text = "दरें सुरक्षित की जा रही हैं..."
+                ApiClient.request("owner/pricing-tariff", method = "PUT", accessToken = accessToken, body = body) { result ->
+                    this.isEnabled = true
+                    status.text = result.fold(
+                        onSuccess = { "दरें सफलतापूर्वक सुरक्षित हो गईं।" },
+                        onFailure = { e -> e.message ?: "दरें सुरक्षित नहीं हुईं।" }
+                    )
+                }
+            }
+        }
+        page.addView(save, itemParams())
+        val back = Button(this).apply {
+            text = "मुख्य पेज पर वापस जाएँ"
+            setTextColor(white)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
+            setOnClickListener { showHome() }
+        }
+        page.addView(back, itemParams())
+        setContentView(scroll)
+        if (accessToken.isNullOrBlank() || !ApiClient.isConfigured()) {
+            status.text = "Owner लॉगिन और Backend HTTPS सर्वर जरूरी है।"
+            save.isEnabled = false
+            return
+        }
+        ApiClient.request("owner/pricing-tariff", accessToken = accessToken) { result ->
+            result.fold(
+                onSuccess = { json ->
+                    if (json.optBoolean("configured")) {
+                        val t = json.optJSONObject("tariff")
+                        if (t != null) {
+                            base.setText((t.optDouble("baseFeePaise") / 100.0).toString())
+                            km.setText((t.optDouble("perKmPaise") / 100.0).toString())
+                            kg.setText((t.optDouble("perKgPaise") / 100.0).toString())
+                            handling.setText((t.optDouble("handlingFeePaise") / 100.0).toString())
+                            packing.setText((t.optDouble("packagingFeePaise") / 100.0).toString())
+                            commission.setText((t.optDouble("companyCommissionBps") / 100.0).toString())
+                            status.text = "मौजूदा दरें लोड हो गईं।"
+                        }
+                    } else status.text = "अभी दरें तय नहीं हैं। सभी दरें भरकर सुरक्षित करें।"
+                },
+                onFailure = { e -> status.text = e.message ?: "दरें लोड नहीं हुईं।" }
+            )
+        }
+    }
+
+    private fun showOwnerParcelsScreen() {
+        val scroll = ScrollView(this).apply { setBackgroundColor(backgroundColor); isFillViewport = true }
+        val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(22), dp(20), dp(30)) }
+        scroll.addView(page)
+        addHeader(page, "Parcel Management")
+        val status = makeText("पार्सल लोड हो रहे हैं...", 14, muted, false).apply { setPadding(0, dp(14), 0, dp(12)) }
+        page.addView(status)
+        val refresh = Button(this).apply {
+            text = "सूची Refresh करें"
+            setOnClickListener { load() }
+        }
+        page.addView(refresh, itemParams())
+        val back = Button(this).apply {
+            text = "मुख्य पेज पर वापस जाएँ"
+            setTextColor(white)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
+            setOnClickListener { showHome() }
+        }
+        page.addView(back, itemParams())
+        setContentView(scroll)
+        fun render(json: JSONObject) {
+            val parcels = json.optJSONArray("parcels")
+            page.removeViews(4, (page.childCount - 4).coerceAtLeast(0))
+            if (parcels == null || parcels.length() == 0) {
+                status.text = "अभी कोई पार्सल बुकिंग नहीं है।"
+                return
+            }
+            status.text = "कुल दिखाई गई बुकिंग: ${parcels.length()}"
+            for (i in 0 until parcels.length()) {
+                val p = parcels.optJSONObject(i) ?: continue
+                val card = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(14), dp(14), dp(14), dp(14))
+                    background = rounded(white, 12)
+                    elevation = dp(1).toFloat()
+                }
+                card.addView(makeText(p.optString("tracking_id"), 16, navy, true))
+                card.addView(makeText(
+                    "स्थिति: ${p.optString("status")}\nभुगतान: ${p.optString("payment_status")}\nश्रेणी: ${p.optString("item_category")}\nवजन: ${p.optDouble("weight_kg")} kg",
+                    14, muted, false
+                ).apply { setPadding(0, dp(7), 0, 0) })
+                page.addView(card, itemParams())
+            }
+        }
+        fun load() {
+            status.text = "पार्सल लोड हो रहे हैं..."
+            ApiClient.request("parcels?limit=100&page=1", accessToken = accessToken) { result ->
+                result.fold(
+                    onSuccess = { render(it) },
+                    onFailure = { e -> status.text = e.message ?: "पार्सल लोड नहीं हुए।" }
+                )
+            }
+        }
+        if (accessToken.isNullOrBlank() || !ApiClient.isConfigured()) {
+            status.text = "Owner लॉगिन और Backend HTTPS सर्वर जरूरी है।"
+            refresh.isEnabled = false
+        } else load()
     }
 
     private fun showOwnerOtpScreen() {
