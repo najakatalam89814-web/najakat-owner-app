@@ -44,6 +44,14 @@ Authenticated Owner accounts can load operational summary data from:
 Send the Owner JWT in the `Authorization: Bearer <token>` header. Other roles are rejected. The response contains parcel counts and status totals, verified and pending payment totals (in paise), payout ledger totals (in paise), active user counts, pending Seller/Delivery approvals, and the eight most recent parcels. It does not include sender/receiver names, phone numbers, or addresses.
 
 All amounts are integers in paise; divide by 100 only for display as rupees. Dashboard values are a read-only summary of the current database, not proof of bank settlement. Payout ledger status is shown separately from actual bank transfer confirmation.
+### Owner audit log API
+
+Authenticated Owner accounts can review recent system and business actions using:
+
+`GET /api/v1/owner/audit-logs?limit=25&offset=0`
+
+Optional `action` filter matches one exact action name. The limit is 1–100 (default 25), offset is a non-negative integer (default 0). Results are newest-first and include actor user ID, action, entity, structured details and timestamp. IP addresses are deliberately omitted from this response. The endpoint is Owner-only; customer, seller and delivery tokens are rejected. Treat audit details as internal operational data and never expose this endpoint in public tracking.
+
 ## Container deployment preparation
 
 A production container image can be built from the `backend` directory:
