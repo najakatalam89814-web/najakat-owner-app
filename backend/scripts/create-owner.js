@@ -5,7 +5,7 @@ import { resolve } from "node:path";
 import { db, initializeDatabase, closeDatabase } from "../src/config/database.js";
 import { hashPassword } from "../src/services/passwordService.js";
 
-const INDIAN_MOBILE_PATTERN = /^[6-9]\\d{9}$/;
+const INDIAN_MOBILE_PATTERN = /^[6-9]\d{9}$/;
 
 export async function provisionFirstOwner({
   database,
@@ -69,9 +69,9 @@ async function main() {
   try {
     initializeDatabase();
     const owner = await provisionFirstOwner({ database: db });
-    process.stdout.write(`First Owner account created successfully. Owner ID: ${owner.ownerId}; mobile: ${owner.phone}.\\n`);
+    process.stdout.write(`First Owner account created successfully. Owner ID: ${owner.ownerId}; mobile: ${owner.phone}.\n`);
   } catch (error) {
-    process.stderr.write(`Owner setup failed: ${error.message}\\n`);
+    process.stderr.write(`Owner setup failed: ${error.message}\n`);
     process.exitCode = 1;
   } finally {
     closeDatabase();
