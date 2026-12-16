@@ -295,7 +295,7 @@ router.post(
 router.post(
   "/:trackingId/hub-scan",
   requireAuth,
-  allowRoles(USER_ROLES.OWNER),
+  allowRoles(USER_ROLES.OWNER, USER_ROLES.DELIVERY),
   (req, res) => {
     const tracking = trackingSchema.safeParse(req.params.trackingId);
     const parsed = hubScanSchema.safeParse(req.body);
@@ -311,11 +311,13 @@ router.post(
       });
     }
 
-    const parcel = db.prepare("SELECT * FROM parcels WHERE tracking_id = ?").get(tracking.data);
+    const parcel = req.auth.role === USER_ROLES.DELIVERY
+      ? db.prepare("SELECT * FROM parcels WHERE tracking_id = ? AND delivery_partner_id = ?").get(tracking.data, req.auth.userId)
+      : db.prepare("SELECT * FROM parcels WHERE tracking_id = ?").get(tracking.data);
     if (!parcel) {
       return res.status(HTTP_STATUS.NOT_FOUND).json({
         success: false,
-        message: "Parcel not found.",
+        message: "Parcel not found or not assigned to this Delivery Partner.",
       });
     }
 
