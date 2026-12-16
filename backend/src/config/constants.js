@@ -19,7 +19,7 @@ export const USER_ROLES = Object.freeze({
 
 export const PARCEL = Object.freeze({
   TRACKING_PREFIX: "NRK",
-  TRACKING_ID_PATTERN: /^NRK-\\d{4}-\\d{6}$/,
+  TRACKING_ID_PATTERN: /^NRK-\d{4}-\d{6}$/,
   ALLOWED_SERVICE: "PARCEL_DELIVERY",
   INSURANCE_ENABLED: false,
 });
