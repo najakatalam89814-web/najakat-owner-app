@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 
 import { db } from "../config/database.js";
@@ -14,6 +15,121 @@ import { allowRoles, requireAuth } from "../middleware/auth.js";
 const router = Router();
 
 const trackingSchema = z.string().regex(PARCEL.TRACKING_ID_PATTERN);
+const deliveryOtpSchema = z.object({ otp: z.string().regex(/^\\d{6}$/) }).strict();
+
+// Owner creates a short-lived OTP for the receiver and shares it through an approved
+// offline channel until SMS/WhatsApp delivery is integrated. The plaintext is returned
+// only to the authenticated Owner once; it is never included in tracking or delivery APIs.
+router.post(
+  "/:trackingId/delivery-otp",
+  requireAuth,
+  allowRoles(USER_ROLES.OWNER),
+  (req, res) => {
+    const tracking = trackingSchema.safeParse(req.params.trackingId);
+    if (!tracking.success) {
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({ success: false, message: "Invalid tracking ID format." });
+    }
+    const parcel = db.prepare("SELECT * FROM parcels WHERE tracking_id = ?").get(tracking.data);
+    if (!parcel) return res.status(HTTP_STATUS.NOT_FOUND).json({ success: false, message: "Parcel not found." });
+    if (parcel.status !== PARCEL_STATUSES.OUT_FOR_DELIVERY || !parcel.delivery_partner_id) {
+      return res.status(HTTP_STATUS.CONFLICT).json({ success: false, message: "OTP can be issued only for an assigned parcel out for delivery." });
+    }
+
+    const otp = String(randomInt(100000, 1000000));
+    const salt = randomBytes(16).toString("hex");
+    const otpHash = createHash("sha256").update(`${salt}:${otp}`).digest("hex");
+    const save = db.transaction(() => {
+      db.prepare(`
+        INSERT INTO delivery_otp_challenges (parcel_id, otp_salt, otp_hash, expires_at, attempts, consumed_at)
+        VALUES (?, ?, ?, datetime('now', '+10 minutes'), 0, NULL)
+        ON CONFLICT(parcel_id) DO UPDATE SET otp_salt = excluded.otp_salt,
+          otp_hash = excluded.otp_hash, expires_at = excluded.expires_at,
+          attempts = 0, consumed_at = NULL, created_at = datetime('now')
+      `).run(parcel.id, salt, otpHash);
+      db.prepare(
+        "INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details_json, ip_address) VALUES (?, 'DELIVERY_OTP_ISSUED', 'PARCEL', ?, ?, ?)",
+      ).run(req.auth.userId, String(parcel.id), JSON.stringify({ trackingId: parcel.tracking_id, expiresInMinutes: 10 }), req.ip);
+    });
+    save();
+    return res.status(HTTP_STATUS.OK).json({
+      success: true,
+      trackingId: parcel.tracking_id,
+      otp,
+      expiresInMinutes: 10,
+      message: "Share this OTP with the receiver. It is shown only to the Owner and expires in 10 minutes.",
+    });
+  },
+);
+
+router.post(
+  "/:trackingId/delivery-confirmation",
+  requireAuth,
+  allowRoles(USER_ROLES.DELIVERY),
+  (req, res) => {
+    const tracking = trackingSchema.safeParse(req.params.trackingId);
+    const parsed = deliveryOtpSchema.safeParse(req.body);
+    if (!tracking.success || !parsed.success) {
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({ success: false, message: "Enter a valid six-digit delivery OTP." });
+    }
+    const parcel = db.prepare(
+      "SELECT * FROM parcels WHERE tracking_id = ? AND delivery_partner_id = ?",
+    ).get(tracking.data, req.auth.userId);
+    if (!parcel) return res.status(HTTP_STATUS.NOT_FOUND).json({ success: false, message: "Assigned parcel not found." });
+    if (parcel.status !== PARCEL_STATUSES.OUT_FOR_DELIVERY) {
+      return res.status(HTTP_STATUS.CONFLICT).json({ success: false, message: "Parcel is not awaiting delivery confirmation." });
+    }
+
+    const challenge = db.prepare(
+      "SELECT * FROM delivery_otp_challenges WHERE parcel_id = ?",
+    ).get(parcel.id);
+    if (!challenge || challenge.consumed_at || challenge.expires_at <= new Date().toISOString().slice(0, 19).replace("T", " ")) {
+      return res.status(HTTP_STATUS.CONFLICT).json({ success: false, message: "Delivery OTP is missing or expired. Ask the Owner to issue a new OTP." });
+    }
+    if (challenge.attempts >= 5) {
+      return res.status(HTTP_STATUS.TOO_MANY_REQUESTS).json({ success: false, message: "Too many incorrect OTP attempts. Ask the Owner to issue a new OTP." });
+    }
+
+    const suppliedHash = createHash("sha256").update(`${challenge.otp_salt}:${parsed.data.otp}`).digest();
+    const expectedHash = Buffer.from(challenge.otp_hash, "hex");
+    const valid = suppliedHash.length === expectedHash.length && timingSafeEqual(suppliedHash, expectedHash);
+
+    if (!valid) {
+      const attempts = challenge.attempts + 1;
+      db.prepare("UPDATE delivery_otp_challenges SET attempts = ?, consumed_at = CASE WHEN ? >= 5 THEN datetime('now') ELSE consumed_at END WHERE parcel_id = ?")
+        .run(attempts, attempts, parcel.id);
+      db.prepare(
+        "INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details_json, ip_address) VALUES (?, 'DELIVERY_OTP_FAILED', 'PARCEL', ?, ?, ?)",
+      ).run(req.auth.userId, String(parcel.id), JSON.stringify({ trackingId: parcel.tracking_id, attempts }), req.ip);
+      return res.status(attempts >= 5 ? HTTP_STATUS.TOO_MANY_REQUESTS : HTTP_STATUS.BAD_REQUEST).json({
+        success: false,
+        message: attempts >= 5 ? "Too many incorrect OTP attempts. Ask the Owner to issue a new OTP." : "Incorrect delivery OTP.",
+        attemptsRemaining: Math.max(0, 5 - attempts),
+      });
+    }
+
+    const confirm = db.transaction(() => {
+      const consumed = db.prepare(
+        "UPDATE delivery_otp_challenges SET consumed_at = datetime('now') WHERE parcel_id = ? AND consumed_at IS NULL AND expires_at > datetime('now') AND attempts < 5",
+      ).run(parcel.id);
+      if (consumed.changes !== 1) return false;
+      const updated = db.prepare(
+        "UPDATE parcels SET status = ?, delivered_at = datetime('now'), delivery_otp_hash = NULL, updated_at = datetime('now') WHERE id = ? AND delivery_partner_id = ? AND status = ?",
+      ).run(PARCEL_STATUSES.DELIVERED, parcel.id, req.auth.userId, PARCEL_STATUSES.OUT_FOR_DELIVERY);
+      if (updated.changes !== 1) throw new Error("Parcel delivery state changed during OTP confirmation.");
+      db.prepare(
+        "INSERT INTO parcel_events (parcel_id, event_type, description, location, actor_user_id) VALUES (?, ?, ?, ?, ?)",
+      ).run(parcel.id, PARCEL_STATUSES.DELIVERED, "Receiver delivery OTP verified. Parcel delivered.", null, req.auth.userId);
+      db.prepare(
+        "INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details_json, ip_address) VALUES (?, 'PARCEL_DELIVERED_OTP_VERIFIED', 'PARCEL', ?, ?, ?)",
+      ).run(req.auth.userId, String(parcel.id), JSON.stringify({ trackingId: parcel.tracking_id }), req.ip);
+      return true;
+    });
+    if (!confirm()) return res.status(HTTP_STATUS.CONFLICT).json({ success: false, message: "OTP expired or already used. Ask the Owner to issue a new OTP." });
+    return res.status(HTTP_STATUS.OK).json({ success: true, trackingId: parcel.tracking_id, status: PARCEL_STATUSES.DELIVERED, message: "Delivery confirmed successfully." });
+  },
+);
+
+
 const hubScanSchema = z.object({
   scanType: z.enum(["HUB_RECEIVED", "HUB_DISPATCHED"]),
   hubName: z.string().trim().min(2).max(100),
