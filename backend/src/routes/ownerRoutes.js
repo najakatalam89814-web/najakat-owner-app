@@ -5,6 +5,7 @@ import { db } from "../config/database.js";
 import { HTTP_STATUS, PARCEL, PARCEL_STATUSES, USER_ROLES } from "../config/constants.js";
 import { allowRoles, requireAuth } from "../middleware/auth.js";
 import { calculateParcelPriceSuggestion } from "../services/parcelPricingService.js";
+import { getOwnerDashboard } from "../services/ownerDashboardService.js";
 
 const router = Router();
 const trackingSchema = z.string().regex(PARCEL.TRACKING_ID_PATTERN);
@@ -40,6 +41,18 @@ const pricingSuggestionSchema = z.object({
 const assignmentSchema = z.object({
   deliveryPartnerId: z.number().int().positive(),
 }).strict();
+
+router.get(
+  "/dashboard",
+  requireAuth,
+  allowRoles(USER_ROLES.OWNER),
+  (_req, res) => {
+    return res.status(HTTP_STATUS.OK).json({
+      success: true,
+      dashboard: getOwnerDashboard(db),
+    });
+  },
+);
 
 function writeAudit({ actorId, action, parcelId, details, ip }) {
   db.prepare(
