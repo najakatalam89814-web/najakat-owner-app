@@ -1,0 +1,132 @@
+/**
+ * NAJAKAT EXPRESS parcel price calculator.
+ *
+ * This is transparent decision support, not an AI model. It calculates only
+ * from explicit Owner-configured tariff values and supplied measurements.
+ * Missing inputs never produce a guessed customer price.
+ */
+
+const REQUIRED_TARIFF_FIELDS = Object.freeze([
+  "baseFeePaise",
+  "perKmPaise",
+  "perKgPaise",
+  "handlingFeePaise",
+  "packagingFeePaise",
+  "companyCommissionBps",
+]);
+
+function isNonNegativeSafeInteger(value) {
+  return Number.isSafeInteger(value) && value >= 0;
+}
+
+function isPositiveFiniteNumber(value) {
+  return typeof value === "number" && Number.isFinite(value) && value > 0;
+}
+
+function missingTariffFields(tariff) {
+  if (!tariff || typeof tariff !== "object" || Array.isArray(tariff)) {
+    return [...REQUIRED_TARIFF_FIELDS];
+  }
+
+  return REQUIRED_TARIFF_FIELDS.filter((field) => {
+    const value = tariff[field];
+    if (field === "companyCommissionBps") {
+      return !Number.isInteger(value) || value < 0 || value > 10000;
+    }
+    return !isNonNegativeSafeInteger(value);
+  });
+}
+
+/**
+ * @param {{
+ *   weightKg: number,
+ *   distanceKm: number,
+ *   tariff: {
+ *     baseFeePaise: number,
+ *     perKmPaise: number,
+ *     perKgPaise: number,
+ *     handlingFeePaise: number,
+ *     packagingFeePaise: number,
+ *     companyCommissionBps: number
+ *   }
+ * }} input
+ */
+export function calculateParcelPriceSuggestion(input = {}) {
+  const missingInputs = [];
+  if (!isPositiveFiniteNumber(input.weightKg)) missingInputs.push("weightKg");
+  if (!isNonNegativeSafeInteger(input.distanceKm) && !(
+    typeof input.distanceKm === "number" &&
+    Number.isFinite(input.distanceKm) &&
+    input.distanceKm >= 0
+  )) {
+    missingInputs.push("distanceKm");
+  }
+
+  const missingTariff = missingTariffFields(input.tariff);
+  if (missingInputs.length || missingTariff.length) {
+    return {
+      suggestionStatus: "NEEDS_OWNER_INPUT",
+      canShowCustomerPrice: false,
+      missingInputs,
+      missingTariffFields: missingTariff,
+      message: "Verified parcel measurements and every Owner tariff value are required. No price has been guessed.",
+    };
+  }
+
+  const tariff = input.tariff;
+  const distanceChargePaise = Math.round(input.distanceKm * tariff.perKmPaise);
+  const weightChargePaise = Math.round(input.weightKg * tariff.perKgPaise);
+  const operationalSubtotalPaise =
+    tariff.baseFeePaise +
+    distanceChargePaise +
+    weightChargePaise +
+    tariff.handlingFeePaise +
+    tariff.packagingFeePaise;
+
+  const commissionPaise = Math.round(
+    (operationalSubtotalPaise * tariff.companyCommissionBps) / 10000,
+  );
+  const suggestedAmountPaise = operationalSubtotalPaise + commissionPaise;
+
+  const amounts = [
+    distanceChargePaise,
+    weightChargePaise,
+    operationalSubtotalPaise,
+    commissionPaise,
+    suggestedAmountPaise,
+  ];
+  if (amounts.some((amount) => !Number.isSafeInteger(amount) || amount < 0) ||
+      suggestedAmountPaise <= 0) {
+    return {
+      suggestionStatus: "NEEDS_OWNER_INPUT",
+      canShowCustomerPrice: false,
+      missingInputs: [],
+      missingTariffFields: [],
+      message: "The configured tariff produces an invalid or zero total. Owner review is required.",
+    };
+  }
+
+  return {
+    suggestionStatus: "READY_FOR_OWNER_REVIEW",
+    canShowCustomerPrice: false,
+    currency: "INR",
+    suggestedAmountPaise,
+    breakdown: {
+      baseFeePaise: tariff.baseFeePaise,
+      distanceChargePaise,
+      weightChargePaise,
+      handlingFeePaise: tariff.handlingFeePaise,
+      packagingFeePaise: tariff.packagingFeePaise,
+      operationalSubtotalPaise,
+      companyCommissionPaise: commissionPaise,
+      totalSuggestedPaise: suggestedAmountPaise,
+    },
+    basis: {
+      weightKg: input.weightKg,
+      distanceKm: input.distanceKm,
+      tariffSource: "OWNER_CONFIGURED",
+      companyCommissionBps: tariff.companyCommissionBps,
+    },
+    message: "Calculated from Owner-configured rates. Owner must compare, propose and approve the final price before the customer sees it.",
+  };
+}
