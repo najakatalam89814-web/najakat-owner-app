@@ -35,6 +35,9 @@ jobs:
         working-directory: backend
         run: npm test
 
+      - name: Build backend production container
+        run: docker build -t najakat-express-api:test backend
+
   build:
     runs-on: ubuntu-latest
 
