@@ -94,6 +94,16 @@ export function initializeDatabase() {
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
+    CREATE TABLE IF NOT EXISTS delivery_otp_challenges (
+      parcel_id INTEGER PRIMARY KEY REFERENCES parcels(id) ON DELETE RESTRICT,
+      otp_salt TEXT NOT NULL,
+      otp_hash TEXT NOT NULL,
+      expires_at TEXT NOT NULL,
+      attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts BETWEEN 0 AND 5),
+      consumed_at TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
     CREATE TABLE IF NOT EXISTS parcel_events (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       parcel_id INTEGER NOT NULL REFERENCES parcels(id) ON DELETE RESTRICT,
