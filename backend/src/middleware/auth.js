@@ -32,17 +32,22 @@ export function requireAuth(req, res, next) {
       audience: "najakat-express-apps",
     });
 
+    const userId = typeof payload?.sub === "string" && /^\\d+$/.test(payload.sub)
+      ? Number(payload.sub)
+      : payload?.sub;
+
     if (
       !payload ||
       typeof payload !== "object" ||
-      !Number.isInteger(payload.sub) ||
+      !Number.isSafeInteger(userId) ||
+      userId <= 0 ||
       typeof payload.role !== "string"
     ) {
       return unauthorized(res, "Invalid authentication token.");
     }
 
     req.auth = {
-      userId: payload.sub,
+      userId,
       role: payload.role,
     };
 
