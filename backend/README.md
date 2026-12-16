@@ -44,6 +44,16 @@ Authenticated Owner accounts can load operational summary data from:
 Send the Owner JWT in the `Authorization: Bearer <token>` header. Other roles are rejected. The response contains parcel counts and status totals, verified and pending payment totals (in paise), payout ledger totals (in paise), active user counts, pending Seller/Delivery approvals, and the eight most recent parcels. It does not include sender/receiver names, phone numbers, or addresses.
 
 All amounts are integers in paise; divide by 100 only for display as rupees. Dashboard values are a read-only summary of the current database, not proof of bank settlement. Payout ledger status is shown separately from actual bank transfer confirmation.
+### Owner Seller and Delivery approvals
+
+Owner-only onboarding review endpoints:
+
+- `GET /api/v1/owner/approvals?status=PENDING&limit=50&offset=0` lists Seller and Delivery Partner profiles awaiting review. The status filter accepts `PENDING`, `APPROVED`, `REJECTED`, or `SUSPENDED`.
+- `PATCH /api/v1/owner/sellers/:userId/approval` updates a Seller profile.
+- `PATCH /api/v1/owner/delivery-partners/:userId/approval` updates a Delivery Partner profile.
+
+The PATCH body requires `{"status":"APPROVED"}`, `REJECTED`, or `SUSPENDED`; an optional short `note` is stored in the audit record. Only an authenticated Owner can list or change approvals. Approval changes are recorded in `audit_logs`. These endpoints do not create Seller/Delivery accounts, verify identity documents, activate a user account, or send SMS/WhatsApp notifications; those workflows must be added before operational onboarding.
+
 ### Owner audit log API
 
 Authenticated Owner accounts can review recent system and business actions using:
