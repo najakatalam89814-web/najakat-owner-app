@@ -118,6 +118,65 @@ router.get(
 );
 
 router.post(
+  "/:trackingId/pickup-confirmation",
+  requireAuth,
+  allowRoles(USER_ROLES.DELIVERY),
+  (req, res) => {
+    const tracking = trackingSchema.safeParse(req.params.trackingId);
+    if (!tracking.success) {
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({ success: false, message: "Invalid tracking ID format." });
+    }
+
+    const parcel = db.prepare(
+      "SELECT * FROM parcels WHERE tracking_id = ? AND delivery_partner_id = ?",
+    ).get(tracking.data, req.auth.userId);
+
+    if (!parcel) {
+      return res.status(HTTP_STATUS.NOT_FOUND).json({ success: false, message: "Assigned parcel not found." });
+    }
+    if (parcel.status !== PARCEL_STATUSES.PICKUP_ASSIGNED) {
+      return res.status(HTTP_STATUS.CONFLICT).json({
+        success: false,
+        message: "Only an assigned pickup can be confirmed.",
+      });
+    }
+
+    const confirmPickup = db.transaction(() => {
+      db.prepare(
+        "UPDATE parcels SET status = ?, updated_at = datetime('now') WHERE id = ? AND delivery_partner_id = ?",
+      ).run(PARCEL_STATUSES.PICKED_UP, parcel.id, req.auth.userId);
+
+      db.prepare(
+        "INSERT INTO parcel_events (parcel_id, event_type, description, location, actor_user_id) VALUES (?, ?, ?, ?, ?)",
+      ).run(
+        parcel.id,
+        PARCEL_STATUSES.PICKED_UP,
+        "Delivery partner confirmed parcel pickup.",
+        null,
+        req.auth.userId,
+      );
+
+      db.prepare(
+        "INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details_json, ip_address) VALUES (?, 'PARCEL_PICKED_UP', 'PARCEL', ?, ?, ?)",
+      ).run(
+        req.auth.userId,
+        String(parcel.id),
+        JSON.stringify({ trackingId: parcel.tracking_id }),
+        req.ip,
+      );
+    });
+
+    confirmPickup();
+    return res.status(HTTP_STATUS.OK).json({
+      success: true,
+      message: "Parcel pickup confirmed. It must now be scanned at the hub.",
+      trackingId: parcel.tracking_id,
+      status: PARCEL_STATUSES.PICKED_UP,
+    });
+  },
+);
+
+router.post(
   "/:trackingId/hub-scan",
   requireAuth,
   allowRoles(USER_ROLES.OWNER),
