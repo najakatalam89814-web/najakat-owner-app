@@ -17,6 +17,7 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import org.json.JSONObject
 
 class MainActivity : Activity() {
 
@@ -25,6 +26,7 @@ class MainActivity : Activity() {
     private val white = Color.WHITE
     private val backgroundColor = Color.rgb(246, 247, 250)
     private val muted = Color.rgb(105, 112, 125)
+    private var accessToken: String? = null
 
     private data class MenuItem(
         val title: String,
@@ -36,7 +38,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         window.statusBarColor = navy
         window.navigationBarColor = navy
-        showHome()
+        showLoginScreen()
     }
 
     private fun getMenu(role: String): List<MenuItem> {
@@ -271,6 +273,17 @@ class MainActivity : Activity() {
             }
         )
 
+        val logoutButton = Button(this).apply {
+            text = "लॉगआउट"
+            setTextColor(white)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
+            setOnClickListener {
+                accessToken = null
+                showLoginScreen()
+            }
+        }
+        page.addView(logoutButton, itemParams())
+
         setContentView(scroll)
     }
 
@@ -357,6 +370,166 @@ class MainActivity : Activity() {
         setContentView(scroll)
     }
 
+
+
+    private fun showLoginScreen() {
+        showAuthScreen(false)
+    }
+
+    private fun showAuthScreen(register: Boolean) {
+        val role = BuildConfig.APP_ROLE.lowercase()
+        val roleTitle = when (role) {
+            "owner" -> "OWNER LOGIN"
+            "seller" -> "SELLER LOGIN"
+            "delivery" -> "DELIVERY LOGIN"
+            else -> "CUSTOMER LOGIN"
+        }
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(backgroundColor)
+            isFillViewport = true
+        }
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(22), dp(20), dp(30))
+        }
+        scroll.addView(page)
+        addHeader(page, if (register) "नया रजिस्ट्रेशन" else roleTitle)
+
+        page.addView(
+            makeText(
+                if (register) "अपनी सही जानकारी भरें।" else "मोबाइल नंबर और पासवर्ड से सुरक्षित लॉगिन करें।",
+                15, muted, false
+            ).apply { setPadding(0, dp(18), 0, dp(12)) }
+        )
+
+        val fields = linkedMapOf<String, EditText>()
+        fun addField(key: String, hint: String, password: Boolean = false) {
+            val input = EditText(this).apply {
+                this.hint = hint
+                isSingleLine = false
+                inputType = if (password) {
+                    InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+                } else {
+                    InputType.TYPE_CLASS_TEXT
+                }
+                if (key == "phone") {
+                    inputType = InputType.TYPE_CLASS_PHONE
+                    filters = arrayOf(InputFilter.LengthFilter(10))
+                }
+                if (key == "password") {
+                    filters = arrayOf(InputFilter.LengthFilter(72))
+                }
+                setPadding(dp(12), dp(12), dp(12), dp(12))
+                background = rounded(white, 10)
+            }
+            fields[key] = input
+            page.addView(input, itemParams())
+        }
+
+        if (register) {
+            addField("fullName", "पूरा नाम")
+        }
+        addField("phone", "10 अंकों का मोबाइल नंबर")
+        addField("password", "पासवर्ड (कम से कम 8 अक्षर)", true)
+
+        if (register && role == "seller") {
+            addField("businessName", "दुकान / घर के व्यवसाय का नाम")
+            addField("pickupAddress", "पूरा Pickup पता")
+            addField("serviceArea", "सेवा क्षेत्र (जैसे Kasba, Purnia)")
+        } else if (register && role == "delivery") {
+            addField("vehicleType", "वाहन प्रकार: TWO_WHEELER / THREE_WHEELER / FOUR_WHEELER")
+            addField("vehicleNumber", "वाहन नंबर (वैकल्पिक)")
+            addField("serviceArea", "सेवा क्षेत्र (जैसे Amour, Purnia)")
+        }
+
+        val status = makeText("", 14, muted, false).apply {
+            setPadding(dp(8), dp(12), dp(8), dp(12))
+        }
+        val submit = Button(this).apply {
+            text = if (register) "रजिस्ट्रेशन जमा करें" else "लॉगिन करें"
+            setTextColor(white)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
+        }
+        submit.setOnClickListener {
+            val phone = fields["phone"]?.text?.toString()?.trim().orEmpty()
+            val password = fields["password"]?.text?.toString().orEmpty()
+            if (!phone.matches(Regex("^[6-9]\\d{9}$")) || password.length < 8) {
+                status.text = "सही 10 अंकों का मोबाइल नंबर और कम से कम 8 अक्षर का पासवर्ड दर्ज करें।"
+                return@setOnClickListener
+            }
+
+            val payload = JSONObject().put("phone", phone).put("password", password)
+            if (register) {
+                payload.put("fullName", fields["fullName"]?.text?.toString()?.trim().orEmpty())
+                if (role == "seller") {
+                    payload.put("businessName", fields["businessName"]?.text?.toString()?.trim().orEmpty())
+                    payload.put("pickupAddress", fields["pickupAddress"]?.text?.toString()?.trim().orEmpty())
+                    payload.put("serviceArea", fields["serviceArea"]?.text?.toString()?.trim().orEmpty())
+                } else if (role == "delivery") {
+                    payload.put("vehicleType", fields["vehicleType"]?.text?.toString()?.trim()?.uppercase().orEmpty())
+                    val vehicleNumber = fields["vehicleNumber"]?.text?.toString()?.trim().orEmpty()
+                    if (vehicleNumber.isNotBlank()) payload.put("vehicleNumber", vehicleNumber)
+                    payload.put("serviceArea", fields["serviceArea"]?.text?.toString()?.trim().orEmpty())
+                }
+            }
+
+            submit.isEnabled = false
+            status.text = "सर्वर से संपर्क किया जा रहा है..."
+            val endpoint = when {
+                !register -> "auth/login"
+                role == "seller" -> "auth/register-seller"
+                role == "delivery" -> "auth/register-delivery"
+                else -> "auth/register"
+            }
+            ApiClient.request(endpoint, method = "POST", body = payload) { result ->
+                submit.isEnabled = true
+                result.fold(
+                    onSuccess = { response ->
+                        if (register && role != "customer") {
+                            status.text = response.optString(
+                                "message",
+                                "आपका आवेदन Owner की मंजूरी के लिए जमा हो गया है।"
+                            )
+                        } else {
+                            val user = response.optJSONObject("user")
+                            val returnedRole = user?.optString("role")?.lowercase()
+                            val expectedRole = role.uppercase()
+                            if (returnedRole != expectedRole.lowercase()) {
+                                status.text = "इस ऐप के लिए सही भूमिका वाला अकाउंट उपलब्ध नहीं है।"
+                            } else {
+                                accessToken = response.optString("accessToken").takeIf { it.isNotBlank() }
+                                if (accessToken == null) {
+                                    status.text = "लॉगिन टोकन नहीं मिला। दोबारा प्रयास करें।"
+                                } else {
+                                    showHome()
+                                }
+                            }
+                        }
+                    },
+                    onFailure = { error ->
+                        status.text = error.message ?: "अभी अनुरोध पूरा नहीं हो सका।"
+                    }
+                )
+            }
+        }
+        page.addView(submit, itemParams())
+        page.addView(status, itemParams())
+
+        if (role != "owner") {
+            val switchButton = Button(this).apply {
+                text = if (register) "पहले से अकाउंट है? लॉगिन करें" else "नया अकाउंट बनाएँ"
+                setTextColor(navy)
+                setOnClickListener { showAuthScreen(!register) }
+            }
+            page.addView(switchButton, itemParams())
+        }
+
+        if (!ApiClient.isConfigured()) {
+            status.text = "Backend सर्वर अभी सेट नहीं है। लाइव लॉगिन शुरू करने से पहले सुरक्षित HTTPS सर्वर जोड़ना होगा।"
+            submit.isEnabled = false
+        }
+        setContentView(scroll)
+    }
 
     private fun showTrackingPage() {
         val scroll = ScrollView(this).apply {
