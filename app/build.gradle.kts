@@ -8,6 +8,7 @@ android {
     compileSdk = 35
 
     val najakatApiBaseUrl = providers.gradleProperty("NAJAKAT_API_BASE_URL").orElse("").get()
+        .replace("\\", "\\\\").replace("\"", "\\\"")
 
     defaultConfig {
         applicationId = "com.najakat.express"
