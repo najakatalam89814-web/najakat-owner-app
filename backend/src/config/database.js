@@ -115,6 +115,21 @@ export function initializeDatabase() {
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
+    CREATE TABLE IF NOT EXISTS parcel_price_reviews (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      parcel_id INTEGER NOT NULL REFERENCES parcels(id) ON DELETE RESTRICT,
+      ai_suggested_amount_paise INTEGER NOT NULL CHECK (ai_suggested_amount_paise > 0),
+      owner_proposed_amount_paise INTEGER NOT NULL CHECK (owner_proposed_amount_paise > 0),
+      approved_amount_paise INTEGER NOT NULL CHECK (approved_amount_paise > 0),
+      ai_basis_json TEXT NOT NULL,
+      owner_note TEXT,
+      approved_by INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_price_reviews_parcel_created
+      ON parcel_price_reviews(parcel_id, created_at DESC);
+
     CREATE TABLE IF NOT EXISTS payments (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       parcel_id INTEGER NOT NULL REFERENCES parcels(id) ON DELETE RESTRICT,
