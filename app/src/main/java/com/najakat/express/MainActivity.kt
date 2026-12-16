@@ -424,6 +424,12 @@ class MainActivity : Activity() {
         }
         scroll.addView(page)
         addHeader(page, if (register) "नया रजिस्ट्रेशन" else roleTitle)
+        if (!register && (role == "seller" || role == "delivery")) {
+            page.addView(makeText(
+                "इस भूमिका का अकाउंट NAJAKAT EXPRESS Owner द्वारा जाँच और मंजूरी के बाद बनाया जाएगा। अभी इस ऐप से सार्वजनिक रजिस्ट्रेशन उपलब्ध नहीं है।",
+                14, muted, false
+            ).apply { setPadding(0, dp(14), 0, dp(12)) })
+        }
 
         page.addView(
             makeText(
@@ -481,6 +487,10 @@ class MainActivity : Activity() {
             backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
         }
         submit.setOnClickListener {
+            if (register && role != "customer") {
+                status.text = "Seller और Delivery Partner का रजिस्ट्रेशन Owner की जाँच और मंजूरी से होगा। इस फॉर्म से आवेदन जमा नहीं किया जा सकता।"
+                return@setOnClickListener
+            }
             val phone = fields["phone"]?.text?.toString()?.trim().orEmpty()
             val password = fields["password"]?.text?.toString().orEmpty()
             if (!phone.matches(Regex("^[6-9]\\d{9}$")) || password.length < 8) {
@@ -545,7 +555,7 @@ class MainActivity : Activity() {
         page.addView(submit, itemParams())
         page.addView(status, itemParams())
 
-        if (role != "owner") {
+        if (role == "customer") {
             val switchButton = Button(this).apply {
                 text = if (register) "पहले से अकाउंट है? लॉगिन करें" else "नया अकाउंट बनाएँ"
                 setTextColor(navy)
