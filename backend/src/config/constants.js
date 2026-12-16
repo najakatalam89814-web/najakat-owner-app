@@ -25,6 +25,7 @@ export const PARCEL = Object.freeze({
 });
 
 export const PARCEL_STATUSES = Object.freeze({
+  QUOTE_PENDING: "QUOTE_PENDING",
   BOOKED: "BOOKED",
   PICKUP_ASSIGNED: "PICKUP_ASSIGNED",
   PICKED_UP: "PICKED_UP",
