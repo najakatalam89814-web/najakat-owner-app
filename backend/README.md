@@ -34,3 +34,13 @@ npm install
 npm test
 npm start
 ```
+
+## Owner dashboard API
+
+Authenticated Owner accounts can load operational summary data from:
+
+`GET /api/v1/owner/dashboard`
+
+Send the Owner JWT in the `Authorization: Bearer <token>` header. Other roles are rejected. The response contains parcel counts and status totals, verified and pending payment totals (in paise), payout ledger totals (in paise), active user counts, pending Seller/Delivery approvals, and the eight most recent parcels. It does not include sender/receiver names, phone numbers, or addresses.
+
+All amounts are integers in paise; divide by 100 only for display as rupees. Dashboard values are a read-only summary of the current database, not proof of bank settlement. Payout ledger status is shown separately from actual bank transfer confirmation.
