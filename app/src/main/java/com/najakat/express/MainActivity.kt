@@ -292,6 +292,10 @@ class MainActivity : Activity() {
             showTrackingPage()
             return
         }
+        if (BuildConfig.APP_ROLE == "customer" && item.title == "Book a Parcel") {
+            showBookingScreen()
+            return
+        }
         if (BuildConfig.APP_ROLE == "owner" &&
             (item.title == "Seller Management" || item.title == "Delivery Management")) {
             showApprovalScreen(item.title == "Seller Management")
@@ -653,6 +657,108 @@ class MainActivity : Activity() {
                 onFailure = { error -> statusView.text = error.message ?: "निर्णय सेव नहीं हो सका।" }
             )
         }
+    }
+
+
+    private fun showBookingScreen() {
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(backgroundColor)
+            isFillViewport = true
+        }
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(22), dp(20), dp(30))
+        }
+        scroll.addView(page)
+        addHeader(page, "Book a Parcel")
+        page.addView(makeText("सभी जानकारी सही भरें। कीमत Owner की पुष्टि के बाद बताई जाएगी।", 14, muted, false).apply {
+            setPadding(0, dp(16), 0, dp(12))
+        })
+
+        val fields = linkedMapOf<String, EditText>()
+        fun field(key: String, hint: String, numeric: Boolean = false) {
+            val input = EditText(this).apply {
+                this.hint = hint
+                isSingleLine = false
+                if (numeric) inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+                setPadding(dp(12), dp(12), dp(12), dp(12))
+                background = rounded(white, 10)
+            }
+            fields[key] = input
+            page.addView(input, itemParams())
+        }
+
+        field("senderName", "भेजने वाले का नाम")
+        field("senderPhone", "भेजने वाले का मोबाइल नंबर", true)
+        field("pickupAddress", "Pickup का पूरा पता")
+        field("receiverName", "पाने वाले का नाम")
+        field("receiverPhone", "पाने वाले का मोबाइल नंबर", true)
+        field("deliveryAddress", "Delivery का पूरा पता")
+        field("itemCategory", "सामान की श्रेणी: PACKAGED_FOOD / GRAINS_PULSES / SPICES_MASALA / PERSONAL_CARE / HOME_CLEANING / STATIONERY / ELECTRONICS_ACCESSORIES / HARDWARE_UTENSILS")
+        field("itemDescription", "सामान का विवरण")
+        field("weightKg", "वजन किलो में (जैसे 2.5)", true)
+        field("paymentMethod", "भुगतान: CASH या UPI")
+
+        val status = makeText("", 14, muted, false).apply {
+            setPadding(dp(8), dp(12), dp(8), dp(12))
+        }
+        val submit = Button(this).apply {
+            text = "बुकिंग अनुरोध भेजें"
+            setTextColor(white)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
+        }
+        submit.setOnClickListener {
+            val values = fields.mapValues { it.value.text.toString().trim() }
+            val weight = values["weightKg"]?.toDoubleOrNull()
+            val category = values["itemCategory"].orEmpty().uppercase()
+            val payment = values["paymentMethod"].orEmpty().uppercase()
+            if (values.values.any { it.isBlank() } || weight == null || weight <= 0.0 ||
+                !category.matches(Regex("^(PACKAGED_FOOD|GRAINS_PULSES|SPICES_MASALA|PERSONAL_CARE|HOME_CLEANING|STATIONERY|ELECTRONICS_ACCESSORIES|HARDWARE_UTENSILS)$")) ||
+                payment !in setOf("CASH", "UPI")) {
+                status.text = "सभी जानकारी भरें। श्रेणी और भुगतान विकल्प दिए गए नामों में से चुनें।"
+                return@setOnClickListener
+            }
+            val body = JSONObject()
+                .put("senderName", values["senderName"])
+                .put("senderPhone", values["senderPhone"])
+                .put("pickupAddress", values["pickupAddress"])
+                .put("receiverName", values["receiverName"])
+                .put("receiverPhone", values["receiverPhone"])
+                .put("deliveryAddress", values["deliveryAddress"])
+                .put("itemCategory", category)
+                .put("itemDescription", values["itemDescription"])
+                .put("weightKg", weight)
+                .put("paymentMethod", payment)
+
+            submit.isEnabled = false
+            status.text = "बुकिंग अनुरोध भेजा जा रहा है..."
+            ApiClient.request("bookings", method = "POST", accessToken = accessToken, body = body) { result ->
+                submit.isEnabled = true
+                result.fold(
+                    onSuccess = { response ->
+                        status.text = "बुकिंग अनुरोध प्राप्त हुआ।\nTracking ID: ${response.optString("trackingId")}\nस्थिति: Owner की कीमत की पुष्टि बाकी है।"
+                    },
+                    onFailure = { error -> status.text = error.message ?: "बुकिंग नहीं हो सकी।" }
+                )
+            }
+        }
+        page.addView(submit, itemParams())
+        page.addView(status, itemParams())
+        val backButton = Button(this).apply {
+            text = "मुख्य पेज पर वापस जाएँ"
+            setTextColor(white)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
+            setOnClickListener { showHome() }
+        }
+        page.addView(backButton, itemParams())
+        if (accessToken.isNullOrBlank()) {
+            status.text = "पहले Customer लॉगिन करें।"
+            submit.isEnabled = false
+        } else if (!ApiClient.isConfigured()) {
+            status.text = "Backend HTTPS सर्वर सेट होने के बाद बुकिंग शुरू होगी।"
+            submit.isEnabled = false
+        }
+        setContentView(scroll)
     }
 
     private fun showTrackingPage() {
