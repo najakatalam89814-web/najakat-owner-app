@@ -1,0 +1,67 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const testDirectory = mkdtempSync(join(tmpdir(), "najakat-dashboard-test-"));
+process.env.DATABASE_PATH = join(testDirectory, "dashboard.sqlite");
+
+const { db, initializeDatabase, closeDatabase } = await import("../src/config/database.js");
+const { getOwnerDashboard } = await import("../src/services/ownerDashboardService.js");
+
+test("Owner dashboard summarizes parcels, payments, payouts and pending approvals", () => {
+  initializeDatabase();
+
+  const insertUser = db.prepare(
+    "INSERT INTO users (full_name, phone, role) VALUES (?, ?, ?)",
+  );
+  const customerId = insertUser.run("Dashboard Customer", "9000000001", "CUSTOMER").lastInsertRowid;
+  const sellerId = insertUser.run("Dashboard Seller", "9000000002", "SELLER").lastInsertRowid;
+  const deliveryId = insertUser.run("Dashboard Delivery", "9000000003", "DELIVERY").lastInsertRowid;
+
+  db.prepare("INSERT INTO seller_profiles (user_id, business_name, pickup_address, service_area) VALUES (?, ?, ?, ?)")
+    .run(sellerId, "Seller Home", "Test address", "Kasba");
+  db.prepare("INSERT INTO delivery_profiles (user_id, service_area) VALUES (?, ?)")
+    .run(deliveryId, "Kasba");
+
+  const insertParcel = db.prepare(`
+    INSERT INTO parcels (
+      tracking_id, customer_id, sender_name, sender_phone, pickup_address,
+      receiver_name, receiver_phone, delivery_address, item_category,
+      item_description, weight_kg, quoted_amount_paise, final_amount_paise,
+      payment_method, payment_status, status
+    ) VALUES (?, ?, 'Sender', '9000000004', 'Pickup', 'Receiver', '9000000005',
+      'Delivery', 'STATIONERY', 'Test parcel', 1, ?, ?, 'CASH', ?, ?)
+  `);
+
+  const paidParcel = insertParcel.run("NRK-2026-000001", customerId, 15000, 15000, "PAID", "DELIVERED").lastInsertRowid;
+  insertParcel.run("NRK-2026-000002", customerId, 0, null, "PENDING", "QUOTE_PENDING");
+
+  db.prepare("INSERT INTO payments (parcel_id, amount_paise, method, status) VALUES (?, ?, 'CASH', 'PAID')")
+    .run(paidParcel, 15000);
+  db.prepare("INSERT INTO payments (parcel_id, amount_paise, method, status) VALUES (?, ?, 'CASH', 'PENDING')")
+    .run(paidParcel, 2500);
+  db.prepare("INSERT INTO payout_ledger (user_id, parcel_id, entry_type, amount_paise, status) VALUES (?, ?, 'SELLER_EARNING', 3000, 'PENDING')")
+    .run(sellerId, paidParcel);
+
+  const dashboard = getOwnerDashboard(db);
+
+  assert.equal(dashboard.parcels.total, 2);
+  assert.equal(dashboard.parcels.delivered, 1);
+  assert.equal(dashboard.parcels.awaitingQuote, 1);
+  assert.equal(dashboard.payments.receivedPaise, 15000);
+  assert.equal(dashboard.payments.pendingPaise, 2500);
+  assert.equal(dashboard.payouts.pendingPaise, 3000);
+  assert.equal(dashboard.people.customers, 1);
+  assert.equal(dashboard.people.sellers, 1);
+  assert.equal(dashboard.people.deliveryPartners, 1);
+  assert.equal(dashboard.pendingApprovals.sellers, 1);
+  assert.equal(dashboard.pendingApprovals.deliveryPartners, 1);
+  assert.equal(dashboard.recentParcels.length, 2);
+});
+
+test.after(() => {
+  closeDatabase();
+  rmSync(testDirectory, { recursive: true, force: true });
+});
