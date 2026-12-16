@@ -74,18 +74,28 @@ export function calculateParcelPriceSuggestion(input = {}) {
   }
 
   const tariff = input.tariff;
-  const distanceChargePaise = Math.round(input.distanceKm * tariff.perKmPaise);
-  const weightChargePaise = Math.round(input.weightKg * tariff.perKgPaise);
-  const operationalSubtotalPaise =
-    tariff.baseFeePaise +
-    distanceChargePaise +
-    weightChargePaise +
-    tariff.handlingFeePaise +
-    tariff.packagingFeePaise;
+  const distanceRaw = input.distanceKm * tariff.perKmPaise;
+  const weightRaw = input.weightKg * tariff.perKgPaise;
+  const distanceChargePaise = Math.round(distanceRaw);
+  const weightChargePaise = Math.round(weightRaw);
 
-  const commissionPaise = Math.round(
-    (operationalSubtotalPaise * tariff.companyCommissionBps) / 10000,
-  );
+  const components = [
+    tariff.baseFeePaise,
+    distanceChargePaise,
+    weightChargePaise,
+    tariff.handlingFeePaise,
+    tariff.packagingFeePaise,
+  ];
+  const componentsValid = [distanceRaw, weightRaw].every(Number.isFinite) &&
+    components.every((amount) => Number.isSafeInteger(amount) && amount >= 0);
+  const operationalSubtotalPaise = componentsValid
+    ? components.reduce((total, amount) => total + amount, 0)
+    : Number.NaN;
+
+  const subtotalValid = Number.isSafeInteger(operationalSubtotalPaise);
+  const commissionPaise = subtotalValid
+    ? Number((BigInt(operationalSubtotalPaise) * BigInt(tariff.companyCommissionBps) + 5000n) / 10000n)
+    : Number.NaN;
   const suggestedAmountPaise = operationalSubtotalPaise + commissionPaise;
 
   const amounts = [
@@ -95,7 +105,8 @@ export function calculateParcelPriceSuggestion(input = {}) {
     commissionPaise,
     suggestedAmountPaise,
   ];
-  if (amounts.some((amount) => !Number.isSafeInteger(amount) || amount < 0) ||
+  if (!componentsValid || !subtotalValid ||
+      amounts.some((amount) => !Number.isSafeInteger(amount) || amount < 0) ||
       suggestedAmountPaise <= 0) {
     return {
       suggestionStatus: "NEEDS_OWNER_INPUT",
