@@ -21,6 +21,11 @@ db.pragma("busy_timeout = 5000");
 
 export function initializeDatabase() {
   db.exec(`
+    CREATE TABLE IF NOT EXISTS tracking_sequences (
+      year INTEGER PRIMARY KEY,
+      last_value INTEGER NOT NULL CHECK (last_value > 0)
+    );
+
     CREATE TABLE IF NOT EXISTS users (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       full_name TEXT NOT NULL,
