@@ -10,6 +10,9 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
+import android.text.InputFilter
+import android.text.InputType
+import android.widget.EditText
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -272,6 +275,10 @@ class MainActivity : Activity() {
     }
 
     private fun showDetail(item: MenuItem) {
+        if (item.title == "Parcel Tracking") {
+            showTrackingPage()
+            return
+        }
         val scroll = ScrollView(this).apply {
             setBackgroundColor(backgroundColor)
             isFillViewport = true
@@ -347,6 +354,100 @@ class MainActivity : Activity() {
             )
         )
 
+        setContentView(scroll)
+    }
+
+
+    private fun showTrackingPage() {
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(backgroundColor)
+            isFillViewport = true
+        }
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(22), dp(20), dp(30))
+        }
+        scroll.addView(page)
+        addHeader(page, "Parcel Tracking")
+        page.addView(
+            makeText("अपना NRK Tracking ID दर्ज करें", 17, navy, true).apply {
+                setPadding(0, dp(22), 0, dp(10))
+            }
+        )
+
+        val trackingInput = EditText(this).apply {
+            hint = "NRK-2026-000001"
+            singleLine = true
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
+            filters = arrayOf(InputFilter.LengthFilter(15))
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            background = rounded(white, 10)
+        }
+        page.addView(trackingInput, itemParams())
+
+        val resultText = makeText(
+            "Tracking जानकारी देखने के लिए Tracking ID दर्ज करें।",
+            14, muted, false
+        ).apply {
+            setPadding(dp(12), dp(16), dp(12), dp(16))
+            background = rounded(white, 10)
+        }
+        val trackButton = Button(this).apply {
+            text = "पार्सल की स्थिति देखें"
+            setTextColor(white)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
+        }
+        trackButton.setOnClickListener {
+            val trackingId = trackingInput.text.toString().trim().uppercase()
+            if (!trackingId.matches(Regex("^NRK-\\d{4}-\\d{6}$"))) {
+                resultText.text = "कृपया सही NRK Tracking ID दर्ज करें।"
+                return@setOnClickListener
+            }
+            trackButton.isEnabled = false
+            resultText.text = "जानकारी प्राप्त की जा रही है..."
+            ApiClient.request("parcels/track/$trackingId") { response ->
+                trackButton.isEnabled = true
+                resultText.text = response.fold(
+                    onSuccess = { json ->
+                        val parcel = json.optJSONObject("parcel")
+                        if (parcel == null) {
+                            "Tracking जानकारी उपलब्ध नहीं है।"
+                        } else {
+                            val lines = mutableListOf(
+                                "Tracking ID: ${parcel.optString("tracking_id")}",
+                                "वर्तमान स्थिति: ${parcel.optString("status")}",
+                                "बुकिंग तारीख: ${parcel.optString("created_at")}",
+                                "",
+                                "पार्सल की गतिविधियाँ:"
+                            )
+                            val events = json.optJSONArray("events")
+                            if (events != null) {
+                                for (index in 0 until events.length()) {
+                                    val event = events.optJSONObject(index) ?: continue
+                                    lines.add("• ${event.optString("event_type")} — ${event.optString("description")}")
+                                    val time = event.optString("created_at")
+                                    if (time.isNotBlank()) lines.add("  $time")
+                                }
+                            }
+                            lines.joinToString("\n")
+                        }
+                    },
+                    onFailure = { error ->
+                        error.message ?: "अभी Tracking जानकारी नहीं मिल सकी।"
+                    }
+                )
+            }
+        }
+        page.addView(trackButton, itemParams())
+        page.addView(resultText, itemParams())
+
+        val backButton = Button(this).apply {
+            text = "मुख्य पेज पर वापस जाएँ"
+            setTextColor(white)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
+            setOnClickListener { showHome() }
+        }
+        page.addView(backButton, itemParams())
         setContentView(scroll)
     }
 
