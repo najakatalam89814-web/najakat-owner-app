@@ -33,7 +33,7 @@ export function requireAuth(req, res, next) {
       audience: "najakat-express-apps",
     });
 
-    const userId = typeof payload?.sub === "string" && /^\\d+$/.test(payload.sub)
+    const userId = typeof payload?.sub === "string" && /^\d+$/.test(payload.sub)
       ? Number(payload.sub)
       : payload?.sub;
 
