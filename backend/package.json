@@ -11,7 +11,8 @@
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
     "test": "node --test",
-    "check": "node --check src/server.js"
+    "check": "node --check src/server.js",
+    "owner:create": "node scripts/create-owner.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
