@@ -208,6 +208,10 @@ function setProfileApproval({ profileTable, entityType, userId, status, note, ac
       WHERE user_id = ?
     `).run(status, status, actorId, status, userId);
 
+    // Pending, rejected and suspended accounts remain unable to sign in.
+    db.prepare("UPDATE users SET is_active = ?, updated_at = datetime('now') WHERE id = ?")
+      .run(status === "APPROVED" ? 1 : 0, userId);
+
     db.prepare(
       "INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details_json, ip_address) VALUES (?, ?, ?, ?, ?, ?)",
     ).run(
