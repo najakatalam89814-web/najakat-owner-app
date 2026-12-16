@@ -292,6 +292,11 @@ class MainActivity : Activity() {
             showTrackingPage()
             return
         }
+        if (BuildConfig.APP_ROLE == "owner" &&
+            (item.title == "Seller Management" || item.title == "Delivery Management")) {
+            showApprovalScreen(item.title == "Seller Management")
+            return
+        }
         val scroll = ScrollView(this).apply {
             setBackgroundColor(backgroundColor)
             isFillViewport = true
@@ -529,6 +534,125 @@ class MainActivity : Activity() {
             submit.isEnabled = false
         }
         setContentView(scroll)
+    }
+
+
+    private fun showApprovalScreen(showSellers: Boolean) {
+        val pageTitle = if (showSellers) "Seller Approvals" else "Delivery Approvals"
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(backgroundColor)
+            isFillViewport = true
+        }
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(22), dp(20), dp(30))
+        }
+        scroll.addView(page)
+        addHeader(page, pageTitle)
+        val status = makeText("लंबित आवेदन लोड हो रहे हैं...", 14, muted, false).apply {
+            setPadding(0, dp(16), 0, dp(12))
+        }
+        page.addView(status)
+
+        fun loadApplications() {
+            status.text = "लंबित आवेदन लोड हो रहे हैं..."
+            ApiClient.request("owner/approvals?status=PENDING&limit=100&offset=0", accessToken = accessToken) { result ->
+                page.removeViews(2, (page.childCount - 2).coerceAtLeast(0))
+                result.fold(
+                    onSuccess = { response ->
+                        val key = if (showSellers) "sellers" else "deliveryPartners"
+                        val applications = response.optJSONArray(key)
+                        if (applications == null || applications.length() == 0) {
+                            status.text = "अभी कोई लंबित आवेदन नहीं है।"
+                        } else {
+                            status.text = "कुल लंबित आवेदन: ${applications.length()}"
+                            for (index in 0 until applications.length()) {
+                                val applicant = applications.optJSONObject(index) ?: continue
+                                val userId = applicant.optInt("user_id")
+                                val name = applicant.optString("full_name")
+                                val phone = applicant.optString("phone")
+                                val serviceArea = applicant.optString("service_area")
+                                val details = if (showSellers) {
+                                    "व्यवसाय: ${applicant.optString("business_name")}\nPickup पता: ${applicant.optString("pickup_address")}"
+                                } else {
+                                    "वाहन: ${applicant.optString("vehicle_type")}\nनंबर: ${applicant.optString("vehicle_number")}"
+                                }
+                                val card = LinearLayout(this@MainActivity).apply {
+                                    orientation = LinearLayout.VERTICAL
+                                    setPadding(dp(14), dp(14), dp(14), dp(14))
+                                    background = rounded(white, 12)
+                                    elevation = dp(1).toFloat()
+                                }
+                                card.addView(makeText(name, 16, navy, true))
+                                card.addView(makeText("मोबाइल: $phone\nसेवा क्षेत्र: $serviceArea\n$details", 14, muted, false).apply {
+                                    setPadding(0, dp(8), 0, dp(10))
+                                })
+                                val actions = LinearLayout(this@MainActivity).apply {
+                                    orientation = LinearLayout.HORIZONTAL
+                                    gravity = Gravity.CENTER_VERTICAL
+                                }
+                                val approve = Button(this@MainActivity).apply {
+                                    text = "मंजूर करें"
+                                    setTextColor(white)
+                                    backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
+                                    setOnClickListener { updateApplicantApproval(showSellers, userId, "APPROVED", status, ::loadApplications) }
+                                }
+                                val reject = Button(this@MainActivity).apply {
+                                    text = "अस्वीकार करें"
+                                    setTextColor(white)
+                                    backgroundTintList = android.content.res.ColorStateList.valueOf(Color.DKGRAY)
+                                    setOnClickListener { updateApplicantApproval(showSellers, userId, "REJECTED", status, ::loadApplications) }
+                                }
+                                actions.addView(approve, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                                actions.addView(reject, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                                card.addView(actions)
+                                page.addView(card, itemParams())
+                            }
+                        }
+                    },
+                    onFailure = { error -> status.text = error.message ?: "आवेदन लोड नहीं हो सके।" }
+                )
+            }
+        }
+
+        val backButton = Button(this).apply {
+            text = "मुख्य पेज पर वापस जाएँ"
+            setTextColor(white)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
+            setOnClickListener { showHome() }
+        }
+        page.addView(backButton, itemParams())
+        setContentView(scroll)
+        if (accessToken.isNullOrBlank()) {
+            status.text = "Owner लॉगिन जरूरी है।"
+        } else {
+            loadApplications()
+        }
+    }
+
+    private fun updateApplicantApproval(
+        isSeller: Boolean,
+        userId: Int,
+        approvalStatus: String,
+        statusView: TextView,
+        refresh: () -> Unit
+    ) {
+        if (userId <= 0) {
+            statusView.text = "आवेदन की पहचान सही नहीं है।"
+            return
+        }
+        val route = if (isSeller) "owner/sellers/$userId/approval" else "owner/delivery-partners/$userId/approval"
+        val body = JSONObject().put("status", approvalStatus)
+        statusView.text = "Owner का निर्णय सेव हो रहा है..."
+        ApiClient.request(route, method = "PATCH", accessToken = accessToken, body = body) { result ->
+            result.fold(
+                onSuccess = {
+                    statusView.text = if (approvalStatus == "APPROVED") "आवेदन मंजूर हुआ।" else "आवेदन अस्वीकार हुआ।"
+                    refresh()
+                },
+                onFailure = { error -> statusView.text = error.message ?: "निर्णय सेव नहीं हो सका।" }
+            )
+        }
     }
 
     private fun showTrackingPage() {
