@@ -4,6 +4,7 @@ import { z } from "zod";
 import { db } from "../config/database.js";
 import { HTTP_STATUS, PARCEL, PARCEL_STATUSES, USER_ROLES } from "../config/constants.js";
 import { allowRoles, requireAuth } from "../middleware/auth.js";
+import { calculateParcelPriceSuggestion } from "../services/parcelPricingService.js";
 
 const router = Router();
 const trackingSchema = z.string().regex(PARCEL.TRACKING_ID_PATTERN);
@@ -23,6 +24,19 @@ const priceReviewSchema = z.object({
   ownerNote: z.string().trim().max(300).optional(),
 }).strict();
 
+const pricingTariffSchema = z.object({
+  baseFeePaise: z.number().int().nonnegative().max(100000000),
+  perKmPaise: z.number().int().nonnegative().max(10000000),
+  perKgPaise: z.number().int().nonnegative().max(10000000),
+  handlingFeePaise: z.number().int().nonnegative().max(100000000),
+  packagingFeePaise: z.number().int().nonnegative().max(100000000),
+  companyCommissionBps: z.number().int().min(0).max(10000),
+}).strict();
+
+const pricingSuggestionSchema = z.object({
+  distanceKm: z.number().finite().min(0).max(10000),
+}).strict();
+
 const assignmentSchema = z.object({
   deliveryPartnerId: z.number().int().positive(),
 }).strict();
@@ -32,6 +46,166 @@ function writeAudit({ actorId, action, parcelId, details, ip }) {
     "INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details_json, ip_address) VALUES (?, ?, 'PARCEL', ?, ?, ?)",
   ).run(actorId, action, String(parcelId), JSON.stringify(details), ip);
 }
+
+router.get(
+  "/pricing-tariff",
+  requireAuth,
+  allowRoles(USER_ROLES.OWNER),
+  (_req, res) => {
+    const tariff = db.prepare(
+      "SELECT base_fee_paise, per_km_paise, per_kg_paise, handling_fee_paise, packaging_fee_paise, company_commission_bps, updated_at FROM parcel_pricing_tariff WHERE id = 1",
+    ).get();
+
+    if (!tariff) {
+      return res.status(HTTP_STATUS.OK).json({
+        success: true,
+        configured: false,
+        message: "Owner must configure every pricing rate before price suggestions can be calculated.",
+        requiredFields: [
+          "baseFeePaise",
+          "perKmPaise",
+          "perKgPaise",
+          "handlingFeePaise",
+          "packagingFeePaise",
+          "companyCommissionBps",
+        ],
+      });
+    }
+
+    return res.status(HTTP_STATUS.OK).json({
+      success: true,
+      configured: true,
+      tariff: {
+        baseFeePaise: tariff.base_fee_paise,
+        perKmPaise: tariff.per_km_paise,
+        perKgPaise: tariff.per_kg_paise,
+        handlingFeePaise: tariff.handling_fee_paise,
+        packagingFeePaise: tariff.packaging_fee_paise,
+        companyCommissionBps: tariff.company_commission_bps,
+        updatedAt: tariff.updated_at,
+      },
+    });
+  },
+);
+
+router.put(
+  "/pricing-tariff",
+  requireAuth,
+  allowRoles(USER_ROLES.OWNER),
+  (req, res) => {
+    const parsed = pricingTariffSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({
+        success: false,
+        message: "All pricing rates must be valid non-negative amounts in paise. Commission must be between 0 and 10000 basis points.",
+        errors: parsed.error.issues.map((issue) => ({
+          field: issue.path.join("."),
+          message: issue.message,
+        })),
+      });
+    }
+
+    const tariff = parsed.data;
+    const saveTariff = db.transaction(() => {
+      db.prepare(`
+        INSERT INTO parcel_pricing_tariff (
+          id, base_fee_paise, per_km_paise, per_kg_paise,
+          handling_fee_paise, packaging_fee_paise, company_commission_bps,
+          updated_by, updated_at
+        ) VALUES (1, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
+        ON CONFLICT(id) DO UPDATE SET
+          base_fee_paise = excluded.base_fee_paise,
+          per_km_paise = excluded.per_km_paise,
+          per_kg_paise = excluded.per_kg_paise,
+          handling_fee_paise = excluded.handling_fee_paise,
+          packaging_fee_paise = excluded.packaging_fee_paise,
+          company_commission_bps = excluded.company_commission_bps,
+          updated_by = excluded.updated_by,
+          updated_at = datetime('now')
+      `).run(
+        tariff.baseFeePaise,
+        tariff.perKmPaise,
+        tariff.perKgPaise,
+        tariff.handlingFeePaise,
+        tariff.packagingFeePaise,
+        tariff.companyCommissionBps,
+        req.auth.userId,
+      );
+
+      db.prepare(
+        "INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details_json, ip_address) VALUES (?, 'PRICING_TARIFF_UPDATED', 'PRICING_TARIFF', '1', ?, ?)",
+      ).run(req.auth.userId, JSON.stringify(tariff), req.ip);
+    });
+    saveTariff();
+
+    return res.status(HTTP_STATUS.OK).json({
+      success: true,
+      configured: true,
+      message: "Owner pricing rates saved. They will be used only for internal price suggestions until Owner confirms the final customer price.",
+      tariff,
+    });
+  },
+);
+
+router.post(
+  "/pricing-suggestion/:trackingId",
+  requireAuth,
+  allowRoles(USER_ROLES.OWNER),
+  (req, res) => {
+    const tracking = trackingSchema.safeParse(req.params.trackingId);
+    const parsed = pricingSuggestionSchema.safeParse(req.body);
+    if (!tracking.success || !parsed.success) {
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({
+        success: false,
+        message: "A valid NRK tracking ID and verified distance in kilometres are required.",
+      });
+    }
+
+    const parcel = db.prepare("SELECT * FROM parcels WHERE tracking_id = ?").get(tracking.data);
+    if (!parcel) {
+      return res.status(HTTP_STATUS.NOT_FOUND).json({ success: false, message: "Parcel not found." });
+    }
+    if (parcel.status !== PARCEL_STATUSES.QUOTE_PENDING) {
+      return res.status(HTTP_STATUS.CONFLICT).json({
+        success: false,
+        message: "A price suggestion can be calculated only while the parcel is awaiting a quote.",
+      });
+    }
+
+    const configured = db.prepare(
+      "SELECT base_fee_paise, per_km_paise, per_kg_paise, handling_fee_paise, packaging_fee_paise, company_commission_bps FROM parcel_pricing_tariff WHERE id = 1",
+    ).get();
+
+    const suggestion = calculateParcelPriceSuggestion({
+      weightKg: parcel.weight_kg,
+      distanceKm: parsed.data.distanceKm,
+      tariff: configured ? {
+        baseFeePaise: configured.base_fee_paise,
+        perKmPaise: configured.per_km_paise,
+        perKgPaise: configured.per_kg_paise,
+        handlingFeePaise: configured.handling_fee_paise,
+        packagingFeePaise: configured.packaging_fee_paise,
+        companyCommissionBps: configured.company_commission_bps,
+      } : null,
+    });
+
+    db.prepare(
+      "INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details_json, ip_address) VALUES (?, 'PARCEL_PRICE_SUGGESTION_CALCULATED', 'PARCEL', ?, ?, ?)",
+    ).run(
+      req.auth.userId,
+      String(parcel.id),
+      JSON.stringify({ trackingId: parcel.tracking_id, distanceKm: parsed.data.distanceKm, suggestion }),
+      req.ip,
+    );
+
+    return res.status(HTTP_STATUS.OK).json({
+      success: true,
+      trackingId: parcel.tracking_id,
+      weightKg: parcel.weight_kg,
+      ...suggestion,
+    });
+  },
+);
 
 router.post(
   "/parcels/:trackingId/price-review",
