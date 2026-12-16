@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 
 import { db } from "../config/database.js";
@@ -37,7 +37,7 @@ router.post(
 
     const otp = String(randomInt(100000, 1000000));
     const salt = randomBytes(16).toString("hex");
-    const otpHash = createHash("sha256").update(`${salt}:${otp}`).digest("hex");
+    const otpHash = createHmac("sha256", process.env.JWT_SECRET).update(`${salt}:${otp}`).digest("hex");
     const save = db.transaction(() => {
       db.prepare(`
         INSERT INTO delivery_otp_challenges (parcel_id, otp_salt, otp_hash, expires_at, attempts, consumed_at)
@@ -89,7 +89,7 @@ router.post(
       return res.status(HTTP_STATUS.TOO_MANY_REQUESTS).json({ success: false, message: "Too many incorrect OTP attempts. Ask the Owner to issue a new OTP." });
     }
 
-    const suppliedHash = createHash("sha256").update(`${challenge.otp_salt}:${parsed.data.otp}`).digest();
+    const suppliedHash = createHmac("sha256", process.env.JWT_SECRET).update(`${challenge.otp_salt}:${parsed.data.otp}`).digest();
     const expectedHash = Buffer.from(challenge.otp_hash, "hex");
     const valid = suppliedHash.length === expectedHash.length && timingSafeEqual(suppliedHash, expectedHash);
 
