@@ -377,7 +377,7 @@ class MainActivity : Activity() {
 
         val trackingInput = EditText(this).apply {
             hint = "NRK-2026-000001"
-            singleLine = true
+            isSingleLine = true
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
             filters = arrayOf(InputFilter.LengthFilter(15))
             setPadding(dp(12), dp(12), dp(12), dp(12))
