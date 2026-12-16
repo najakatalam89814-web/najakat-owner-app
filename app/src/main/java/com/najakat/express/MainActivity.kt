@@ -1112,6 +1112,31 @@ class MainActivity : Activity() {
                     val approvedPrice = priceField("ग्राहक के लिए अंतिम मंजूर कीमत (₹)", "अंतिम कीमत")
                     val priceStatus = makeText("पहले दूरी भरकर कीमत का सुझाव निकालें।", 13, muted, false)
                     card.addView(priceStatus)
+                    val confirmButton = Button(this).apply {
+                        text = "ग्राहक की अंतिम कीमत Confirm करें"
+                        isEnabled = false
+                        setOnClickListener {
+                            val approved = approvedPrice.text.toString().trim().toDoubleOrNull()
+                                ?.takeIf { it > 0 && it <= 1000000 }?.let { kotlin.math.round(it * 100).toLong() }
+                            if (approved == null) {
+                                priceStatus.text = "अंतिम मंजूर कीमत सही भरें।"
+                                return@setOnClickListener
+                            }
+                            this.isEnabled = false
+                            ApiClient.request("owner/parcels/$trackingId/quote", method = "PATCH",
+                                accessToken = accessToken,
+                                body = JSONObject().put("amountPaise", approved)
+                                    .put("note", "Final parcel price approved by NAJAKAT EXPRESS Owner")) { r ->
+                                r.fold(
+                                    onSuccess = { priceStatus.text = "अंतिम कीमत ग्राहक के लिए Confirm हो गई।" },
+                                    onFailure = { e ->
+                                        priceStatus.text = e.message ?: "कीमत Confirm नहीं हुई।"
+                                        this.isEnabled = true
+                                    }
+                                )
+                            }
+                        }
+                    }
                     val reviewButton = Button(this).apply {
                         text = "कीमत की समीक्षा सुरक्षित करें"
                         isEnabled = false
@@ -1141,31 +1166,6 @@ class MainActivity : Activity() {
                                     },
                                     onFailure = { e ->
                                         priceStatus.text = e.message ?: "समीक्षा सुरक्षित नहीं हुई।"
-                                        this.isEnabled = true
-                                    }
-                                )
-                            }
-                        }
-                    }
-                    val confirmButton = Button(this).apply {
-                        text = "ग्राहक की अंतिम कीमत Confirm करें"
-                        isEnabled = false
-                        setOnClickListener {
-                            val approved = approvedPrice.text.toString().trim().toDoubleOrNull()
-                                ?.takeIf { it > 0 && it <= 1000000 }?.let { kotlin.math.round(it * 100).toLong() }
-                            if (approved == null) {
-                                priceStatus.text = "अंतिम मंजूर कीमत सही भरें।"
-                                return@setOnClickListener
-                            }
-                            this.isEnabled = false
-                            ApiClient.request("owner/parcels/$trackingId/quote", method = "PATCH",
-                                accessToken = accessToken,
-                                body = JSONObject().put("amountPaise", approved)
-                                    .put("note", "Final parcel price approved by NAJAKAT EXPRESS Owner")) { r ->
-                                r.fold(
-                                    onSuccess = { priceStatus.text = "अंतिम कीमत ग्राहक के लिए Confirm हो गई।" },
-                                    onFailure = { e ->
-                                        priceStatus.text = e.message ?: "कीमत Confirm नहीं हुई।"
                                         this.isEnabled = true
                                     }
                                 )
