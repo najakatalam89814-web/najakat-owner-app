@@ -50,3 +50,40 @@ test("rejects invalid measurements and out-of-range commission", () => {
   assert.deepEqual(result.missingInputs, ["weightKg", "distanceKm"]);
   assert.ok(result.missingTariffFields.includes("companyCommissionBps"));
 });
+
+test("rejects arithmetic overflow instead of returning an unsafe price", () => {
+  const result = calculateParcelPriceSuggestion({
+    weightKg: 1000,
+    distanceKm: 10000,
+    tariff: {
+      baseFeePaise: Number.MAX_SAFE_INTEGER,
+      perKmPaise: 10000000,
+      perKgPaise: 10000000,
+      handlingFeePaise: 0,
+      packagingFeePaise: 0,
+      companyCommissionBps: 10000,
+    },
+  });
+
+  assert.equal(result.suggestionStatus, "NEEDS_OWNER_INPUT");
+  assert.equal(result.canShowCustomerPrice, false);
+  assert.equal(result.suggestedAmountPaise, undefined);
+});
+
+test("does not approve a zero-total tariff as a usable price", () => {
+  const result = calculateParcelPriceSuggestion({
+    weightKg: 1,
+    distanceKm: 0,
+    tariff: {
+      baseFeePaise: 0,
+      perKmPaise: 0,
+      perKgPaise: 0,
+      handlingFeePaise: 0,
+      packagingFeePaise: 0,
+      companyCommissionBps: 0,
+    },
+  });
+
+  assert.equal(result.suggestionStatus, "NEEDS_OWNER_INPUT");
+  assert.equal(result.canShowCustomerPrice, false);
+});
