@@ -1092,7 +1092,120 @@ class MainActivity : Activity() {
                 card.addView(makeText(
                     "स्थिति: ${p.optString("status")}\nभुगतान: ${p.optString("payment_status")}\nश्रेणी: ${p.optString("item_category")}\nवजन: ${p.optDouble("weight_kg")} kg",
                     14, muted, false
-                ).apply { setPadding(0, dp(7), 0, 0) })
+                ).apply { setPadding(0, dp(7), 0, dp(8)) })
+                if (p.optString("status") == "QUOTE_PENDING") {
+                    val trackingId = p.optString("tracking_id")
+                    val weightKg = p.optDouble("weight_kg")
+                    fun priceField(label: String, hint: String): EditText {
+                        card.addView(makeText(label, 13, navy, true).apply { setPadding(0, dp(7), 0, dp(3)) })
+                        return EditText(this).apply {
+                            this.hint = hint
+                            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+                            setPadding(dp(10), dp(8), dp(10), dp(8))
+                            background = rounded(backgroundColor, 8)
+                            card.addView(this, itemParams())
+                        }
+                    }
+                    val distance = priceField("सत्यापित दूरी (KM)", "दूरी किलोमीटर में")
+                    val aiPrice = priceField("सिस्टम का गणितीय सुझाव (₹)", "पहले सुझाव निकालें")
+                    val ownerPrice = priceField("Owner द्वारा प्रस्तावित कीमत (₹)", "अपनी प्रस्तावित कीमत")
+                    val approvedPrice = priceField("ग्राहक के लिए अंतिम मंजूर कीमत (₹)", "अंतिम कीमत")
+                    val priceStatus = makeText("पहले दूरी भरकर कीमत का सुझाव निकालें।", 13, muted, false)
+                    card.addView(priceStatus)
+                    val reviewButton = Button(this).apply {
+                        text = "कीमत की समीक्षा सुरक्षित करें"
+                        isEnabled = false
+                        setOnClickListener {
+                            fun toPaise(edit: EditText): Long? = edit.text.toString().trim().toDoubleOrNull()
+                                ?.takeIf { it > 0 && it <= 1000000 }?.let { kotlin.math.round(it * 100).toLong() }
+                            val ai = toPaise(aiPrice); val proposed = toPaise(ownerPrice); val approved = toPaise(approvedPrice)
+                            val kmValue = distance.text.toString().trim().toDoubleOrNull()
+                            if (ai == null || proposed == null || approved == null || kmValue == null || kmValue < 0) {
+                                priceStatus.text = "सुझाव, दूरी और तीनों कीमतें सही भरें।"
+                                return@setOnClickListener
+                            }
+                            val basis = JSONObject().put("weightKg", weightKg).put("distanceKm", kmValue)
+                                .put("factors", org.json.JSONArray().put("Owner configured tariff").put("Owner verified distance"))
+                            val body = JSONObject()
+                                .put("aiSuggestedAmountPaise", ai)
+                                .put("ownerProposedAmountPaise", proposed)
+                                .put("approvedAmountPaise", approved)
+                                .put("aiBasis", basis)
+                            this.isEnabled = false
+                            ApiClient.request("owner/parcels/$trackingId/price-review", method = "POST",
+                                accessToken = accessToken, body = body) { r ->
+                                r.fold(
+                                    onSuccess = {
+                                        priceStatus.text = "कीमत की समीक्षा सुरक्षित है। अब अंतिम कीमत की पुष्टि करें।"
+                                        confirmButton.isEnabled = true
+                                    },
+                                    onFailure = { e ->
+                                        priceStatus.text = e.message ?: "समीक्षा सुरक्षित नहीं हुई।"
+                                        this.isEnabled = true
+                                    }
+                                )
+                            }
+                        }
+                    }
+                    val confirmButton = Button(this).apply {
+                        text = "ग्राहक की अंतिम कीमत Confirm करें"
+                        isEnabled = false
+                        setOnClickListener {
+                            val approved = approvedPrice.text.toString().trim().toDoubleOrNull()
+                                ?.takeIf { it > 0 && it <= 1000000 }?.let { kotlin.math.round(it * 100).toLong() }
+                            if (approved == null) {
+                                priceStatus.text = "अंतिम मंजूर कीमत सही भरें।"
+                                return@setOnClickListener
+                            }
+                            this.isEnabled = false
+                            ApiClient.request("owner/parcels/$trackingId/quote", method = "PATCH",
+                                accessToken = accessToken,
+                                body = JSONObject().put("amountPaise", approved)
+                                    .put("note", "Final parcel price approved by NAJAKAT EXPRESS Owner")) { r ->
+                                r.fold(
+                                    onSuccess = { priceStatus.text = "अंतिम कीमत ग्राहक के लिए Confirm हो गई।" },
+                                    onFailure = { e ->
+                                        priceStatus.text = e.message ?: "कीमत Confirm नहीं हुई।"
+                                        this.isEnabled = true
+                                    }
+                                )
+                            }
+                        }
+                    }
+                    val calculate = Button(this).apply {
+                        text = "दर के अनुसार सुझाव निकालें"
+                        setOnClickListener {
+                            val kmValue = distance.text.toString().trim().toDoubleOrNull()
+                            if (kmValue == null || kmValue < 0) {
+                                priceStatus.text = "सत्यापित दूरी किलोमीटर में भरें।"
+                                return@setOnClickListener
+                            }
+                            this.isEnabled = false
+                            ApiClient.request("owner/pricing-suggestion/$trackingId", method = "POST",
+                                accessToken = accessToken, body = JSONObject().put("distanceKm", kmValue)) { r ->
+                                this.isEnabled = true
+                                r.fold(
+                                    onSuccess = { suggestion ->
+                                        if (suggestion.optString("suggestionStatus") == "READY_FOR_OWNER_REVIEW") {
+                                            val rupees = suggestion.optDouble("suggestedAmountPaise") / 100.0
+                                            aiPrice.setText(rupees.toString())
+                                            ownerPrice.setText(rupees.toString())
+                                            approvedPrice.setText(rupees.toString())
+                                            reviewButton.isEnabled = true
+                                            priceStatus.text = "गणना पूरी। Owner अपनी प्रस्तावित और अंतिम कीमत जाँचकर बदल सकता है।"
+                                        } else {
+                                            priceStatus.text = suggestion.optString("message", "पहले Pricing Settings में दरें भरें।")
+                                        }
+                                    },
+                                    onFailure = { e -> priceStatus.text = e.message ?: "सुझाव नहीं निकल सका।" }
+                                )
+                            }
+                        }
+                    }
+                    card.addView(calculate, itemParams())
+                    card.addView(reviewButton, itemParams())
+                    card.addView(confirmButton, itemParams())
+                }
                 page.addView(card, itemParams())
             }
         }
