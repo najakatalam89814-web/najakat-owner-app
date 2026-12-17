@@ -74,8 +74,8 @@ router.post(
       const trackingId = `NRK-${year}-${String(sequence).padStart(6, "0")}`;
       const insert = db.prepare(`
         INSERT INTO parcels (
-          tracking_id, customer_id, sender_name, sender_phone, pickup_address,
-          receiver_name, receiver_phone, delivery_address, item_category,
+          tracking_id, customer_id, sender_name, sender_phone, pickup_area, pickup_address,
+          receiver_name, receiver_phone, delivery_area, delivery_address, item_category,
           item_description, weight_kg, quoted_amount_paise, payment_method, status
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
       `).run(
@@ -83,9 +83,11 @@ router.post(
         customer.id,
         data.senderName,
         data.senderPhone,
+        data.pickupArea,
         data.pickupAddress,
         data.receiverName,
         data.receiverPhone,
+        data.deliveryArea,
         data.deliveryAddress,
         data.itemCategory,
         data.itemDescription,
