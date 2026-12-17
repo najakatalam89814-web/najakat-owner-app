@@ -18,14 +18,15 @@ const allowedCategories = [
   "HARDWARE_UTENSILS",
 ];
 
-const phoneSchema = z.string().regex(/^[6-9]\d{9}$/);
-const bookingSchema = z.object({
+const phoneSchema = z.string().regex(/^[6-9]\\d{9}$/);\nconst serviceAreaSchema = z.enum(["KASBA", "AMOUR", "JALALGARH", "PURNIA"]);\nconst bookingSchema = z.object({
   senderName: z.string().trim().min(2).max(100),
   senderPhone: phoneSchema,
-  pickupArea: serviceAreaSchema,\n  pickupAddress: z.string().trim().min(8).max(500),
+  pickupArea: serviceAreaSchema,
+  pickupAddress: z.string().trim().min(8).max(500),
   receiverName: z.string().trim().min(2).max(100),
   receiverPhone: phoneSchema,
-  deliveryArea: serviceAreaSchema,\n  deliveryAddress: z.string().trim().min(8).max(500),
+  deliveryArea: serviceAreaSchema,
+  deliveryAddress: z.string().trim().min(8).max(500),
   itemCategory: z.enum(allowedCategories),
   itemDescription: z.string().trim().min(3).max(500),
   weightKg: z.number().positive().max(1000),
