@@ -570,7 +570,6 @@ class MainActivity : Activity() {
             if (register && role == "seller") {
                 val businessName = fields["businessName"]?.text?.toString()?.trim().orEmpty()
                 val pickupAddress = fields["pickupAddress"]?.text?.toString()?.trim().orEmpty()
-                val serviceArea = fields["serviceArea"]?.text?.toString()?.trim().orEmpty()
                 if (businessName.length < 2 || pickupAddress.length < 8 || selectedServiceAreaCode().isBlank()) {
                     status.text = "व्यवसाय का नाम, कम से कम 8 अक्षरों का Pickup पता और सेवा क्षेत्र भरें।"
                     return@setOnClickListener
@@ -596,7 +595,7 @@ class MainActivity : Activity() {
                     payload.put("vehicleType", fields["vehicleType"]?.text?.toString()?.trim()?.uppercase().orEmpty())
                     val vehicleNumber = fields["vehicleNumber"]?.text?.toString()?.trim().orEmpty()
                     if (vehicleNumber.isNotBlank()) payload.put("vehicleNumber", vehicleNumber)
-                    payload.put("serviceArea", fields["serviceArea"]?.text?.toString()?.trim().orEmpty())
+                    payload.put("serviceArea", selectedServiceAreaCode())
                 }
             }
 
