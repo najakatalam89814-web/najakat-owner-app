@@ -49,15 +49,18 @@ test("cash payment confirmation can be recorded only once", async () => {
   const url = `${baseUrl}/api/v1/owner/parcels/NRK-2026-000091/cash-payment-confirmation`;
   const options = { method: "PATCH", headers: { Authorization: `Bearer ${ownerToken}` } };
 
-  const first = await fetch(url, options);
-  const firstBody = await first.json();
-  assert.equal(first.status, 200);
-  assert.equal(firstBody.paymentStatus, "PAID");
+  const responses = await Promise.all([
+    fetch(url, options),
+    fetch(url, options),
+  ]);
+  const bodies = await Promise.all(responses.map((response) => response.json()));
+  const successCount = responses.filter((response) => response.status === 200).length;
+  const conflictCount = responses.filter((response) => response.status === 409).length;
 
-  const second = await fetch(url, options);
-  const secondBody = await second.json();
-  assert.equal(second.status, 409);
-  assert.equal(secondBody.success, false);
+  assert.equal(successCount, 1);
+  assert.equal(conflictCount, 1);
+  assert.equal(bodies.some((body) => body.paymentStatus === "PAID"), true);
+  assert.equal(bodies.some((body) => body.success === false), true);
 
   assert.equal(db.prepare("SELECT COUNT(*) AS count FROM payments").get().count, 1);
   assert.equal(
