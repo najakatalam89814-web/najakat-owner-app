@@ -754,12 +754,12 @@ class MainActivity : Activity() {
         }
         scroll.addView(page)
         addHeader(page, "Book a Parcel")
-        page.addView(makeText("शुरुआत में सेवा केवल Kasba, Amour, Jalalgarh और Purnia में उपलब्ध है। Pickup और Delivery दोनों क्षेत्र चुनें। कीमत Owner की पुष्टि के बाद बताई जाएगी।", 14, muted, false).apply {
+        page.addView(makeText("सेवा पूर्णिया जिले के सभी 14 प्रखंडों में उपलब्ध होगी। Pickup और Delivery दोनों प्रखंड चुनें और पूरा गाँव/मोहल्ला व पता लिखें। कीमत Owner की पुष्टि के बाद बताई जाएगी।", 14, muted, false).apply {
             setPadding(0, dp(16), 0, dp(12))
         })
 
-        val serviceAreaKeys = listOf("KASBA", "AMOUR", "JALALGARH", "PURNIA")
-        val serviceAreaLabels = listOf("क्षेत्र चुनें", "Kasba", "Amour", "Jalalgarh", "Purnia")
+        val serviceAreaKeys = listOf("AMOUR", "BAISA", "BAISI", "BANMANKHI", "BARHARA_KOTHI", "BHAWANIPUR", "DAGARUA", "DHAMDAHA", "JALALGARH", "KASBA", "KRITYANAND_NAGAR", "PURNIA_EAST", "RUPAULI", "SRINAGAR")
+        val serviceAreaLabels = listOf("प्रखंड चुनें", "Amour", "Baisa", "Baisi", "Banmankhi", "Barhara Kothi", "Bhawanipur", "Dagarua", "Dhamdaha", "Jalalgarh", "Kasba", "Krityanand Nagar", "Purnia East", "Rupauli", "Srinagar")
         fun areaSpinner(label: String): Spinner {
             page.addView(makeText(label, 14, navy, true).apply { setPadding(0, dp(8), 0, dp(5)) })
             val spinner = Spinner(this)
@@ -810,7 +810,7 @@ class MainActivity : Activity() {
             val weight = values["weightKg"]?.toDoubleOrNull()
             val category = values["itemCategory"].orEmpty().uppercase()
             val payment = values["paymentMethod"].orEmpty().uppercase()
-            if (values.values.any { it.isBlank() } || pickupPosition !in 1..4 || deliveryPosition !in 1..4 ||
+            if (values.values.any { it.isBlank() } || pickupPosition !in 1..14 || deliveryPosition !in 1..14 ||
                 weight == null || weight <= 0.0 ||
                 !category.matches(Regex("^(PACKAGED_FOOD|GRAINS_PULSES|SPICES_MASALA|PERSONAL_CARE|HOME_CLEANING|STATIONERY|ELECTRONICS_ACCESSORIES|HARDWARE_UTENSILS)$")) ||
                 payment !in setOf("CASH", "UPI")) {
