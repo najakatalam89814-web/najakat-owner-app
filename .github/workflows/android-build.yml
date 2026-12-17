@@ -6,10 +6,12 @@ on:
     branches:
       - main
       - fix-seller-delivery-registration
+      - feature-approval-info-request
   push:
     branches:
       - main
       - fix-seller-delivery-registration
+      - feature-approval-info-request
 
 permissions:
   contents: read
