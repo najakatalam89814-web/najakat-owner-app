@@ -500,20 +500,38 @@ class MainActivity : Activity() {
             backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
         }
         submit.setOnClickListener {
-            if (register && role != "customer") {
-                status.text = "Seller और Delivery Partner का रजिस्ट्रेशन Owner की जाँच और मंजूरी से होगा। इस फॉर्म से आवेदन जमा नहीं किया जा सकता।"
-                return@setOnClickListener
-            }
             val phone = fields["phone"]?.text?.toString()?.trim().orEmpty()
             val password = fields["password"]?.text?.toString().orEmpty()
+            val fullName = fields["fullName"]?.text?.toString()?.trim().orEmpty()
             if (!phone.matches(Regex("^[6-9]\\d{9}$")) || password.length < 8) {
                 status.text = "सही 10 अंकों का मोबाइल नंबर और कम से कम 8 अक्षर का पासवर्ड दर्ज करें। यह OTP नहीं है।"
                 return@setOnClickListener
             }
+            if (register && fullName.length < 2) {
+                status.text = "कृपया अपना पूरा नाम कम से कम 2 अक्षरों में दर्ज करें।"
+                return@setOnClickListener
+            }
+            if (register && role == "seller") {
+                val businessName = fields["businessName"]?.text?.toString()?.trim().orEmpty()
+                val pickupAddress = fields["pickupAddress"]?.text?.toString()?.trim().orEmpty()
+                val serviceArea = fields["serviceArea"]?.text?.toString()?.trim().orEmpty()
+                if (businessName.length < 2 || pickupAddress.length < 8 || serviceArea.length < 2) {
+                    status.text = "व्यवसाय का नाम, कम से कम 8 अक्षरों का Pickup पता और सेवा क्षेत्र भरें।"
+                    return@setOnClickListener
+                }
+            }
+            if (register && role == "delivery") {
+                val vehicleType = fields["vehicleType"]?.text?.toString()?.trim()?.uppercase().orEmpty()
+                val serviceArea = fields["serviceArea"]?.text?.toString()?.trim().orEmpty()
+                if (vehicleType !in setOf("TWO_WHEELER", "THREE_WHEELER", "FOUR_WHEELER") || serviceArea.length < 2) {
+                    status.text = "वाहन प्रकार TWO_WHEELER, THREE_WHEELER या FOUR_WHEELER में से चुनें और सेवा क्षेत्र भरें।"
+                    return@setOnClickListener
+                }
+            }
 
             val payload = JSONObject().put("phone", phone).put("password", password)
             if (register) {
-                payload.put("fullName", fields["fullName"]?.text?.toString()?.trim().orEmpty())
+                payload.put("fullName", fullName)
                 if (role == "seller") {
                     payload.put("businessName", fields["businessName"]?.text?.toString()?.trim().orEmpty())
                     payload.put("pickupAddress", fields["pickupAddress"]?.text?.toString()?.trim().orEmpty())
@@ -568,9 +586,9 @@ class MainActivity : Activity() {
         page.addView(submit, itemParams())
         page.addView(status, itemParams())
 
-        if (role == "customer") {
+        if (role in setOf("customer", "seller", "delivery")) {
             val switchButton = Button(this).apply {
-                text = if (register) "पहले से अकाउंट है? लॉगिन करें" else "नया अकाउंट बनाएँ"
+                text = if (register) "पहले से अकाउंट है? लॉगिन करें" else "नया रजिस्ट्रेशन करें"
                 setTextColor(navy)
                 setOnClickListener { showAuthScreen(!register) }
             }
