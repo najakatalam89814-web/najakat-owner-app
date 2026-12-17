@@ -5,6 +5,7 @@ on:
   pull_request:
     branches:
       - main
+      - fix-seller-delivery-registration
   push:
     branches:
       - main
