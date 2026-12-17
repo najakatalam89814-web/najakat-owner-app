@@ -58,7 +58,7 @@ test("parcel booking accepts all 14 Purnia district blocks and rejects outside d
     const response = await request({ ...booking, pickupArea: block, deliveryArea: block });
     const body = await response.json();
     assert.equal(response.status, 201, `Expected booking in ${block} to be accepted`);
-    assert.match(body.trackingId, /^NRK-\\d{4}-\\d{6}$/);
+    assert.match(body.trackingId, /^NRK-\d{4}-\d{6}$/);
     const saved = db.prepare("SELECT pickup_area, delivery_area FROM parcels WHERE tracking_id = ?").get(body.trackingId);
     assert.deepEqual(saved, { pickup_area: block, delivery_area: block });
   }
