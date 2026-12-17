@@ -751,13 +751,21 @@ router.patch(
     }
 
     const confirmCashPayment = db.transaction(() => {
+      // Claim the pending payment first. The conditional update makes this operation
+      // single-use even if two Owner requests arrive at nearly the same time.
+      const claimed = db.prepare(
+        "UPDATE parcels SET payment_status = 'PAID', updated_at = datetime('now') WHERE id = ? AND payment_status = 'PENDING' AND payment_method = 'CASH' AND final_amount_paise = ? AND status NOT IN (?, ?)",
+      ).run(
+        parcel.id,
+        parcel.final_amount_paise,
+        PARCEL_STATUSES.CANCELLED,
+        PARCEL_STATUSES.RETURNED,
+      );
+      if (claimed.changes !== 1) return false;
+
       db.prepare(
         "INSERT INTO payments (parcel_id, amount_paise, method, status, verified_by, verified_at) VALUES (?, ?, 'CASH', 'PAID', ?, datetime('now'))",
       ).run(parcel.id, parcel.final_amount_paise, req.auth.userId);
-
-      db.prepare(
-        "UPDATE parcels SET payment_status = 'PAID', updated_at = datetime('now') WHERE id = ? AND payment_status = 'PENDING'",
-      ).run(parcel.id);
 
       db.prepare(
         "INSERT INTO parcel_events (parcel_id, event_type, description, location, actor_user_id) VALUES (?, 'PAYMENT_RECEIVED', 'Cash payment received and confirmed by NAJAKAT EXPRESS Owner.', NULL, ?)",
@@ -774,9 +782,15 @@ router.patch(
         },
         ip: req.ip,
       });
+      return true;
     });
 
-    confirmCashPayment();
+    if (!confirmCashPayment()) {
+      return res.status(HTTP_STATUS.CONFLICT).json({
+        success: false,
+        message: "Payment was already confirmed or the parcel changed. Refresh the parcel before retrying.",
+      });
+    }
 
     return res.status(HTTP_STATUS.OK).json({
       success: true,
