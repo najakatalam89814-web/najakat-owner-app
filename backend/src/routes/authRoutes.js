@@ -88,7 +88,7 @@ function publicUser(user) {
 }
 
 // Public self-registration is CUSTOMER only.
-// Seller and delivery accounts require owner review and are created through controlled onboarding.
+// Seller and Delivery applicants may self-register, but their accounts remain inactive until Owner review and approval.
 router.post("/register", async (req, res, next) => {
   try {
     const parsed = registerSchema.safeParse(req.body);
