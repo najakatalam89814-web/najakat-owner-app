@@ -479,7 +479,7 @@ class MainActivity : Activity() {
             addField("fullName", "पूरा नाम")
         }
         addField("phone", "10 अंकों का मोबाइल नंबर")
-        addField("password", "पासवर्ड (कम से कम 8 अक्षर)", true)
+        addField("password", if (role == "owner") "आपका पासवर्ड (OTP नहीं; कम से कम 8 अक्षर)" else "पासवर्ड (कम से कम 8 अक्षर)", true)
 
         if (register && role == "seller") {
             addField("businessName", "दुकान / घर के व्यवसाय का नाम")
@@ -507,7 +507,7 @@ class MainActivity : Activity() {
             val phone = fields["phone"]?.text?.toString()?.trim().orEmpty()
             val password = fields["password"]?.text?.toString().orEmpty()
             if (!phone.matches(Regex("^[6-9]\\d{9}$")) || password.length < 8) {
-                status.text = "सही 10 अंकों का मोबाइल नंबर और कम से कम 8 अक्षर का पासवर्ड दर्ज करें।"
+                status.text = "सही 10 अंकों का मोबाइल नंबर और कम से कम 8 अक्षर का पासवर्ड दर्ज करें। यह OTP नहीं है।"
                 return@setOnClickListener
             }
 
