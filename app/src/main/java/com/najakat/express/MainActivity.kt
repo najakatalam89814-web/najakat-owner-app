@@ -16,6 +16,8 @@ import android.widget.EditText
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.ArrayAdapter
+import android.widget.Spinner
 import android.widget.TextView
 import org.json.JSONObject
 
@@ -752,9 +754,21 @@ class MainActivity : Activity() {
         }
         scroll.addView(page)
         addHeader(page, "Book a Parcel")
-        page.addView(makeText("सभी जानकारी सही भरें। कीमत Owner की पुष्टि के बाद बताई जाएगी।", 14, muted, false).apply {
+        page.addView(makeText("शुरुआत में सेवा केवल Kasba, Amour, Jalalgarh और Purnia में उपलब्ध है। Pickup और Delivery दोनों क्षेत्र चुनें। कीमत Owner की पुष्टि के बाद बताई जाएगी।", 14, muted, false).apply {
             setPadding(0, dp(16), 0, dp(12))
         })
+
+        val serviceAreaKeys = listOf("KASBA", "AMOUR", "JALALGARH", "PURNIA")
+        val serviceAreaLabels = listOf("क्षेत्र चुनें", "Kasba", "Amour", "Jalalgarh", "Purnia")
+        fun areaSpinner(label: String): Spinner {
+            page.addView(makeText(label, 14, navy, true).apply { setPadding(0, dp(8), 0, dp(5)) })
+            val spinner = Spinner(this)
+            spinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, serviceAreaLabels)
+            spinner.setSelection(0)
+            page.addView(spinner, itemParams())
+            return spinner
+        }
+        val pickupArea = areaSpinner("Pickup क्षेत्र")
 
         val fields = linkedMapOf<String, EditText>()
         fun field(key: String, hint: String, numeric: Boolean = false) {
@@ -774,6 +788,7 @@ class MainActivity : Activity() {
         field("pickupAddress", "Pickup का पूरा पता")
         field("receiverName", "पाने वाले का नाम")
         field("receiverPhone", "पाने वाले का मोबाइल नंबर", true)
+        val deliveryArea = areaSpinner("Delivery क्षेत्र")
         field("deliveryAddress", "Delivery का पूरा पता")
         field("itemCategory", "सामान की श्रेणी: PACKAGED_FOOD / GRAINS_PULSES / SPICES_MASALA / PERSONAL_CARE / HOME_CLEANING / STATIONERY / ELECTRONICS_ACCESSORIES / HARDWARE_UTENSILS")
         field("itemDescription", "सामान का विवरण")
@@ -790,21 +805,26 @@ class MainActivity : Activity() {
         }
         submit.setOnClickListener {
             val values = fields.mapValues { it.value.text.toString().trim() }
+            val pickupPosition = pickupArea.selectedItemPosition
+            val deliveryPosition = deliveryArea.selectedItemPosition
             val weight = values["weightKg"]?.toDoubleOrNull()
             val category = values["itemCategory"].orEmpty().uppercase()
             val payment = values["paymentMethod"].orEmpty().uppercase()
-            if (values.values.any { it.isBlank() } || weight == null || weight <= 0.0 ||
+            if (values.values.any { it.isBlank() } || pickupPosition !in 1..4 || deliveryPosition !in 1..4 ||
+                weight == null || weight <= 0.0 ||
                 !category.matches(Regex("^(PACKAGED_FOOD|GRAINS_PULSES|SPICES_MASALA|PERSONAL_CARE|HOME_CLEANING|STATIONERY|ELECTRONICS_ACCESSORIES|HARDWARE_UTENSILS)$")) ||
                 payment !in setOf("CASH", "UPI")) {
-                status.text = "सभी जानकारी भरें। श्रेणी और भुगतान विकल्प दिए गए नामों में से चुनें।"
+                status.text = "सभी जानकारी भरें और Pickup तथा Delivery क्षेत्र चुनें। श्रेणी और भुगतान विकल्प दिए गए नामों में से चुनें।"
                 return@setOnClickListener
             }
             val body = JSONObject()
                 .put("senderName", values["senderName"])
                 .put("senderPhone", values["senderPhone"])
+                .put("pickupArea", serviceAreaKeys[pickupPosition - 1])
                 .put("pickupAddress", values["pickupAddress"])
                 .put("receiverName", values["receiverName"])
                 .put("receiverPhone", values["receiverPhone"])
+                .put("deliveryArea", serviceAreaKeys[deliveryPosition - 1])
                 .put("deliveryAddress", values["deliveryAddress"])
                 .put("itemCategory", category)
                 .put("itemDescription", values["itemDescription"])
@@ -817,7 +837,7 @@ class MainActivity : Activity() {
                 submit.isEnabled = true
                 result.fold(
                     onSuccess = { response ->
-                        status.text = "बुकिंग अनुरोध प्राप्त हुआ।\nTracking ID: ${response.optString("trackingId")}\nस्थिति: Owner की कीमत की पुष्टि बाकी है।"
+                        status.text = "बुकिंग अनुरोध प्राप्त हुआ।\\nTracking ID: ${response.optString("trackingId")}\\nस्थिति: Owner की कीमत की पुष्टि बाकी है।"
                     },
                     onFailure = { error -> status.text = error.message ?: "बुकिंग नहीं हो सकी।" }
                 )
@@ -841,7 +861,6 @@ class MainActivity : Activity() {
         }
         setContentView(scroll)
     }
-
     private fun showDeliveryTasks() {
         val scroll = ScrollView(this).apply {
             setBackgroundColor(backgroundColor)
