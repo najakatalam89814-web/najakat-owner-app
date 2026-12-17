@@ -158,8 +158,20 @@ test("customer cannot access Owner pricing controls", async () => {
 });
 
 test("missing Owner tariff never produces a guessed customer price", async () => {
+  // Use a separate still-pending parcel; the primary fixture has already been quoted.
+  db.prepare(`
+    INSERT INTO parcels (
+      tracking_id, customer_id, sender_name, sender_phone, pickup_address,
+      receiver_name, receiver_phone, delivery_address, item_category,
+      item_description, weight_kg, quoted_amount_paise, payment_method, status
+    ) VALUES (
+      'NRK-2026-000072', ?, 'Sender Person', '9100000073', 'Kasba, Purnia',
+      'Receiver Person', '9100000074', 'Amour, Purnia', 'STATIONERY',
+      'School notebooks', 2, 0, 'CASH', 'QUOTE_PENDING'
+    )
+  `).run(customerId);
   db.prepare("DELETE FROM parcel_pricing_tariff WHERE id = 1").run();
-  const response = await fetch(`${baseUrl}/api/v1/owner/pricing-suggestion/${trackingId}`, {
+  const response = await fetch(`${baseUrl}/api/v1/owner/pricing-suggestion/NRK-2026-000072`, {
     method: "POST",
     headers,
     body: JSON.stringify({ distanceKm: 5 }),
