@@ -61,6 +61,10 @@ const parcelId = Number(db.prepare(`
 `).run(customerId, approvedPartnerId).lastInsertRowid);
 
 db.prepare(
+  "UPDATE parcels SET pickup_area = 'KASBA', pickup_pincode = '854301', delivery_area = 'AMOUR', delivery_pincode = '854315' WHERE id = ?",
+).run(parcelId);
+
+db.prepare(
   "INSERT INTO payments (parcel_id, amount_paise, method, status, transaction_reference, verified_at) VALUES (?, 15000, 'CASH', 'PAID', 'CASH-TEST-1', datetime('now'))",
 ).run(parcelId);
 db.prepare(
@@ -120,6 +124,32 @@ test("delivery partner list rejects malformed filters", async () => {
     { headers: auth() },
   );
   assert.equal(response.status, 400);
+});
+
+test("Owner parcel list includes full pickup and delivery details while customer and public tracking stay private", async () => {
+  const ownerResponse = await fetch(`${baseUrl}/api/v1/parcels`, { headers: auth() });
+  const ownerBody = await ownerResponse.json();
+  assert.equal(ownerResponse.status, 200);
+  assert.equal(ownerBody.parcels[0].sender_phone, "9100000011");
+  assert.equal(ownerBody.parcels[0].pickup_area, "KASBA");
+  assert.equal(ownerBody.parcels[0].pickup_pincode, "854301");
+  assert.equal(ownerBody.parcels[0].delivery_area, "AMOUR");
+  assert.equal(ownerBody.parcels[0].delivery_pincode, "854315");
+
+  const customerResponse = await fetch(`${baseUrl}/api/v1/parcels`, {
+    headers: auth(customerId, "CUSTOMER"),
+  });
+  const customerBody = await customerResponse.json();
+  assert.equal(customerResponse.status, 200);
+  assert.equal(Object.hasOwn(customerBody.parcels[0], "sender_phone"), false);
+  assert.equal(Object.hasOwn(customerBody.parcels[0], "pickup_pincode"), false);
+
+  const publicResponse = await fetch(`${baseUrl}/api/v1/parcels/track/NRK-2026-000001`);
+  const publicBody = await publicResponse.json();
+  assert.equal(publicResponse.status, 200);
+  assert.equal(Object.hasOwn(publicBody.parcel, "sender_phone"), false);
+  assert.equal(Object.hasOwn(publicBody.parcel, "pickup_address"), false);
+  assert.equal(Object.hasOwn(publicBody.parcel, "delivery_pincode"), false);
 });
 
 test("Owner can view parcel payment and payout ledger totals", async () => {
