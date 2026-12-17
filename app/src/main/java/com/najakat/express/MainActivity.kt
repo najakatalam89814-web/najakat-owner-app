@@ -768,14 +768,14 @@ class MainActivity : Activity() {
             page.addView(spinner, itemParams())
             return spinner
         }
-        val pickupArea = areaSpinner("Pickup क्षेत्र")
+        val pickupArea = areaSpinner("Pickup प्रखंड")
 
         val fields = linkedMapOf<String, EditText>()
-        fun field(key: String, hint: String, numeric: Boolean = false) {
+        fun field(key: String, hint: String, numeric: Boolean = false, digitsOnly: Boolean = false) {
             val input = EditText(this).apply {
                 this.hint = hint
                 isSingleLine = false
-                if (numeric) inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+                if (digitsOnly) inputType = InputType.TYPE_CLASS_NUMBER else if (numeric) inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
                 setPadding(dp(12), dp(12), dp(12), dp(12))
                 background = rounded(white, 10)
             }
@@ -785,11 +785,13 @@ class MainActivity : Activity() {
 
         field("senderName", "भेजने वाले का नाम")
         field("senderPhone", "भेजने वाले का मोबाइल नंबर", true)
-        field("pickupAddress", "Pickup का पूरा पता")
+        field("pickupPincode", "Pickup PIN Code (6 अंक)", digitsOnly = true)
+        field("pickupAddress", "Pickup गाँव / मोहल्ला और पूरा पता")
         field("receiverName", "पाने वाले का नाम")
         field("receiverPhone", "पाने वाले का मोबाइल नंबर", true)
-        val deliveryArea = areaSpinner("Delivery क्षेत्र")
-        field("deliveryAddress", "Delivery का पूरा पता")
+        val deliveryArea = areaSpinner("Delivery प्रखंड")
+        field("deliveryPincode", "Delivery PIN Code (6 अंक)", digitsOnly = true)
+        field("deliveryAddress", "Delivery गाँव / मोहल्ला और पूरा पता")
         field("itemCategory", "सामान की श्रेणी: PACKAGED_FOOD / GRAINS_PULSES / SPICES_MASALA / PERSONAL_CARE / HOME_CLEANING / STATIONERY / ELECTRONICS_ACCESSORIES / HARDWARE_UTENSILS")
         field("itemDescription", "सामान का विवरण")
         field("weightKg", "वजन किलो में (जैसे 2.5)", true)
@@ -810,7 +812,7 @@ class MainActivity : Activity() {
             val weight = values["weightKg"]?.toDoubleOrNull()
             val category = values["itemCategory"].orEmpty().uppercase()
             val payment = values["paymentMethod"].orEmpty().uppercase()
-            if (values.values.any { it.isBlank() } || pickupPosition !in 1..14 || deliveryPosition !in 1..14 ||
+            if (values.values.any { it.isBlank() } || !values["pickupPincode"].orEmpty().matches(Regex("^\\d{6}$")) || !values["deliveryPincode"].orEmpty().matches(Regex("^\\d{6}$")) || pickupPosition !in 1..14 || deliveryPosition !in 1..14 ||
                 weight == null || weight <= 0.0 ||
                 !category.matches(Regex("^(PACKAGED_FOOD|GRAINS_PULSES|SPICES_MASALA|PERSONAL_CARE|HOME_CLEANING|STATIONERY|ELECTRONICS_ACCESSORIES|HARDWARE_UTENSILS)$")) ||
                 payment !in setOf("CASH", "UPI")) {
@@ -821,10 +823,12 @@ class MainActivity : Activity() {
                 .put("senderName", values["senderName"])
                 .put("senderPhone", values["senderPhone"])
                 .put("pickupArea", serviceAreaKeys[pickupPosition - 1])
+                .put("pickupPincode", values["pickupPincode"])
                 .put("pickupAddress", values["pickupAddress"])
                 .put("receiverName", values["receiverName"])
                 .put("receiverPhone", values["receiverPhone"])
                 .put("deliveryArea", serviceAreaKeys[deliveryPosition - 1])
+                .put("deliveryPincode", values["deliveryPincode"])
                 .put("deliveryAddress", values["deliveryAddress"])
                 .put("itemCategory", category)
                 .put("itemDescription", values["itemDescription"])
