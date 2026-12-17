@@ -19,7 +19,7 @@ const priceReviewSchema = z.object({
   approvedAmountPaise: z.number().int().positive().max(100000000),
   aiBasis: z.object({
     weightKg: z.number().positive().max(1000),
-    distanceKm: z.number().nonnegative().max(10000).optional(),
+    distanceKm: z.number().finite().nonnegative().max(10000),
     factors: z.array(z.string().trim().min(1).max(120)).max(12),
   }).strict(),
   ownerNote: z.string().trim().max(300).optional(),
@@ -555,6 +555,49 @@ router.post(
       });
     }
 
+    // Never trust a client-supplied "AI" amount or pricing basis. Recalculate
+    // on the server from the current Owner tariff and verified parcel weight.
+    const configured = db.prepare(
+      "SELECT base_fee_paise, per_km_paise, per_kg_paise, handling_fee_paise, packaging_fee_paise, company_commission_bps FROM parcel_pricing_tariff WHERE id = 1",
+    ).get();
+    if (!configured) {
+      return res.status(HTTP_STATUS.CONFLICT).json({
+        success: false,
+        message: "Owner pricing tariff is not configured. No price review can be recorded.",
+      });
+    }
+
+    const verifiedBasis = {
+      weightKg: parcel.weight_kg,
+      distanceKm: parsed.data.aiBasis.distanceKm,
+      tariff: {
+        baseFeePaise: configured.base_fee_paise,
+        perKmPaise: configured.per_km_paise,
+        perKgPaise: configured.per_kg_paise,
+        handlingFeePaise: configured.handling_fee_paise,
+        packagingFeePaise: configured.packaging_fee_paise,
+        companyCommissionBps: configured.company_commission_bps,
+      },
+    };
+    const verifiedSuggestion = calculateParcelPriceSuggestion(verifiedBasis);
+    if (
+      verifiedSuggestion.suggestionStatus !== "READY_FOR_OWNER_REVIEW" ||
+      verifiedSuggestion.suggestedAmountPaise !== parsed.data.aiSuggestedAmountPaise
+    ) {
+      return res.status(HTTP_STATUS.CONFLICT).json({
+        success: false,
+        message: "The suggested amount does not match the server-calculated amount from the current Owner tariff and verified distance. Recalculate the suggestion before review.",
+        priceSuggestionMismatch: true,
+        recalculatedSuggestedAmountPaise: verifiedSuggestion.suggestedAmountPaise ?? null,
+      });
+    }
+
+    const verifiedAiBasis = {
+      weightKg: parcel.weight_kg,
+      distanceKm: parsed.data.aiBasis.distanceKm,
+      factors: ["Owner-configured tariff", "Owner-verified distance"],
+    };
+
     const saveReview = db.transaction(() => {
       db.prepare(`
         INSERT INTO parcel_price_reviews (
@@ -566,7 +609,7 @@ router.post(
         parsed.data.aiSuggestedAmountPaise,
         parsed.data.ownerProposedAmountPaise,
         parsed.data.approvedAmountPaise,
-        JSON.stringify(parsed.data.aiBasis),
+        JSON.stringify(verifiedAiBasis),
         parsed.data.ownerNote || null,
         req.auth.userId,
       );
@@ -580,7 +623,7 @@ router.post(
           aiSuggestedAmountPaise: parsed.data.aiSuggestedAmountPaise,
           ownerProposedAmountPaise: parsed.data.ownerProposedAmountPaise,
           approvedAmountPaise: parsed.data.approvedAmountPaise,
-          aiBasis: parsed.data.aiBasis,
+          aiBasis: verifiedAiBasis,
         },
         ip: req.ip,
       });
