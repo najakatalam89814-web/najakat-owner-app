@@ -38,11 +38,26 @@ async function login(phone, password) {
   return post("/api/v1/auth/login", { phone, password });
 }
 
+test("Seller and Delivery registration reject service areas outside Purnia district", async () => {
+  const sellerResponse = await post("/api/v1/auth/register-seller", {
+    fullName: "Outside Seller", phone: "9110000191", password: "SellerPass123",
+    businessName: "Outside Store", pickupAddress: "Ward 1, Bhagalpur, Bihar",
+    serviceArea: "BHAGALPUR",
+  });
+  assert.equal(sellerResponse.status, 400);
+
+  const deliveryResponse = await post("/api/v1/auth/register-delivery", {
+    fullName: "Outside Partner", phone: "9110000192", password: "DeliveryPass123",
+    vehicleType: "TWO_WHEELER", serviceArea: "BHAGALPUR",
+  });
+  assert.equal(deliveryResponse.status, 400);
+});
+
 test("Seller and Delivery registrations stay inactive until Owner approval", async () => {
   const sellerResponse = await post("/api/v1/auth/register-seller", {
     fullName: "Home Seller", phone: "9110000101", password: "SellerPass123",
     businessName: "Home Parcel Store", pickupAddress: "Ward 4, Kasba, Purnia, Bihar",
-    serviceArea: "Kasba, Purnia",
+    serviceArea: "KASBA",
   });
   assert.equal(sellerResponse.status, 201);
   const seller = await sellerResponse.json();
@@ -53,7 +68,7 @@ test("Seller and Delivery registrations stay inactive until Owner approval", asy
 
   const deliveryResponse = await post("/api/v1/auth/register-delivery", {
     fullName: "Delivery Partner", phone: "9110000102", password: "DeliveryPass123",
-    vehicleType: "TWO_WHEELER", vehicleNumber: "BR11AB1234", serviceArea: "Amour, Purnia",
+    vehicleType: "TWO_WHEELER", vehicleNumber: "BR11AB1234", serviceArea: "AMOUR",
   });
   assert.equal(deliveryResponse.status, 201);
   const delivery = await deliveryResponse.json();
