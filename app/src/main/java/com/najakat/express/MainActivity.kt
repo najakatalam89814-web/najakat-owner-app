@@ -727,6 +727,56 @@ class MainActivity : Activity() {
                                 actions.addView(approve, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
                                 actions.addView(reject, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
                                 card.addView(actions)
+                                val requestInfo = Button(this@MainActivity).apply {
+                                    text = "अधिक जानकारी माँगें"
+                                    setTextColor(navy)
+                                    backgroundTintList = android.content.res.ColorStateList.valueOf(gold)
+                                    setOnClickListener {
+                                        val messageInput = EditText(this@MainActivity).apply {
+                                            hint = "कौन-सी जानकारी चाहिए? (5 से 500 अक्षर)"
+                                            minLines = 3
+                                            maxLines = 5
+                                            setPadding(dp(12), dp(10), dp(12), dp(10))
+                                        }
+                                        android.app.AlertDialog.Builder(this@MainActivity)
+                                            .setTitle("अतिरिक्त जानकारी का अनुरोध")
+                                            .setView(messageInput)
+                                            .setNegativeButton("रद्द करें", null)
+                                            .setPositiveButton("अनुरोध भेजें") { _, _ ->
+                                                val message = messageInput.text.toString().trim()
+                                                if (message.length !in 5..500) {
+                                                    status.text = "अनुरोध 5 से 500 अक्षरों का होना चाहिए।"
+                                                } else {
+                                                    val route = if (showSellers) {
+                                                        "owner/sellers/$userId/request-info"
+                                                    } else {
+                                                        "owner/delivery-partners/$userId/request-info"
+                                                    }
+                                                    isEnabled = false
+                                                    status.text = "अतिरिक्त जानकारी का अनुरोध भेजा जा रहा है..."
+                                                    ApiClient.request(
+                                                        route,
+                                                        method = "POST",
+                                                        accessToken = accessToken,
+                                                        body = JSONObject().put("message", message)
+                                                    ) { response ->
+                                                        isEnabled = true
+                                                        response.fold(
+                                                            onSuccess = {
+                                                                status.text = "जानकारी का अनुरोध दर्ज हुआ। आवेदन अभी भी लंबित और निष्क्रिय है।"
+                                                                loadApplications()
+                                                            },
+                                                            onFailure = { error ->
+                                                                status.text = error.message ?: "अनुरोध भेजा नहीं जा सका।"
+                                                            }
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                            .show()
+                                    }
+                                }
+                                card.addView(requestInfo, itemParams())
                                 page.addView(card, itemParams())
                             }
                         }
