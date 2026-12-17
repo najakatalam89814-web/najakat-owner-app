@@ -1,0 +1,71 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import jwt from "jsonwebtoken";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const testDirectory = mkdtempSync(join(tmpdir(), "najakat-booking-area-"));
+process.env.NODE_ENV = "test";
+process.env.DATABASE_PATH = join(testDirectory, "booking-area.sqlite");
+process.env.JWT_SECRET = "test-booking-area-secret-at-least-32-characters";
+
+const { db, initializeDatabase, closeDatabase } = await import("../src/config/database.js");
+const { default: app } = await import("../src/server.js");
+initializeDatabase();
+
+const customerId = Number(db.prepare("INSERT INTO users (full_name, phone, role) VALUES (?, ?, ?)").run("Area Customer", "9100000081", "CUSTOMER").lastInsertRowid);
+const customerToken = jwt.sign({ role: "CUSTOMER" }, process.env.JWT_SECRET, {
+  subject: String(customerId),
+  issuer: "najakat-express",
+  audience: "najakat-express-apps",
+  expiresIn: "5m",
+  algorithm: "HS256",
+});
+
+const server = app.listen(0);
+await new Promise((resolve) => server.once("listening", resolve));
+const baseUrl = `http://127.0.0.1:${server.address().port}`;
+const booking = {
+  senderName: "Sender Person",
+  senderPhone: "9100000082",
+  pickupArea: "KASBA",
+  pickupAddress: "Ward 5, Kasba, Purnia",
+  receiverName: "Receiver Person",
+  receiverPhone: "9100000083",
+  deliveryArea: "AMOUR",
+  deliveryAddress: "Main Road, Amour, Purnia",
+  itemCategory: "STATIONERY",
+  itemDescription: "School notebooks",
+  weightKg: 2.5,
+  paymentMethod: "CASH",
+};
+
+test("parcel booking accepts only the four configured launch service areas", async () => {
+  const request = (body) => fetch(`${baseUrl}/api/v1/bookings`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${customerToken}`, "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+
+  const validResponse = await request(booking);
+  const validBody = await validResponse.json();
+  assert.equal(validResponse.status, 201);
+  assert.match(validBody.trackingId, /^NRK-\d{4}-\d{6}$/);
+  const saved = db.prepare("SELECT pickup_area, delivery_area FROM parcels WHERE tracking_id = ?").get(validBody.trackingId);
+  assert.deepEqual(saved, { pickup_area: "KASBA", delivery_area: "AMOUR" });
+
+  const invalidResponse = await request({ ...booking, pickupArea: "BHAGALPUR" });
+  assert.equal(invalidResponse.status, 400);
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM parcels").get().count, 1);
+
+  const { pickupArea, ...missingAreaBooking } = booking;
+  const missingResponse = await request(missingAreaBooking);
+  assert.equal(missingResponse.status, 400);
+});
+
+test.after(async () => {
+  await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+  closeDatabase();
+  rmSync(testDirectory, { recursive: true, force: true });
+});
