@@ -75,7 +75,7 @@ jobs:
           for app in owner seller delivery customer; do
             apk="app/build/outputs/apk/$app/release/app-$app-release.apk"
             test -s "$apk" || { echo "::error::Missing release APK: $apk"; exit 1; }
-            apksigner verify "$apk"
+            "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$apk"
           done
 
       - name: Upload signed release APKs
