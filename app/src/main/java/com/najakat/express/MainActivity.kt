@@ -1168,7 +1168,7 @@ class MainActivity : Activity() {
                     14, muted, false
                 ).apply { setPadding(0, dp(7), 0, dp(8)) })
                 card.addView(makeText(
-                    "भेजने वाला: ${p.optString(\"sender_name\")} (${p.optString(\"sender_phone\")})\nPickup: ${p.optString(\"pickup_area\")} - PIN ${p.optString(\"pickup_pincode\")}\nPickup पता: ${p.optString(\"pickup_address\")}\nपाने वाला: ${p.optString(\"receiver_name\")} (${p.optString(\"receiver_phone\")})\nDelivery: ${p.optString(\"delivery_area\")} - PIN ${p.optString(\"delivery_pincode\")}\nDelivery पता: ${p.optString(\"delivery_address\")}",
+                    "भेजने वाला: ${p.optString("sender_name")} (${p.optString("sender_phone")})\nPickup: ${p.optString("pickup_area")} - PIN ${p.optString("pickup_pincode")}\nPickup पता: ${p.optString("pickup_address")}\nपाने वाला: ${p.optString("receiver_name")} (${p.optString("receiver_phone")})\nDelivery: ${p.optString("delivery_area")} - PIN ${p.optString("delivery_pincode")}\nDelivery पता: ${p.optString("delivery_address")}",
                     13, muted, false
                 ).apply { setPadding(0, dp(2), 0, dp(8)) })
                 if (p.optString("status") == "QUOTE_PENDING") {
