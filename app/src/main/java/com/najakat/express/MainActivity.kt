@@ -477,6 +477,41 @@ class MainActivity : Activity() {
             page.addView(input, itemParams())
         }
 
+        val serviceAreaCodes = listOf(
+            "AMOUR", "BAISA", "BAISI", "BANMANKHI", "BARHARA_KOTHI", "BHAWANIPUR",
+            "DAGARUA", "DHAMDAHA", "JALALGARH", "KASBA", "KRITYANAND_NAGAR",
+            "PURNIA_EAST", "RUPAULI", "SRINAGAR"
+        )
+        val serviceAreaLabels = listOf(
+            "अमौर (Amour)", "बैसा (Baisa)", "बैसी (Baisi)", "बनमनखी (Banmankhi)",
+            "बरहरा कोठी (Barhara Kothi)", "भवानीपुर (Bhawanipur)", "डगरुआ (Dagarua)",
+            "धमदाहा (Dhamdaha)", "जलालगढ़ (Jalalgarh)", "कसबा (Kasba)",
+            "कृत्यानंद नगर (Krityanand Nagar)", "पूर्णिया पूर्व (Purnia East)",
+            "रूपौली (Rupauli)", "श्रीनगर (Srinagar)"
+        )
+        fun addServiceAreaPicker() {
+            addField("serviceArea", "पिकअप / कार्य क्षेत्र का प्रखंड चुनें")
+            fields["serviceArea"]?.apply {
+                isFocusable = false
+                isFocusableInTouchMode = false
+                isClickable = true
+                setOnClickListener {
+                    android.app.AlertDialog.Builder(this@MainActivity)
+                        .setTitle("पूर्णिया जिले का प्रखंड चुनें")
+                        .setItems(serviceAreaLabels.toTypedArray()) { _, selected ->
+                            setText(serviceAreaLabels[selected])
+                        }
+                        .setNegativeButton("रद्द करें", null)
+                        .show()
+                }
+            }
+        }
+        fun selectedServiceAreaCode(): String {
+            val selectedLabel = fields["serviceArea"]?.text?.toString()?.trim().orEmpty()
+            val selectedIndex = serviceAreaLabels.indexOf(selectedLabel)
+            return serviceAreaCodes.getOrNull(selectedIndex).orEmpty()
+        }
+
         if (register) {
             addField("fullName", "पूरा नाम")
         }
@@ -486,7 +521,7 @@ class MainActivity : Activity() {
         if (register && role == "seller") {
             addField("businessName", "दुकान / घर के व्यवसाय का नाम")
             addField("pickupAddress", "पूरा Pickup पता")
-            addField("serviceArea", "सेवा क्षेत्र (जैसे Kasba, Purnia)")
+            addServiceAreaPicker()
         } else if (register && role == "delivery") {
             addField("vehicleType", "वाहन प्रकार चुनें")
             fields["vehicleType"]?.apply {
@@ -509,7 +544,7 @@ class MainActivity : Activity() {
                 }
             }
             addField("vehicleNumber", "वाहन नंबर (वैकल्पिक)")
-            addField("serviceArea", "सेवा क्षेत्र (जैसे Amour, Purnia)")
+            addServiceAreaPicker()
         }
 
         val status = makeText("", 14, muted, false).apply {
@@ -536,7 +571,7 @@ class MainActivity : Activity() {
                 val businessName = fields["businessName"]?.text?.toString()?.trim().orEmpty()
                 val pickupAddress = fields["pickupAddress"]?.text?.toString()?.trim().orEmpty()
                 val serviceArea = fields["serviceArea"]?.text?.toString()?.trim().orEmpty()
-                if (businessName.length < 2 || pickupAddress.length < 8 || serviceArea.length < 2) {
+                if (businessName.length < 2 || pickupAddress.length < 8 || selectedServiceAreaCode().isBlank()) {
                     status.text = "व्यवसाय का नाम, कम से कम 8 अक्षरों का Pickup पता और सेवा क्षेत्र भरें।"
                     return@setOnClickListener
                 }
@@ -544,7 +579,7 @@ class MainActivity : Activity() {
             if (register && role == "delivery") {
                 val vehicleType = fields["vehicleType"]?.text?.toString()?.trim()?.uppercase().orEmpty()
                 val serviceArea = fields["serviceArea"]?.text?.toString()?.trim().orEmpty()
-                if (vehicleType !in setOf("TWO_WHEELER", "THREE_WHEELER", "FOUR_WHEELER") || serviceArea.length < 2) {
+                if (vehicleType !in setOf("TWO_WHEELER", "THREE_WHEELER", "FOUR_WHEELER") || selectedServiceAreaCode().isBlank()) {
                     status.text = "वाहन प्रकार TWO_WHEELER, THREE_WHEELER या FOUR_WHEELER में से चुनें और सेवा क्षेत्र भरें।"
                     return@setOnClickListener
                 }
@@ -556,7 +591,7 @@ class MainActivity : Activity() {
                 if (role == "seller") {
                     payload.put("businessName", fields["businessName"]?.text?.toString()?.trim().orEmpty())
                     payload.put("pickupAddress", fields["pickupAddress"]?.text?.toString()?.trim().orEmpty())
-                    payload.put("serviceArea", fields["serviceArea"]?.text?.toString()?.trim().orEmpty())
+                    payload.put("serviceArea", selectedServiceAreaCode())
                 } else if (role == "delivery") {
                     payload.put("vehicleType", fields["vehicleType"]?.text?.toString()?.trim()?.uppercase().orEmpty())
                     val vehicleNumber = fields["vehicleNumber"]?.text?.toString()?.trim().orEmpty()
