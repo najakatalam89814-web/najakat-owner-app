@@ -837,7 +837,7 @@ class MainActivity : Activity() {
                 submit.isEnabled = true
                 result.fold(
                     onSuccess = { response ->
-                        status.text = "बुकिंग अनुरोध प्राप्त हुआ।\\nTracking ID: ${response.optString("trackingId")}\\nस्थिति: Owner की कीमत की पुष्टि बाकी है।"
+                        status.text = "बुकिंग अनुरोध प्राप्त हुआ।\nTracking ID: ${response.optString("trackingId")}\nस्थिति: Owner की कीमत की पुष्टि बाकी है।"
                     },
                     onFailure = { error -> status.text = error.message ?: "बुकिंग नहीं हो सकी।" }
                 )
