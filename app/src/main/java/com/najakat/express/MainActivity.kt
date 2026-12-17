@@ -641,6 +641,53 @@ class MainActivity : Activity() {
         page.addView(submit, itemParams())
         page.addView(status, itemParams())
 
+        if (!register && role in setOf("seller", "delivery")) {
+            val checkApproval = Button(this).apply {
+                text = "मेरे आवेदन की स्थिति देखें"
+                setTextColor(navy)
+                backgroundTintList = android.content.res.ColorStateList.valueOf(gold)
+                setOnClickListener {
+                    val statusPhone = fields["phone"]?.text?.toString()?.trim().orEmpty()
+                    val statusPassword = fields["password"]?.text?.toString().orEmpty()
+                    if (!statusPhone.matches(Regex("^[6-9]\\d{9}$")) || statusPassword.length < 8) {
+                        status.text = "पहले अपना सही मोबाइल नंबर और पासवर्ड भरें।"
+                    } else {
+                        isEnabled = false
+                        status.text = "आवेदन की स्थिति देखी जा रही है..."
+                        ApiClient.request(
+                            "auth/approval-status",
+                            method = "POST",
+                            body = JSONObject().put("phone", statusPhone).put("password", statusPassword)
+                        ) { result ->
+                            isEnabled = true
+                            result.fold(
+                                onSuccess = { response ->
+                                    val approval = response.optString("approvalStatus")
+                                    val message = when (approval) {
+                                        "PENDING" -> "आपका आवेदन अभी जाँच में है।\\n\\nमाँगी गई जानकारी: ${response.optString("requestedInformation").takeIf { it.isNotBlank() && it != "null" } ?: "अभी कोई अतिरिक्त जानकारी नहीं माँगी गई है।"}"
+                                        "APPROVED" -> "आपका आवेदन मंजूर हो गया है। अब आप लॉगिन कर सकते हैं।"
+                                        "REJECTED" -> "आपका आवेदन स्वीकार नहीं हुआ। कृपया NAJAKAT EXPRESS Owner से संपर्क करें।"
+                                        "SUSPENDED" -> "आपका खाता फिलहाल निलंबित है। कृपया NAJAKAT EXPRESS Owner से संपर्क करें।"
+                                        else -> "आवेदन की स्थिति उपलब्ध नहीं है।"
+                                    }
+                                    status.text = message
+                                    android.app.AlertDialog.Builder(this@MainActivity)
+                                        .setTitle("आवेदन की स्थिति")
+                                        .setMessage(message)
+                                        .setPositiveButton("ठीक है", null)
+                                        .show()
+                                },
+                                onFailure = { error ->
+                                    status.text = error.message ?: "आवेदन की स्थिति नहीं मिल सकी।"
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+            page.addView(checkApproval, itemParams())
+        }
+
         if (role in setOf("customer", "seller", "delivery")) {
             val switchButton = Button(this).apply {
                 text = if (register) "पहले से अकाउंट है? लॉगिन करें" else "नया रजिस्ट्रेशन करें"
