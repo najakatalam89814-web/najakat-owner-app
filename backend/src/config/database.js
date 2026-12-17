@@ -220,6 +220,12 @@ export function initializeDatabase() {
   if (!parcelColumns.has("delivery_area")) {
     db.exec("ALTER TABLE parcels ADD COLUMN delivery_area TEXT");
   }
+  if (!parcelColumns.has("pickup_pincode")) {
+    db.exec("ALTER TABLE parcels ADD COLUMN pickup_pincode TEXT");
+  }
+  if (!parcelColumns.has("delivery_pincode")) {
+    db.exec("ALTER TABLE parcels ADD COLUMN delivery_pincode TEXT");
+  }
 
   return db;
 }
