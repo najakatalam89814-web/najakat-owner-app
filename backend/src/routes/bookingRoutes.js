@@ -22,10 +22,10 @@ const phoneSchema = z.string().regex(/^[6-9]\d{9}$/);
 const bookingSchema = z.object({
   senderName: z.string().trim().min(2).max(100),
   senderPhone: phoneSchema,
-  pickupAddress: z.string().trim().min(8).max(500),
+  pickupArea: serviceAreaSchema,\n  pickupAddress: z.string().trim().min(8).max(500),
   receiverName: z.string().trim().min(2).max(100),
   receiverPhone: phoneSchema,
-  deliveryAddress: z.string().trim().min(8).max(500),
+  deliveryArea: serviceAreaSchema,\n  deliveryAddress: z.string().trim().min(8).max(500),
   itemCategory: z.enum(allowedCategories),
   itemDescription: z.string().trim().min(3).max(500),
   weightKg: z.number().positive().max(1000),
@@ -74,7 +74,7 @@ router.post(
           tracking_id, customer_id, sender_name, sender_phone, pickup_address,
           receiver_name, receiver_phone, delivery_address, item_category,
           item_description, weight_kg, quoted_amount_paise, payment_method, status
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
       `).run(
         trackingId,
         customer.id,
@@ -106,7 +106,7 @@ router.post(
       ).run(
         customer.id,
         String(insert.lastInsertRowid),
-        JSON.stringify({ trackingId, itemCategory: data.itemCategory, weightKg: data.weightKg }),
+        JSON.stringify({ trackingId, pickupArea: data.pickupArea, deliveryArea: data.deliveryArea, itemCategory: data.itemCategory, weightKg: data.weightKg }),
         req.ip,
       );
 
