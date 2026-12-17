@@ -441,7 +441,7 @@ class MainActivity : Activity() {
         addHeader(page, if (register) "नया रजिस्ट्रेशन" else roleTitle)
         if (!register && (role == "seller" || role == "delivery")) {
             page.addView(makeText(
-                "इस भूमिका का अकाउंट NAJAKAT EXPRESS Owner द्वारा जाँच और मंजूरी के बाद बनाया जाएगा। अभी इस ऐप से सार्वजनिक रजिस्ट्रेशन उपलब्ध नहीं है।",
+                "आप इस ऐप से Seller या Delivery Partner का आवेदन जमा कर सकते हैं। अकाउंट Owner की जाँच और मंजूरी के बाद ही सक्रिय होगा।",
                 14, muted, false
             ).apply { setPadding(0, dp(14), 0, dp(12)) })
         }
