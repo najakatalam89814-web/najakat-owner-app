@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import jwt from "jsonwebtoken";
+import { hashPassword } from "../src/services/passwordService.js";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -22,9 +23,11 @@ const customerId = Number(db.prepare(
   "INSERT INTO users (full_name, phone, role) VALUES ('Operations Customer', '9100000002', 'CUSTOMER')",
 ).run().lastInsertRowid);
 
+const pendingSellerPassword = "Seller-Test-Password-123";
+const pendingSellerPasswordHash = await hashPassword(pendingSellerPassword);
 const pendingSellerId = Number(db.prepare(
-  "INSERT INTO users (full_name, phone, role, is_active) VALUES ('Pending Seller', '9100000006', 'SELLER', 0)",
-).run().lastInsertRowid);
+  "INSERT INTO users (full_name, phone, password_hash, role, is_active) VALUES ('Pending Seller', '9100000006', ?, 'SELLER', 0)",
+).run(pendingSellerPasswordHash).lastInsertRowid);
 db.prepare(
   "INSERT INTO seller_profiles (user_id, business_name, pickup_address, service_area, approval_status) VALUES (?, 'Pending Home Seller', 'Kasba home address', 'KASBA', 'PENDING')",
 ).run(pendingSellerId);
@@ -110,7 +113,9 @@ test("Owner can request more information from a pending Seller and Seller can re
   assert.equal(requestBody.approvalStatus, "PENDING");
 
   const status = await fetch(`${baseUrl}/api/v1/auth/approval-status`, {
-    headers: auth(pendingSellerId, "SELLER"),
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ phone: "9100000006", password: pendingSellerPassword }),
   });
   const statusBody = await status.json();
   assert.equal(status.status, 200);
