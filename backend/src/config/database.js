@@ -209,6 +209,20 @@ export function initializeDatabase() {
       ON audit_logs(actor_user_id, created_at DESC);
   `);
 
+  // Add nullable area columns for existing databases without rewriting historical parcels.
+  // New booking requests require both fields at the API boundary.
+  const parcelColumns = new Set(
+    db.prepare("PRAGMA table_info(parcels)").all().map((column) => column.name),
+  );
+  if (!parcelColumns.has("pickup_area")) {
+    db.exec(`ALTER TABLE parcels ADD COLUMN pickup_area TEXT
+      CHECK (pickup_area IS NULL OR pickup_area IN ('KASBA', 'AMOUR', 'JALALGARH', 'PURNIA'))`);
+  }
+  if (!parcelColumns.has("delivery_area")) {
+    db.exec(`ALTER TABLE parcels ADD COLUMN delivery_area TEXT
+      CHECK (delivery_area IS NULL OR delivery_area IN ('KASBA', 'AMOUR', 'JALALGARH', 'PURNIA'))`);
+  }
+
   return db;
 }
 
