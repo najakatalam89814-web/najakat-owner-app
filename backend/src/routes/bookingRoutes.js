@@ -19,7 +19,22 @@ const allowedCategories = [
 ];
 
 const phoneSchema = z.string().regex(/^[6-9]\d{9}$/);
-const serviceAreaSchema = z.enum(["KASBA", "AMOUR", "JALALGARH", "PURNIA"]);
+const serviceAreaSchema = z.enum([
+  "AMOUR",
+  "BAISA",
+  "BAISI",
+  "BANMANKHI",
+  "BARHARA_KOTHI",
+  "BHAWANIPUR",
+  "DAGARUA",
+  "DHAMDAHA",
+  "JALALGARH",
+  "KASBA",
+  "KRITYANAND_NAGAR",
+  "PURNIA_EAST",
+  "RUPAULI",
+  "SRINAGAR",
+]);
 const bookingSchema = z.object({
   senderName: z.string().trim().min(2).max(100),
   senderPhone: phoneSchema,
