@@ -39,10 +39,12 @@ const bookingSchema = z.object({
   senderName: z.string().trim().min(2).max(100),
   senderPhone: phoneSchema,
   pickupArea: serviceAreaSchema,
+  pickupPincode: z.string().regex(/^\\d{6}$/),
   pickupAddress: z.string().trim().min(8).max(500),
   receiverName: z.string().trim().min(2).max(100),
   receiverPhone: phoneSchema,
   deliveryArea: serviceAreaSchema,
+  deliveryPincode: z.string().regex(/^\\d{6}$/),
   deliveryAddress: z.string().trim().min(8).max(500),
   itemCategory: z.enum(allowedCategories),
   itemDescription: z.string().trim().min(3).max(500),
@@ -89,20 +91,22 @@ router.post(
       const trackingId = `NRK-${year}-${String(sequence).padStart(6, "0")}`;
       const insert = db.prepare(`
         INSERT INTO parcels (
-          tracking_id, customer_id, sender_name, sender_phone, pickup_area, pickup_address,
-          receiver_name, receiver_phone, delivery_area, delivery_address, item_category,
+          tracking_id, customer_id, sender_name, sender_phone, pickup_area, pickup_pincode, pickup_address,
+          receiver_name, receiver_phone, delivery_area, delivery_pincode, delivery_address, item_category,
           item_description, weight_kg, quoted_amount_paise, payment_method, status
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
       `).run(
         trackingId,
         customer.id,
         data.senderName,
         data.senderPhone,
         data.pickupArea,
+        data.pickupPincode,
         data.pickupAddress,
         data.receiverName,
         data.receiverPhone,
         data.deliveryArea,
+        data.deliveryPincode,
         data.deliveryAddress,
         data.itemCategory,
         data.itemDescription,
@@ -126,7 +130,7 @@ router.post(
       ).run(
         customer.id,
         String(insert.lastInsertRowid),
-        JSON.stringify({ trackingId, pickupArea: data.pickupArea, deliveryArea: data.deliveryArea, itemCategory: data.itemCategory, weightKg: data.weightKg }),
+        JSON.stringify({ trackingId, pickupArea: data.pickupArea, pickupPincode: data.pickupPincode, deliveryArea: data.deliveryArea, deliveryPincode: data.deliveryPincode, itemCategory: data.itemCategory, weightKg: data.weightKg }),
         req.ip,
       );
 
