@@ -48,16 +48,24 @@ test("parcel booking accepts all 14 Purnia district blocks and rejects outside d
     body: JSON.stringify(body),
   });
 
-  const validResponse = await request(booking);
-  const validBody = await validResponse.json();
-  assert.equal(validResponse.status, 201);
-  assert.match(validBody.trackingId, /^NRK-\d{4}-\d{6}$/);
-  const saved = db.prepare("SELECT pickup_area, delivery_area FROM parcels WHERE tracking_id = ?").get(validBody.trackingId);
-  assert.deepEqual(saved, { pickup_area: "KASBA", delivery_area: "AMOUR" });
+  const blocks = [
+    "AMOUR", "BAISA", "BAISI", "BANMANKHI", "BARHARA_KOTHI", "BHAWANIPUR",
+    "DAGARUA", "DHAMDAHA", "JALALGARH", "KASBA", "KRITYANAND_NAGAR",
+    "PURNIA_EAST", "RUPAULI", "SRINAGAR",
+  ];
+
+  for (const block of blocks) {
+    const response = await request({ ...booking, pickupArea: block, deliveryArea: block });
+    const body = await response.json();
+    assert.equal(response.status, 201, `Expected booking in ${block} to be accepted`);
+    assert.match(body.trackingId, /^NRK-\\d{4}-\\d{6}$/);
+    const saved = db.prepare("SELECT pickup_area, delivery_area FROM parcels WHERE tracking_id = ?").get(body.trackingId);
+    assert.deepEqual(saved, { pickup_area: block, delivery_area: block });
+  }
 
   const invalidResponse = await request({ ...booking, pickupArea: "BHAGALPUR" });
   assert.equal(invalidResponse.status, 400);
-  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM parcels").get().count, 1);
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM parcels").get().count, 14);
 
   const { pickupArea, ...missingAreaBooking } = booking;
   const missingResponse = await request(missingAreaBooking);
