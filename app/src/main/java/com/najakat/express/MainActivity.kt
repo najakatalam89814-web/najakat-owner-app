@@ -486,7 +486,26 @@ class MainActivity : Activity() {
             addField("pickupAddress", "पूरा Pickup पता")
             addField("serviceArea", "सेवा क्षेत्र (जैसे Kasba, Purnia)")
         } else if (register && role == "delivery") {
-            addField("vehicleType", "वाहन प्रकार: TWO_WHEELER / THREE_WHEELER / FOUR_WHEELER")
+            addField("vehicleType", "वाहन प्रकार चुनें")
+            fields["vehicleType"]?.apply {
+                isFocusable = false
+                isClickable = true
+                setOnClickListener {
+                    val vehicleOptions = arrayOf(
+                        "दो पहिया वाहन — TWO_WHEELER",
+                        "तीन पहिया वाहन — THREE_WHEELER",
+                        "चार पहिया वाहन — FOUR_WHEELER"
+                    )
+                    android.app.AlertDialog.Builder(this@MainActivity)
+                        .setTitle("वाहन प्रकार चुनें")
+                        .setItems(vehicleOptions) { _, selected ->
+                            val values = arrayOf("TWO_WHEELER", "THREE_WHEELER", "FOUR_WHEELER")
+                            setText(values[selected])
+                        }
+                        .setNegativeButton("रद्द करें", null)
+                        .show()
+                }
+            }
             addField("vehicleNumber", "वाहन नंबर (वैकल्पिक)")
             addField("serviceArea", "सेवा क्षेत्र (जैसे Amour, Purnia)")
         }
