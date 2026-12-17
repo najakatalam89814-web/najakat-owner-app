@@ -147,6 +147,15 @@ test("Owner can request more information from a pending Delivery Partner", async
   assert.equal(body.requestedInformation, "कृपया वाहन का सही विवरण दें।");
 });
 
+test("applicant cannot read approval status with an incorrect password", async () => {
+  const response = await fetch(`${baseUrl}/api/v1/auth/approval-status`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ phone: "9100000004", password: "Wrong-Password-123" }),
+  });
+  assert.equal(response.status, 401);
+});
+
 test("Owner cannot request more information after an application is already approved", async () => {
   const response = await fetch(`${baseUrl}/api/v1/owner/delivery-partners/${approvedPartnerId}/request-info`, {
     method: "POST",
