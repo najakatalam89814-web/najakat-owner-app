@@ -107,3 +107,14 @@ The Owner or the Delivery Partner assigned to a parcel can submit a hub scan usi
 - Both endpoints create a PENDING profile and an inactive account. The applicant cannot sign in or access operational APIs while pending.
 - The Owner reviews the application using `GET /api/v1/owner/approvals` and approves/rejects/suspends it using the existing Owner approval endpoints. Approval activates the account; rejection or suspension disables sign-in. All decisions are audit logged.
 - This is application-level onboarding only. Identity/document verification, OTP phone verification, and SMS notifications are not integrated yet.
+
+
+## Render deployment blueprint (prepared, not deployed)
+
+The repository root contains a `render.yaml` blueprint for the first parcel-only pilot API. It selects the Singapore region, the smallest paid 512 MB web-service plan, a 1 GB persistent disk mounted at `/app/backend/data`, the existing Dockerfile, and the `/api/v1/health` health check. The generated `JWT_SECRET` is managed by Render and is never stored in Git. Automatic deployment is configured to wait for passing checks.
+
+The selected Render compute plan is currently listed at about US$7/month and the 1 GB persistent disk at US$0.25/month (before tax, bandwidth or other usage). Confirm the live dashboard estimate before creating the service. Render's free web service cannot use persistent disks and loses local files, so it must not be used for the SQLite production database. A persistent disk is attached to one service instance, so keep this SQLite API at one instance; do not enable horizontal replicas.
+
+After importing the blueprint from the reviewed production branch, set `OWNER_NAME`, `OWNER_PHONE`, and `OWNER_PASSWORD` privately only for the one-time `npm run owner:create` operation. Remove those three values immediately after successful provisioning. Never add them to this repository or send them in chat. Before real bookings, verify HTTPS health, create and test an encrypted database backup and restore, and rebuild all Android apps with the final HTTPS API origin.
+
+This file only prepares deployment settings. It does not create a Render account, start a service, incur charges, provision the Owner, or make the apps live.

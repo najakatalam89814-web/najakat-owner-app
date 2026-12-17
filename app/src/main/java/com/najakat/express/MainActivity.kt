@@ -65,6 +65,11 @@ class MainActivity : Activity() {
                     "यहाँ Delivery Partner की जानकारी, सौंपे गए पार्सल, डिलीवरी स्थिति और OTP पुष्टि का प्रबंधन होगा।"
                 ),
                 MenuItem(
+                    "Assign Delivery Parcels",
+                    "NRK पार्सल को मंजूर Delivery Partner को सौंपें।",
+                    "Owner पार्सल की Tracking ID डालकर सक्रिय और मंजूर Delivery Partner चुन सकता है।"
+                ),
+                MenuItem(
                     "Issue Delivery OTP",
                     "ग्राहक को देने के लिए सुरक्षित OTP जारी करें।",
                     "डिलीवरी पार्टनर के पार्सल के लिए Owner यहाँ एक बार उपयोग होने वाला OTP जारी करेगा।"
@@ -305,6 +310,10 @@ class MainActivity : Activity() {
             showDeliveryTasks()
             return
         }
+        if (BuildConfig.APP_ROLE == "owner" && item.title == "Assign Delivery Parcels") {
+            showOwnerAssignmentScreen()
+            return
+        }
         if (BuildConfig.APP_ROLE == "owner" && item.title == "Issue Delivery OTP") {
             showOwnerOtpScreen()
             return
@@ -470,7 +479,7 @@ class MainActivity : Activity() {
             addField("fullName", "पूरा नाम")
         }
         addField("phone", "10 अंकों का मोबाइल नंबर")
-        addField("password", "पासवर्ड (कम से कम 8 अक्षर)", true)
+        addField("password", if (role == "owner") "आपका पासवर्ड (OTP नहीं; कम से कम 8 अक्षर)" else "पासवर्ड (कम से कम 8 अक्षर)", true)
 
         if (register && role == "seller") {
             addField("businessName", "दुकान / घर के व्यवसाय का नाम")
@@ -498,7 +507,7 @@ class MainActivity : Activity() {
             val phone = fields["phone"]?.text?.toString()?.trim().orEmpty()
             val password = fields["password"]?.text?.toString().orEmpty()
             if (!phone.matches(Regex("^[6-9]\\d{9}$")) || password.length < 8) {
-                status.text = "सही 10 अंकों का मोबाइल नंबर और कम से कम 8 अक्षर का पासवर्ड दर्ज करें।"
+                status.text = "सही 10 अंकों का मोबाइल नंबर और कम से कम 8 अक्षर का पासवर्ड दर्ज करें। यह OTP नहीं है।"
                 return@setOnClickListener
             }
 
@@ -1330,6 +1339,134 @@ class MainActivity : Activity() {
             status.text = "Owner लॉगिन और Backend HTTPS सर्वर जरूरी है।"
             refresh.isEnabled = false
         } else loadDashboard()
+    }
+
+    private fun showOwnerAssignmentScreen() {
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(backgroundColor)
+            isFillViewport = true
+        }
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(22), dp(20), dp(30))
+        }
+        scroll.addView(page)
+        addHeader(page, "Assign Delivery Parcels")
+        page.addView(makeText(
+            "पहले पार्सल की NRK Tracking ID भरें। फिर सूची से सक्रिय और Owner-approved Delivery Partner चुनें। पार्सल की कीमत Confirm और भुगतान PAID होना जरूरी है।",
+            14, muted, false
+        ).apply { setPadding(0, dp(14), 0, dp(12)) })
+
+        val tracking = EditText(this).apply {
+            hint = "NRK-2026-000001"
+            isSingleLine = true
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            background = rounded(white, 10)
+        }
+        page.addView(tracking, itemParams())
+        val status = makeText("Delivery Partner सूची लोड करने के लिए नीचे बटन दबाएँ।", 14, muted, false).apply {
+            setPadding(dp(10), dp(12), dp(10), dp(12))
+            background = rounded(white, 10)
+        }
+        page.addView(status, itemParams())
+        val partnerList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        page.addView(partnerList, itemParams())
+
+        fun loadPartners() {
+            if (accessToken.isNullOrBlank() || !ApiClient.isConfigured()) {
+                status.text = "Owner लॉगिन और Backend HTTPS सर्वर जरूरी है।"
+                return
+            }
+            status.text = "मंजूर Delivery Partner लोड हो रहे हैं..."
+            partnerList.removeAllViews()
+            ApiClient.request("owner-operations/delivery-partners", accessToken = accessToken) { result ->
+                result.fold(
+                    onSuccess = { response ->
+                        val partners = response.optJSONArray("deliveryPartners")
+                        partnerList.removeAllViews()
+                        if (partners == null || partners.length() == 0) {
+                            status.text = "अभी कोई सक्रिय और मंजूर Delivery Partner उपलब्ध नहीं है।"
+                        } else {
+                            status.text = "उपलब्ध Delivery Partner: ${partners.length()}"
+                            for (index in 0 until partners.length()) {
+                                val partner = partners.optJSONObject(index) ?: continue
+                                val partnerId = partner.optInt("id")
+                                val name = partner.optString("full_name")
+                                val phone = partner.optString("phone")
+                                val area = partner.optString("service_area")
+                                val active = partner.optInt("active_parcels")
+                                val card = LinearLayout(this@MainActivity).apply {
+                                    orientation = LinearLayout.VERTICAL
+                                    setPadding(dp(14), dp(12), dp(14), dp(12))
+                                    background = rounded(white, 12)
+                                    elevation = dp(1).toFloat()
+                                }
+                                card.addView(makeText(name, 16, navy, true))
+                                card.addView(makeText(
+                                    "मोबाइल: $phone\nसेवा क्षेत्र: $area\nसक्रिय पार्सल: $active",
+                                    13, muted, false
+                                ).apply { setPadding(0, dp(6), 0, dp(8)) })
+                                val assign = Button(this@MainActivity).apply {
+                                    text = "इस Partner को पार्सल सौंपें"
+                                    setTextColor(white)
+                                    backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
+                                    setOnClickListener {
+                                        val trackingId = tracking.text.toString().trim().uppercase()
+                                        if (!trackingId.matches(Regex("^NRK-\\d{4}-\\d{6}$"))) {
+                                            status.text = "पहले सही NRK Tracking ID दर्ज करें।"
+                                            return@setOnClickListener
+                                        }
+                                        if (partnerId <= 0) {
+                                            status.text = "Partner की पहचान सही नहीं है।"
+                                            return@setOnClickListener
+                                        }
+                                        isEnabled = false
+                                        status.text = "पार्सल असाइन किया जा रहा है..."
+                                        val body = JSONObject().put("deliveryPartnerId", partnerId)
+                                        ApiClient.request(
+                                            "owner/parcels/$trackingId/assign-delivery",
+                                            method = "PATCH",
+                                            accessToken = accessToken,
+                                            body = body
+                                        ) { assigned ->
+                                            isEnabled = true
+                                            assigned.fold(
+                                                onSuccess = {
+                                                    status.text = "पार्सल $trackingId सफलतापूर्वक $name को सौंपा गया।"
+                                                    loadPartners()
+                                                },
+                                                onFailure = { error ->
+                                                    status.text = error.message ?: "पार्सल असाइन नहीं हुआ।"
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+                                card.addView(assign)
+                                partnerList.addView(card, itemParams())
+                            }
+                        }
+                    },
+                    onFailure = { error -> status.text = error.message ?: "Partner सूची लोड नहीं हुई।" }
+                )
+            }
+        }
+
+        val refresh = Button(this).apply {
+            text = "Partner सूची Refresh करें"
+            setOnClickListener { loadPartners() }
+        }
+        page.addView(refresh, itemParams())
+        val back = Button(this).apply {
+            text = "मुख्य पेज पर वापस जाएँ"
+            setTextColor(white)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
+            setOnClickListener { showHome() }
+        }
+        page.addView(back, itemParams())
+        setContentView(scroll)
+        loadPartners()
     }
 
     private fun showOwnerOtpScreen() {
