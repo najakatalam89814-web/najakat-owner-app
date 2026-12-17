@@ -142,3 +142,5 @@ test.after(async () => {
   closeDatabase();
   rmSync(testDirectory, { recursive: true, force: true });
 });
+
+// Regression coverage: client input cannot override server-owned pricing calculations.
