@@ -22,6 +22,13 @@ const customerId = Number(db.prepare(
   "INSERT INTO users (full_name, phone, role) VALUES ('Operations Customer', '9100000002', 'CUSTOMER')",
 ).run().lastInsertRowid);
 
+const pendingSellerId = Number(db.prepare(
+  "INSERT INTO users (full_name, phone, role, is_active) VALUES ('Pending Seller', '9100000006', 'SELLER', 0)",
+).run().lastInsertRowid);
+db.prepare(
+  "INSERT INTO seller_profiles (user_id, business_name, pickup_address, service_area, approval_status) VALUES (?, 'Pending Home Seller', 'Kasba home address', 'KASBA', 'PENDING')",
+).run(pendingSellerId);
+
 const approvedPartnerId = Number(db.prepare(
   "INSERT INTO users (full_name, phone, role) VALUES ('Approved Partner', '9100000003', 'DELIVERY')",
 ).run().lastInsertRowid);
@@ -91,6 +98,35 @@ function tokenFor(userId, role) {
 function auth(userId = ownerId, role = "OWNER") {
   return { Authorization: `Bearer ${tokenFor(userId, role)}` };
 }
+
+test("Owner can request more information from a pending Seller and Seller can read the request without activation", async () => {
+  const request = await fetch(`${baseUrl}/api/v1/owner/sellers/${pendingSellerId}/request-info`, {
+    method: "POST",
+    headers: { ...auth(), "Content-Type": "application/json" },
+    body: JSON.stringify({ message: "कृपया pickup address का पूरा विवरण दें।" }),
+  });
+  const requestBody = await request.json();
+  assert.equal(request.status, 200);
+  assert.equal(requestBody.approvalStatus, "PENDING");
+
+  const status = await fetch(`${baseUrl}/api/v1/auth/approval-status`, {
+    headers: auth(pendingSellerId, "SELLER"),
+  });
+  const statusBody = await status.json();
+  assert.equal(status.status, 200);
+  assert.equal(statusBody.approvalStatus, "PENDING");
+  assert.equal(statusBody.loginEnabled, false);
+  assert.equal(statusBody.requestedInformation, "कृपया pickup address का पूरा विवरण दें।");
+});
+
+test("non-Owner cannot request applicant information", async () => {
+  const response = await fetch(`${baseUrl}/api/v1/owner/sellers/${pendingSellerId}/request-info`, {
+    method: "POST",
+    headers: { ...auth(customerId, "CUSTOMER"), "Content-Type": "application/json" },
+    body: JSON.stringify({ message: "Please provide more details." }),
+  });
+  assert.equal(response.status, 403);
+});
 
 test("delivery partner list requires Owner authentication", async () => {
   const response = await fetch(`${baseUrl}/api/v1/owner-operations/delivery-partners`);
