@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { createHmac, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
+import rateLimit from "express-rate-limit";
 import { z } from "zod";
 
 import { db } from "../config/database.js";
@@ -163,8 +164,20 @@ function getParcelForRole(trackingId, auth) {
   return undefined;
 }
 
-// Public tracking returns parcel progress only; it never exposes phone numbers or full addresses.
-router.get("/track/:trackingId", (req, res) => {
+// Tracking IDs are sequential, so public lookups need a dedicated brute-force limit.
+// Public responses intentionally omit item details and hub locations.
+const publicTrackingLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 15,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: "बहुत अधिक tracking खोज की गई हैं। कृपया 15 मिनट बाद फिर कोशिश करें।",
+  },
+});
+
+router.get("/track/:trackingId", publicTrackingLimiter, (req, res) => {
   const parsed = trackingSchema.safeParse(req.params.trackingId);
   if (!parsed.success) {
     return res.status(HTTP_STATUS.BAD_REQUEST).json({
@@ -174,7 +187,7 @@ router.get("/track/:trackingId", (req, res) => {
   }
 
   const parcel = db.prepare(
-    "SELECT tracking_id, status, item_category, created_at, updated_at, delivered_at FROM parcels WHERE tracking_id = ?",
+    "SELECT tracking_id, status, created_at, updated_at, delivered_at FROM parcels WHERE tracking_id = ?",
   ).get(parsed.data);
 
   if (!parcel) {
@@ -185,7 +198,7 @@ router.get("/track/:trackingId", (req, res) => {
   }
 
   const events = db.prepare(
-    "SELECT event_type, description, location, created_at FROM parcel_events WHERE parcel_id = ? ORDER BY id ASC",
+    "SELECT event_type, description, created_at FROM parcel_events WHERE parcel_id = ? ORDER BY id ASC",
   ).all(db.prepare("SELECT id FROM parcels WHERE tracking_id = ?").get(parsed.data).id);
 
   return res.status(HTTP_STATUS.OK).json({
