@@ -16,7 +16,7 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "1.0.0"
-        buildConfigField("String", "API_BASE_URL", "\"${najakatApiBaseUrl}\"")
+        buildConfigField("String", "API_BASE_URL", "\"\${najakatApiBaseUrl}\"")
     }
 
     flavorDimensions += "audience"
@@ -44,6 +44,27 @@ android {
             applicationId = "com.najakat.express.customer"
             resValue("string", "app_name", "Najakat Express")
             buildConfigField("String", "APP_ROLE", "\"customer\"")
+        }
+    }
+
+    signingConfigs {
+        create("release") {
+            val releaseStoreFile = System.getenv("NAJAKAT_RELEASE_STORE_FILE")
+            if (!releaseStoreFile.isNullOrBlank()) {
+                storeFile = file(releaseStoreFile)
+            }
+            storePassword = System.getenv("NAJAKAT_RELEASE_STORE_PASSWORD")
+            keyAlias = System.getenv("NAJAKAT_RELEASE_KEY_ALIAS")
+            keyPassword = System.getenv("NAJAKAT_RELEASE_KEY_PASSWORD")
+        }
+    }
+
+    buildTypes {
+        getByName("release") {
+            // Release signing is provided only by the protected release workflow.
+            // Never use the debug key or a fallback key for production artifacts.
+            signingConfig = signingConfigs.getByName("release")
+            isMinifyEnabled = false
         }
     }
 
