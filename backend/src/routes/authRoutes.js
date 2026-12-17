@@ -261,6 +261,33 @@ router.post("/login", loginRateLimit, async (req, res, next) => {
   }
 });
 
+router.get("/approval-status", requireAuth, (req, res) => {
+  if (!["SELLER", "DELIVERY"].includes(req.auth.role)) {
+    return res.status(HTTP_STATUS.FORBIDDEN).json({ success: false, message: "This endpoint is only for Seller and Delivery Partner accounts." });
+  }
+  const profile = req.auth.role === "SELLER"
+    ? db.prepare("SELECT approval_status FROM seller_profiles WHERE user_id = ?").get(req.auth.userId)
+    : db.prepare("SELECT approval_status FROM delivery_profiles WHERE user_id = ?").get(req.auth.userId);
+  if (!profile) return res.status(HTTP_STATUS.NOT_FOUND).json({ success: false, message: "Approval profile not found." });
+
+  const action = req.auth.role === "SELLER" ? "SELLER_INFO_REQUESTED" : "DELIVERY_PARTNER_INFO_REQUESTED";
+  const request = profile.approval_status === "PENDING"
+    ? db.prepare("SELECT details_json, created_at FROM audit_logs WHERE entity_id = ? AND action = ? ORDER BY id DESC LIMIT 1").get(String(req.auth.userId), action)
+    : null;
+  let requestedInformation = null;
+  if (request?.details_json) {
+    try { requestedInformation = JSON.parse(request.details_json).message || null; } catch { requestedInformation = null; }
+  }
+  return res.status(HTTP_STATUS.OK).json({
+    success: true,
+    role: req.auth.role,
+    approvalStatus: profile.approval_status,
+    loginEnabled: Boolean(req.auth.role === "SELLER" || req.auth.role === "DELIVERY") && profile.approval_status === "APPROVED",
+    requestedInformation,
+    requestCreatedAt: request?.created_at || null,
+  });
+});
+
 router.get("/me", requireAuth, (req, res) => {
   const user = db.prepare(
     "SELECT id, full_name, phone, role, is_active FROM users WHERE id = ?",
