@@ -137,6 +137,41 @@ test("customer quote cannot be confirmed until the verified review matches its a
   });
 });
 
+
+test("customer cannot access Owner pricing controls", async () => {
+  const customerToken = jwt.sign({ role: "CUSTOMER" }, process.env.JWT_SECRET, {
+    subject: String(customerId),
+    issuer: "najakat-express",
+    audience: "najakat-express-apps",
+    expiresIn: "5m",
+    algorithm: "HS256",
+  });
+  const response = await fetch(`${baseUrl}/api/v1/owner/pricing-suggestion/${trackingId}`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${customerToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ distanceKm: 5 }),
+  });
+  assert.equal(response.status, 403);
+});
+
+test("missing Owner tariff never produces a guessed customer price", async () => {
+  db.prepare("DELETE FROM parcel_pricing_tariff WHERE id = 1").run();
+  const response = await fetch(`${baseUrl}/api/v1/owner/pricing-suggestion/${trackingId}`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ distanceKm: 5 }),
+  });
+  const body = await response.json();
+
+  assert.equal(response.status, 200);
+  assert.equal(body.suggestionStatus, "NEEDS_OWNER_INPUT");
+  assert.equal(body.canShowCustomerPrice, false);
+  assert.equal(Object.hasOwn(body, "suggestedAmountPaise"), false);
+});
+
 test.after(async () => {
   await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   closeDatabase();
