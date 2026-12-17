@@ -39,9 +39,11 @@ db.prepare(
   "INSERT INTO delivery_profiles (user_id, vehicle_type, vehicle_number, service_area, approval_status) VALUES (?, 'BIKE', 'BR-11-TEST', 'Kasba', 'APPROVED')",
 ).run(approvedPartnerId);
 
+const pendingPartnerPassword = "Delivery-Test-Password-123";
+const pendingPartnerPasswordHash = await hashPassword(pendingPartnerPassword);
 const pendingPartnerId = Number(db.prepare(
-  "INSERT INTO users (full_name, phone, role) VALUES ('Pending Partner', '9100000004', 'DELIVERY')",
-).run().lastInsertRowid);
+  "INSERT INTO users (full_name, phone, password_hash, role, is_active) VALUES ('Pending Partner', '9100000004', ?, 'DELIVERY', 0)",
+).run(pendingPartnerPasswordHash).lastInsertRowid);
 db.prepare(
   "INSERT INTO delivery_profiles (user_id, vehicle_type, vehicle_number, service_area, approval_status) VALUES (?, 'BIKE', 'BR-11-PENDING', 'Kasba', 'PENDING')",
 ).run(pendingPartnerId);
@@ -122,6 +124,36 @@ test("Owner can request more information from a pending Seller and Seller can re
   assert.equal(statusBody.approvalStatus, "PENDING");
   assert.equal(statusBody.loginEnabled, false);
   assert.equal(statusBody.requestedInformation, "कृपया pickup address का पूरा विवरण दें।");
+});
+
+test("Owner can request more information from a pending Delivery Partner", async () => {
+  const request = await fetch(`${baseUrl}/api/v1/owner/delivery-partners/${pendingPartnerId}/request-info`, {
+    method: "POST",
+    headers: { ...auth(), "Content-Type": "application/json" },
+    body: JSON.stringify({ message: "कृपया वाहन का सही विवरण दें।" }),
+  });
+  assert.equal(request.status, 200);
+
+  const status = await fetch(`${baseUrl}/api/v1/auth/approval-status`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ phone: "9100000004", password: pendingPartnerPassword }),
+  });
+  const body = await status.json();
+  assert.equal(status.status, 200);
+  assert.equal(body.role, "DELIVERY");
+  assert.equal(body.approvalStatus, "PENDING");
+  assert.equal(body.loginEnabled, false);
+  assert.equal(body.requestedInformation, "कृपया वाहन का सही विवरण दें।");
+});
+
+test("Owner cannot request more information after an application is already approved", async () => {
+  const response = await fetch(`${baseUrl}/api/v1/owner/delivery-partners/${approvedPartnerId}/request-info`, {
+    method: "POST",
+    headers: { ...auth(), "Content-Type": "application/json" },
+    body: JSON.stringify({ message: "Please send more details." }),
+  });
+  assert.equal(response.status, 409);
 });
 
 test("non-Owner cannot request applicant information", async () => {
