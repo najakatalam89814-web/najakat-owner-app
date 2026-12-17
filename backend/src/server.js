@@ -33,6 +33,12 @@ const allowedOrigins = (process.env.CORS_ORIGIN || "")
   .map((origin) => origin.trim())
   .filter(Boolean);
 
+// Render terminates HTTPS at one trusted load balancer before forwarding requests.
+// Trust exactly one proxy hop so rate limits use the real client IP.
+if (NODE_ENV === "production") {
+  app.set("trust proxy", 1);
+}
+
 app.disable("x-powered-by");
 app.use(helmet());
 app.use(
