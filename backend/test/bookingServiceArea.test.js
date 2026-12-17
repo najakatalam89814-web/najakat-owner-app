@@ -41,7 +41,7 @@ const booking = {
   paymentMethod: "CASH",
 };
 
-test("parcel booking accepts only the four configured launch service areas", async () => {
+test("parcel booking accepts all 14 Purnia district blocks and rejects outside districts", async () => {
   const request = (body) => fetch(`${baseUrl}/api/v1/bookings`, {
     method: "POST",
     headers: { Authorization: `Bearer ${customerToken}`, "Content-Type": "application/json" },
