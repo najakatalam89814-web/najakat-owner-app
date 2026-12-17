@@ -30,10 +30,12 @@ const booking = {
   senderName: "Sender Person",
   senderPhone: "9100000082",
   pickupArea: "KASBA",
+  pickupPincode: "854301",
   pickupAddress: "Ward 5, Kasba, Purnia",
   receiverName: "Receiver Person",
   receiverPhone: "9100000083",
   deliveryArea: "AMOUR",
+  deliveryPincode: "854315",
   deliveryAddress: "Main Road, Amour, Purnia",
   itemCategory: "STATIONERY",
   itemDescription: "School notebooks",
@@ -65,6 +67,8 @@ test("parcel booking accepts all 14 Purnia district blocks and rejects outside d
 
   const invalidResponse = await request({ ...booking, pickupArea: "BHAGALPUR" });
   assert.equal(invalidResponse.status, 400);
+  const invalidPinResponse = await request({ ...booking, pickupPincode: "85430" });
+  assert.equal(invalidPinResponse.status, 400);
   assert.equal(db.prepare("SELECT COUNT(*) AS count FROM parcels").get().count, 14);
 
   const { pickupArea, ...missingAreaBooking } = booking;
