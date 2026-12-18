@@ -120,6 +120,11 @@ class MainActivity : Activity() {
                     "हर पार्सल की स्थिति Tracking ID से देखी जा सकेगी।"
                 ),
                 MenuItem(
+                    "My Parcel History",
+                    "अपनी सभी बुकिंग और भुगतान की स्थिति देखें।",
+                    "यहाँ आपकी अपनी बुकिंग, Tracking ID, पार्सल स्थिति, ग्राहक से प्राप्त भुगतान और वास्तविक Seller payout अलग-अलग दिखेंगे।"
+                ),
+                MenuItem(
                     "Payments",
                     "कमीशन और भुगतान का हिसाब।",
                     "Seller अपने पार्सल, कंपनी कमीशन और भुगतान का हिसाब देख सकेगा।"
@@ -307,6 +312,10 @@ class MainActivity : Activity() {
         if (BuildConfig.APP_ROLE in setOf("customer", "seller") &&
             item.title in setOf("Book a Parcel", "Parcel Booking")) {
             showBookingScreen()
+            return
+        }
+        if (BuildConfig.APP_ROLE == "seller" && item.title in setOf("My Parcel History", "Payments")) {
+            showSellerParcelHistoryScreen()
             return
         }
         if (BuildConfig.APP_ROLE == "delivery" && item.title == "My Delivery Tasks") {
@@ -945,6 +954,99 @@ class MainActivity : Activity() {
         }
         setContentView(scroll)
     }
+    private fun showSellerParcelHistoryScreen() {
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(backgroundColor)
+            isFillViewport = true
+        }
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(22), dp(20), dp(30))
+        }
+        scroll.addView(page)
+        addHeader(page, "My Parcel History")
+
+        val status = makeText("आपकी बुकिंग लोड हो रही हैं...", 14, muted, false).apply {
+            setPadding(0, dp(14), 0, dp(12))
+        }
+        page.addView(status)
+
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        page.addView(list, itemParams())
+
+        fun money(paise: Long): String = String.format("₹%.2f", paise / 100.0)
+
+        fun load() {
+            if (accessToken.isNullOrBlank() || !ApiClient.isConfigured()) {
+                status.text = "Seller लॉगिन और Backend HTTPS सर्वर जरूरी है।"
+                return
+            }
+            status.text = "आपकी बुकिंग लोड हो रही हैं..."
+            list.removeAllViews()
+            ApiClient.request("parcels?limit=100&page=1", accessToken = accessToken) { result ->
+                result.fold(
+                    onSuccess = { response ->
+                        val parcels = response.optJSONArray("parcels")
+                        list.removeAllViews()
+                        if (parcels == null || parcels.length() == 0) {
+                            status.text = "अभी आपकी कोई पार्सल बुकिंग उपलब्ध नहीं है।"
+                        } else {
+                            status.text = "आपकी कुल दिखाई गई बुकिंग: ${parcels.length()}"
+                            for (index in 0 until parcels.length()) {
+                                val parcel = parcels.optJSONObject(index) ?: continue
+                                val tracking = parcel.optString("tracking_id", "—")
+                                val amount = if (parcel.isNull("final_amount_paise")) {
+                                    "कीमत अभी Owner की पुष्टि की प्रतीक्षा में है"
+                                } else {
+                                    "ग्राहक की पार्सल कीमत: ${money(parcel.optLong("final_amount_paise"))}"
+                                }
+                                val ledgerTotal = parcel.optLong("seller_earning_total_paise")
+                                val ledgerPaid = parcel.optLong("seller_earning_paid_paise")
+                                val ledgerPending = (ledgerTotal - ledgerPaid).coerceAtLeast(0)
+                                val earningText = if (ledgerTotal <= 0) {
+                                    "Seller payout: अभी कोई वास्तविक earning entry दर्ज नहीं"
+                                } else {
+                                    "Seller की दर्ज कमाई: ${money(ledgerTotal)}\nभुगतान हो चुका: ${money(ledgerPaid)}\nबाकी payout: ${money(ledgerPending)}"
+                                }
+                                val card = LinearLayout(this@MainActivity).apply {
+                                    orientation = LinearLayout.VERTICAL
+                                    setPadding(dp(14), dp(12), dp(14), dp(12))
+                                    background = rounded(white, 12)
+                                    elevation = dp(1).toFloat()
+                                }
+                                card.addView(makeText(tracking, 16, navy, true))
+                                card.addView(makeText(
+                                    "स्थिति: ${parcel.optString("status")}\nग्राहक भुगतान स्थिति: ${parcel.optString("payment_status")}\n$amount\n$earningText",
+                                    13, muted, false
+                                ).apply { setPadding(0, dp(7), 0, 0) })
+                                list.addView(card, itemParams())
+                            }
+                        }
+                    },
+                    onFailure = { error ->
+                        status.text = error.message ?: "बुकिंग की सूची लोड नहीं हुई।"
+                    }
+                )
+            }
+        }
+
+        val refresh = Button(this).apply {
+            text = "बुकिंग Refresh करें"
+            setOnClickListener { load() }
+        }
+        page.addView(refresh, itemParams())
+
+        val back = Button(this).apply {
+            text = "मुख्य पेज पर वापस जाएँ"
+            setTextColor(white)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
+            setOnClickListener { showHome() }
+        }
+        page.addView(back, itemParams())
+        setContentView(scroll)
+        load()
+    }
+
     private fun showDeliveryTasks() {
         val scroll = ScrollView(this).apply {
             setBackgroundColor(backgroundColor)
