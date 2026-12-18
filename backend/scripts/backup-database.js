@@ -79,6 +79,12 @@ async function main() {
       }) + "\n",
     );
   } catch (error) {
+    // Do not leave a backup behind when its integrity or permissions cannot be verified.
+    try {
+      unlinkSync(destinationPath);
+    } catch {
+      // Preserve the original verification error; cleanup is best-effort.
+    }
     process.stderr.write(`Backup created but verification failed: ${error.message}\n`);
     process.exitCode = 1;
   }
