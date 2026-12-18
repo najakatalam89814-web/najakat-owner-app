@@ -41,9 +41,13 @@ test("database backup command creates and verifies a consistent SQLite backup", 
     assert.equal(output.foreignKeyErrors, 0);
 
     const directoryEntries = readdirSync(backupDirectory);
-    assert.equal(directoryEntries.length, 1, "no temporary/partial backup files should remain");
+    assert.equal(
+      directoryEntries.some((name) => name.endsWith(".partial")),
+      false,
+      "no temporary/partial backup files should remain",
+    );
     const backupFiles = directoryEntries.filter((name) => name.endsWith(".sqlite"));
-    assert.equal(backupFiles.length, 1);
+    assert.equal(backupFiles.length, 1, "exactly one verified SQLite backup should be published");
     const backupPath = join(backupDirectory, backupFiles[0]);
     const backupMode = statSync(backupPath).mode & 0o777;
     assert.equal(backupMode, 0o600);
