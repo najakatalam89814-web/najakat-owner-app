@@ -1728,7 +1728,7 @@ class MainActivity : Activity() {
             addMetric("कीमत तय होने की प्रतीक्षा", parcels.optInt("awaitingQuote").toString())
             addMetric("सक्रिय पार्सल", parcels.optInt("active").toString())
             addMetric("डिलीवर पार्सल", parcels.optInt("delivered").toString())
-            addMetric("कंपनी को प्राप्त भुगतान", money(payments.optLong("receivedPaise")))
+            addMetric("ग्राहकों से सत्यापित कुल भुगतान", money(payments.optLong("receivedPaise")))
             addMetric("बाकी / लंबित भुगतान", money(payments.optLong("pendingPaise")))
             addMetric("Seller/Delivery को लंबित भुगतान", money(payouts.optLong("pendingPaise")))
             addMetric("मंजूर, भुगतान बाकी", money(payouts.optLong("approvedPaise")))
