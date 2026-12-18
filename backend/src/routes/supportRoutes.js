@@ -24,7 +24,15 @@ const listSchema = z.object({
 const updateSchema = z.object({
   status: z.enum(statuses),
   resolutionNote: z.string().trim().min(3).max(500).optional(),
-}).strict();
+}).strict().superRefine((value, context) => {
+  if (["RESOLVED", "REJECTED"].includes(value.status) && !value.resolutionNote) {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["resolutionNote"],
+      message: "A resolution note is required to close a complaint.",
+    });
+  }
+});
 
 function canAccessParcel(parcel, auth) {
   if (!parcel) return false;
@@ -183,6 +191,12 @@ router.patch(
     const ticket = db.prepare("SELECT id, status FROM support_tickets WHERE id = ?").get(ticketId.data);
     if (!ticket) {
       return res.status(HTTP_STATUS.NOT_FOUND).json({ success: false, message: "Support ticket not found." });
+    }
+    if (["RESOLVED", "REJECTED"].includes(ticket.status)) {
+      return res.status(HTTP_STATUS.CONFLICT).json({
+        success: false,
+        message: "यह शिकायत पहले ही बंद हो चुकी है; बंद शिकायत का स्टेटस दोबारा नहीं बदला जा सकता।",
+      });
     }
 
     const resolutionNote = parsed.data.resolutionNote || null;
