@@ -41,7 +41,21 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         window.statusBarColor = navy
         window.navigationBarColor = navy
-        showLoginScreen()
+        accessToken = TokenStore.read(this)
+        val token = accessToken
+        if (token.isNullOrBlank()) {
+            showLoginScreen()
+        } else {
+            ApiClient.request("auth/me", accessToken = token) { result ->
+                if (result.isSuccess) {
+                    showHome()
+                } else {
+                    accessToken = null
+                    TokenStore.clear(this)
+                    showLoginScreen()
+                }
+            }
+        }
     }
 
     private fun getMenu(role: String): List<MenuItem> {
@@ -302,6 +316,7 @@ class MainActivity : Activity() {
             backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
             setOnClickListener {
                 accessToken = null
+                TokenStore.clear(this@MainActivity)
                 showLoginScreen()
             }
         }
@@ -647,6 +662,7 @@ class MainActivity : Activity() {
                                 if (accessToken == null) {
                                     status.text = "लॉगिन टोकन नहीं मिला। दोबारा प्रयास करें।"
                                 } else {
+                                    TokenStore.save(this@MainActivity, accessToken!!)
                                     showHome()
                                 }
                             }
