@@ -82,6 +82,44 @@ test("Seller history shows only own parcel price and non-reversed payout totals"
   assert.equal("delivery_address" in row, false);
 });
 
+
+test("Delivery history exposes only assigned parcels and its own non-reversed earnings", async () => {
+  const deliveryId = Number(db.prepare(
+    "INSERT INTO users (full_name, phone, role, is_active) VALUES ('Delivery Partner', '9100000081', 'DELIVERY', 1)",
+  ).run().lastInsertRowid);
+  const otherDeliveryId = Number(db.prepare(
+    "INSERT INTO users (full_name, phone, role, is_active) VALUES ('Other Partner', '9100000082', 'DELIVERY', 1)",
+  ).run().lastInsertRowid);
+  const ownParcelId = createParcel(deliveryId, "NRK-2026-000203");
+  const otherParcelId = createParcel(deliveryId, "NRK-2026-000204");
+  db.prepare("UPDATE parcels SET delivery_partner_id = ? WHERE id = ?").run(deliveryId, ownParcelId);
+  db.prepare("UPDATE parcels SET delivery_partner_id = ? WHERE id = ?").run(otherDeliveryId, otherParcelId);
+  db.prepare(
+    "INSERT INTO payout_ledger (user_id, parcel_id, entry_type, amount_paise, status) VALUES (?, ?, 'DELIVERY_EARNING', 2500, 'PENDING')",
+  ).run(deliveryId, ownParcelId);
+  db.prepare(
+    "INSERT INTO payout_ledger (user_id, parcel_id, entry_type, amount_paise, status) VALUES (?, ?, 'DELIVERY_EARNING', 1500, 'PAID')",
+  ).run(deliveryId, ownParcelId);
+  db.prepare(
+    "INSERT INTO payout_ledger (user_id, parcel_id, entry_type, amount_paise, status) VALUES (?, ?, 'DELIVERY_EARNING', 8000, 'REVERSED')",
+  ).run(deliveryId, ownParcelId);
+
+  const response = await fetch(`${baseUrl}/api/v1/parcels?limit=100&page=1`, {
+    headers: { Authorization: `Bearer ${createToken(deliveryId).replace(/^/, "")}` },
+  });
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.parcels.length, 1);
+  const row = body.parcels[0];
+  assert.equal(row.tracking_id, "NRK-2026-000203");
+  assert.equal(row.delivery_earning_total_paise, 4000);
+  assert.equal(row.delivery_earning_paid_paise, 1500);
+  assert.equal("sender_phone" in row, false);
+  assert.equal("receiver_phone" in row, false);
+  assert.equal("pickup_address" in row, false);
+  assert.equal("delivery_address" in row, false);
+});
+
 test.after(async () => {
   await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   closeDatabase();
