@@ -69,6 +69,16 @@ test("parcel booking accepts all 14 Purnia district blocks and rejects outside d
   assert.equal(invalidResponse.status, 400);
   const invalidPinResponse = await request({ ...booking, pickupPincode: "85430" });
   assert.equal(invalidPinResponse.status, 400);
+
+  const invalidSenderPhone = await request({ ...booking, senderPhone: "1234567890" });
+  assert.equal(invalidSenderPhone.status, 400);
+  const invalidReceiverPhone = await request({ ...booking, receiverPhone: "987654321" });
+  assert.equal(invalidReceiverPhone.status, 400);
+  const invalidCategory = await request({ ...booking, itemCategory: "FRESH_FRUITS" });
+  assert.equal(invalidCategory.status, 400);
+  const invalidPayment = await request({ ...booking, paymentMethod: "CARD" });
+  assert.equal(invalidPayment.status, 400);
+
   assert.equal(db.prepare("SELECT COUNT(*) AS count FROM parcels").get().count, 14);
 
   const { pickupArea, ...missingAreaBooking } = booking;
