@@ -192,6 +192,38 @@ router.get(
   },
 );
 
+
+const requestInfoSchema = z.object({ message: z.string().trim().min(5).max(500) }).strict();
+
+function requestProfileInfo({ profileTable, entityType, action, userId, message, actorId, ip }) {
+  const profile = db.prepare(`SELECT id, approval_status FROM ${profileTable} WHERE user_id = ?`).get(userId);
+  if (!profile) return false;
+  if (profile.approval_status !== "PENDING") return null;
+  db.prepare("INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details_json, ip_address) VALUES (?, ?, ?, ?, ?, ?)")
+    .run(actorId, action, entityType, String(userId), JSON.stringify({ message }), ip);
+  return true;
+}
+
+router.post("/sellers/:userId/request-info", requireAuth, allowRoles(USER_ROLES.OWNER), (req, res) => {
+  const userId = z.coerce.number().int().positive().safeParse(req.params.userId);
+  const parsed = requestInfoSchema.safeParse(req.body);
+  if (!userId.success || !parsed.success) return res.status(HTTP_STATUS.BAD_REQUEST).json({ success: false, message: "Valid Seller ID and a request message of 5-500 characters are required." });
+  const result = requestProfileInfo({ profileTable: "seller_profiles", entityType: "SELLER", action: "SELLER_INFO_REQUESTED", userId: userId.data, message: parsed.data.message, actorId: req.auth.userId, ip: req.ip });
+  if (result === false) return res.status(HTTP_STATUS.NOT_FOUND).json({ success: false, message: "Seller profile not found." });
+  if (result === null) return res.status(HTTP_STATUS.CONFLICT).json({ success: false, message: "More information can be requested only while approval is pending." });
+  return res.status(HTTP_STATUS.OK).json({ success: true, userId: userId.data, approvalStatus: "PENDING", message: "Information request recorded. Seller account remains inactive." });
+});
+
+router.post("/delivery-partners/:userId/request-info", requireAuth, allowRoles(USER_ROLES.OWNER), (req, res) => {
+  const userId = z.coerce.number().int().positive().safeParse(req.params.userId);
+  const parsed = requestInfoSchema.safeParse(req.body);
+  if (!userId.success || !parsed.success) return res.status(HTTP_STATUS.BAD_REQUEST).json({ success: false, message: "Valid Delivery Partner ID and a request message of 5-500 characters are required." });
+  const result = requestProfileInfo({ profileTable: "delivery_profiles", entityType: "DELIVERY_PARTNER", action: "DELIVERY_PARTNER_INFO_REQUESTED", userId: userId.data, message: parsed.data.message, actorId: req.auth.userId, ip: req.ip });
+  if (result === false) return res.status(HTTP_STATUS.NOT_FOUND).json({ success: false, message: "Delivery Partner profile not found." });
+  if (result === null) return res.status(HTTP_STATUS.CONFLICT).json({ success: false, message: "More information can be requested only while approval is pending." });
+  return res.status(HTTP_STATUS.OK).json({ success: true, userId: userId.data, approvalStatus: "PENDING", message: "Information request recorded. Delivery Partner account remains inactive." });
+});
+
 function setProfileApproval({ profileTable, entityType, userId, status, note, actorId, ip }) {
   const update = db.transaction(() => {
     const profile = db.prepare(
