@@ -81,3 +81,36 @@ test("database backup command fails safely when the source database is missing",
     rmSync(temporaryDirectory, { recursive: true, force: true });
   }
 });
+
+test("database backup command removes a backup that fails foreign-key verification", () => {
+  const temporaryDirectory = mkdtempSync(join(tmpdir(), "najakat-backup-invalid-"));
+  const databasePath = join(temporaryDirectory, "source.sqlite");
+  const backupDirectory = join(temporaryDirectory, "backups");
+
+  try {
+    const database = new Database(databasePath);
+    database.pragma("foreign_keys = OFF");
+    database.exec(
+      "CREATE TABLE parents (id INTEGER PRIMARY KEY); " +
+      "CREATE TABLE children (id INTEGER PRIMARY KEY, parent_id INTEGER REFERENCES parents(id));",
+    );
+    database.prepare("INSERT INTO children (parent_id) VALUES (?)").run(999);
+    database.close();
+
+    const result = spawnSync(process.execPath, [SCRIPT_PATH], {
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        NODE_ENV: "test",
+        DATABASE_PATH: databasePath,
+        DATABASE_BACKUP_DIR: backupDirectory,
+      },
+    });
+
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /verification failed/i);
+    assert.deepEqual(readdirSync(backupDirectory), []);
+  } finally {
+    rmSync(temporaryDirectory, { recursive: true, force: true });
+  }
+});
