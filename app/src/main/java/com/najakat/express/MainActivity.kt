@@ -1569,7 +1569,7 @@ class MainActivity : Activity() {
                                 }
                                 card.addView(makeText(tracking, 16, navy, true))
                                 card.addView(makeText(
-                                    "स्थिति: $state\nसामान: ${parcel.optString("item_category")}\nवजन: $weight kg",
+                                    "स्थिति: $state\nभेजने वाले: ${parcel.optString("sender_name")}\nमोबाइल: ${parcel.optString("sender_phone")}\nPickup पता: ${parcel.optString("pickup_address")}\nपाने वाले: ${parcel.optString("receiver_name")}\nमोबाइल: ${parcel.optString("receiver_phone")}\nDelivery पता: ${parcel.optString("delivery_address")}\nसामान: ${parcel.optString("item_category")} - ${parcel.optString("item_description")}\nवजन: $weight kg",
                                     14, muted, false
                                 ).apply { setPadding(0, dp(7), 0, dp(10)) })
 
