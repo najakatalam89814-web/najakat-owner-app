@@ -1474,7 +1474,7 @@ class MainActivity : Activity() {
                         summary.text = if (showHistory) {
                             "पूरी डिलीवरी: $deliveredCount"
                         } else {
-                            "कुल दर्ज कमाई: \${money(total)}\nभुगतान हो चुका: \${money(paid)}\nबाकी दर्ज payout: \${money(pending)}"
+                            "कुल दर्ज कमाई: ${money(total)}\nभुगतान हो चुका: ${money(paid)}\nबाकी दर्ज payout: ${money(pending)}"
                         }
                         if (visible.isEmpty()) {
                             list.addView(makeText(
@@ -1494,9 +1494,9 @@ class MainActivity : Activity() {
                                 val settled = parcel.optLong("delivery_earning_paid_paise")
                                 card.addView(makeText(tracking, 16, navy, true))
                                 val details = if (showHistory) {
-                                    "स्थिति: DELIVERED\nतारीख: \${parcel.optString("created_at", "—")}"
+                                    "स्थिति: DELIVERED\nतारीख: ${parcel.optString("created_at", "—")}"
                                 } else {
-                                    "स्थिति: \${parcel.optString("status", "—")}\nदर्ज कमाई: \${money(earned)}\nभुगतान हो चुका: \${money(settled)}\nबाकी payout: \${money((earned - settled).coerceAtLeast(0))}"
+                                    "स्थिति: ${parcel.optString("status", "—")}\nदर्ज कमाई: ${money(earned)}\nभुगतान हो चुका: ${money(settled)}\nबाकी payout: ${money((earned - settled).coerceAtLeast(0))}"
                                 }
                                 card.addView(makeText(details, 13, muted, false).apply {
                                     setPadding(0, dp(7), 0, 0)
