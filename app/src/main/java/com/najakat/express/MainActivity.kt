@@ -1192,7 +1192,7 @@ class MainActivity : Activity() {
             }
             status.text = "आपकी बुकिंग लोड हो रही हैं..."
             list.removeAllViews()
-            ApiClient.request("parcels?limit=100&page=1", accessToken = accessToken) { result ->
+            ApiClient.request("parcels/delivery-tasks?limit=100&page=1", accessToken = accessToken) { result ->
                 result.fold(
                     onSuccess = { response ->
                         val parcels = response.optJSONArray("parcels")
