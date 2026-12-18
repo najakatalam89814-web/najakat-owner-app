@@ -2667,8 +2667,31 @@ class MainActivity : Activity() {
                                                 }.show()
                                         }
                                     }
+                                    val reject = Button(this@MainActivity).apply {
+                                        text = "शिकायत अस्वीकार करें"
+                                        setOnClickListener {
+                                            val noteInput = EditText(this@MainActivity).apply {
+                                                hint = "अस्वीकार करने का कारण लिखें"
+                                                minLines = 2
+                                                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                                            }
+                                            AlertDialog.Builder(this@MainActivity)
+                                                .setTitle("शिकायत अस्वीकार करें")
+                                                .setView(noteInput)
+                                                .setNegativeButton("रद्द", null)
+                                                .setPositiveButton("अस्वीकार करें") { _, _ ->
+                                                    val note = noteInput.text.toString().trim()
+                                                    if (note.length < 3) {
+                                                        status.text = "कृपया अस्वीकार करने का कारण लिखें।"
+                                                    } else {
+                                                        updateSupportTicket(id, "REJECTED", note, status) { loadComplaints() }
+                                                    }
+                                                }.show()
+                                        }
+                                    }
                                     card.addView(review)
                                     card.addView(resolve)
+                                    card.addView(reject)
                                 }
                                 list.addView(card, itemParams())
                             }
