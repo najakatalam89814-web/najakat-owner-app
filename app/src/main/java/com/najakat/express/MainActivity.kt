@@ -1192,7 +1192,7 @@ class MainActivity : Activity() {
             }
             status.text = "आपकी बुकिंग लोड हो रही हैं..."
             list.removeAllViews()
-            ApiClient.request("parcels/delivery-tasks?limit=100&page=1", accessToken = accessToken) { result ->
+            ApiClient.request("parcels?limit=100&page=1", accessToken = accessToken) { result ->
                 result.fold(
                     onSuccess = { response ->
                         val parcels = response.optJSONArray("parcels")
@@ -1547,7 +1547,7 @@ class MainActivity : Activity() {
 
         fun loadTasks() {
             statusView.text = "आपके पार्सल लोड हो रहे हैं..."
-            ApiClient.request("parcels?limit=100&page=1", accessToken = accessToken) { result ->
+            ApiClient.request("parcels/delivery-tasks?limit=100&page=1", accessToken = accessToken) { result ->
                 page.removeViews(3, (page.childCount - 3).coerceAtLeast(0))
                 result.fold(
                     onSuccess = { response ->
