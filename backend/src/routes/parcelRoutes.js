@@ -508,8 +508,12 @@ router.get(
       });
     }
 
+    // Customer and Seller need the parcel timeline, but not internal hub locations.
+    const eventProjection = [USER_ROLES.OWNER, USER_ROLES.DELIVERY].includes(req.auth.role)
+      ? "event_type, description, location, created_at"
+      : "event_type, description, created_at";
     const events = db.prepare(
-      "SELECT event_type, description, location, created_at FROM parcel_events WHERE parcel_id = ? ORDER BY id ASC",
+      `SELECT ${eventProjection} FROM parcel_events WHERE parcel_id = ? ORDER BY id ASC`,
     ).all(parcel.id);
 
     return res.status(HTTP_STATUS.OK).json({
