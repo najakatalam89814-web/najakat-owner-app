@@ -517,17 +517,13 @@ class MainActivity : Activity() {
             page.addView(input, itemParams())
         }
 
+        // Initial launch coverage: Amour, Jalalgarh, Kasba and Purnia city only.
         val serviceAreaCodes = listOf(
-            "AMOUR", "BAISA", "BAISI", "BANMANKHI", "BARHARA_KOTHI", "BHAWANIPUR",
-            "DAGARUA", "DHAMDAHA", "JALALGARH", "KASBA", "KRITYANAND_NAGAR",
-            "PURNIA_EAST", "RUPAULI", "SRINAGAR"
+            "AMOUR", "JALALGARH", "KASBA", "PURNIA_EAST"
         )
         val serviceAreaLabels = listOf(
-            "अमौर (Amour)", "बैसा (Baisa)", "बैसी (Baisi)", "बनमनखी (Banmankhi)",
-            "बरहरा कोठी (Barhara Kothi)", "भवानीपुर (Bhawanipur)", "डगरुआ (Dagarua)",
-            "धमदाहा (Dhamdaha)", "जलालगढ़ (Jalalgarh)", "कसबा (Kasba)",
-            "कृत्यानंद नगर (Krityanand Nagar)", "पूर्णिया पूर्व (Purnia East)",
-            "रूपौली (Rupauli)", "श्रीनगर (Srinagar)"
+            "अमौर (Amour)", "जलालगढ़ (Jalalgarh)", "कसबा (Kasba)",
+            "पूर्णिया शहर (Purnia city)"
         )
         fun addServiceAreaPicker() {
             addField("serviceArea", "पिकअप / कार्य क्षेत्र का प्रखंड चुनें")
