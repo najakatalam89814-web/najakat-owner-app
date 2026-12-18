@@ -54,7 +54,7 @@ test("Customer booking history and parcel detail are restricted to the authentic
   createParcel(otherCustomerId, "NRK-2026-000302");
 
   db.prepare(
-    "INSERT INTO parcel_events (parcel_id, event_type, description, location, actor_user_id) VALUES (?, 'BOOKED', 'Booking received.', NULL, ?)",
+    "INSERT INTO parcel_events (parcel_id, event_type, description, location, actor_user_id) VALUES (?, 'HUB_RECEIVED', 'Parcel received at hub.', 'Internal Hub A', ?)",
   ).run(ownParcelId, customerId);
 
   const headers = { Authorization: `Bearer ${createToken(customerId)}` };
@@ -74,6 +74,8 @@ test("Customer booking history and parcel detail are restricted to the authentic
   const ownDetail = await ownDetailResponse.json();
   assert.equal(ownDetail.parcel.tracking_id, "NRK-2026-000301");
   assert.equal(ownDetail.events.length, 1);
+  assert.equal(ownDetail.events[0].event_type, "HUB_RECEIVED");
+  assert.equal("location" in ownDetail.events[0], false, "Customer detail must not expose internal hub location");
   assert.equal(ownDetail.parcel.status, "BOOKED");
   assert.equal(ownDetail.parcel.payment_status, "PAID");
   for (const privateField of [
