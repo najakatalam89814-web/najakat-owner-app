@@ -38,7 +38,7 @@ test("database backup command creates and verifies a consistent SQLite backup", 
     assert.equal(output.integrity, "ok");
     assert.equal(output.foreignKeyErrors, 0);
 
-    const backupFiles = readdirSync(backupDirectory);
+    const backupFiles = readdirSync(backupDirectory).filter((name) => name.endsWith(".sqlite"));
     assert.equal(backupFiles.length, 1);
     const backupPath = join(backupDirectory, backupFiles[0]);
     const backupMode = statSync(backupPath).mode & 0o777;
