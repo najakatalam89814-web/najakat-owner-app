@@ -579,9 +579,10 @@ router.patch(
     }
 
     const update = db.transaction(() => {
-      db.prepare(
-        "UPDATE parcels SET quoted_amount_paise = ?, final_amount_paise = ?, status = ?, updated_at = datetime('now') WHERE id = ?",
-      ).run(parsed.data.amountPaise, parsed.data.amountPaise, PARCEL_STATUSES.BOOKED, parcel.id);
+      const claimed = db.prepare(
+        "UPDATE parcels SET quoted_amount_paise = ?, final_amount_paise = ?, status = ?, updated_at = datetime('now') WHERE id = ? AND status = ?",
+      ).run(parsed.data.amountPaise, parsed.data.amountPaise, PARCEL_STATUSES.BOOKED, parcel.id, PARCEL_STATUSES.QUOTE_PENDING);
+      if (claimed.changes !== 1) return false;
 
       db.prepare(
         "INSERT INTO parcel_events (parcel_id, event_type, description, location, actor_user_id) VALUES (?, ?, ?, ?, ?)",
@@ -601,7 +602,12 @@ router.patch(
         ip: req.ip,
       });
     });
-    update();
+    if (!update()) {
+      return res.status(HTTP_STATUS.CONFLICT).json({
+        success: false,
+        message: "The parcel quote was already confirmed or its status changed. Refresh before trying again.",
+      });
+    }
 
     return res.status(HTTP_STATUS.OK).json({
       success: true,
@@ -663,9 +669,19 @@ router.patch(
     }
 
     const update = db.transaction(() => {
-      db.prepare(
-        "UPDATE parcels SET delivery_partner_id = ?, status = ?, updated_at = datetime('now') WHERE id = ?",
-      ).run(partner.id, PARCEL_STATUSES.PICKUP_ASSIGNED, parcel.id);
+      const claimed = db.prepare(`
+        UPDATE parcels
+        SET delivery_partner_id = ?, status = ?, updated_at = datetime('now')
+        WHERE id = ? AND status = ? AND payment_status = 'PAID'
+          AND final_amount_paise IS NOT NULL
+          AND EXISTS (
+            SELECT 1 FROM users u
+            INNER JOIN delivery_profiles d ON d.user_id = u.id
+            WHERE u.id = ? AND u.role = 'DELIVERY' AND u.is_active = 1
+              AND d.approval_status = 'APPROVED'
+          )
+      `).run(partner.id, PARCEL_STATUSES.PICKUP_ASSIGNED, parcel.id, PARCEL_STATUSES.BOOKED, partner.id);
+      if (claimed.changes !== 1) return false;
 
       db.prepare(
         "INSERT INTO parcel_events (parcel_id, event_type, description, location, actor_user_id) VALUES (?, ?, ?, ?, ?)",
@@ -685,7 +701,12 @@ router.patch(
         ip: req.ip,
       });
     });
-    update();
+    if (!update()) {
+      return res.status(HTTP_STATUS.CONFLICT).json({
+        success: false,
+        message: "Parcel or Delivery Partner status changed. Refresh and verify payment and approval before assigning again.",
+      });
+    }
 
     return res.status(HTTP_STATUS.OK).json({
       success: true,
