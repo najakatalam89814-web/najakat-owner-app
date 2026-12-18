@@ -8,6 +8,10 @@
 - [x] चारों Debug APK CI में बनते हैं।
 - [x] CI APK signature और application ID जाँचता है।
 - [x] Backend automated tests और Docker image build सफल हुए हैं।
+- [x] Seller Pickup Address API और स्क्रीन: पता बदलने पर Seller अस्थायी रूप से निष्क्रिय; Owner पुनः मंजूरी के बाद ही लॉगिन।
+- [x] Support शिकायत API: Customer/Seller/Delivery अपनी शिकायत दर्ज और देख सकते हैं; Owner सूची, जाँच और समाधान अपडेट कर सकता है; शिकायत बदलाव Audit Log में दर्ज।
+- [x] Support API ownership, role restrictions, input validation और audit workflow के automated tests सफल।
+- [x] Customer/Seller/Delivery Help & Support और Owner Customer Support स्क्रीन Backend API से जुड़ी।
 - [x] Seller और Delivery आवेदन Owner की मंजूरी तक निष्क्रिय रहते हैं।
 - [x] Parcel booking में tracking ID का prefix `NRK` है।
 - [x] लॉन्च सेवा parcel delivery है; भुगतान विकल्प CASH और UPI हैं।
@@ -49,9 +53,9 @@
 
 ## नवीनतम CI प्रमाण (18 दिसंबर 2026)
 
-- Pull Request शाखा के नवीनतम head commit `67920fedac13ff5cd5dc890ce82580f5df3c9886` पर GitHub Actions run [50341162481](https://github.com/najakatalam89814-web/najakat-owner-app/actions/runs/50341162481) सफल रहा।
+- नवीनतम सत्यापित workflow run [50344720419](https://github.com/najakatalam89814-web/najakat-owner-app/actions/runs/50344720419) सफल रहा।
+- Branch: `fix-seller-delivery-registration`; commit: `cdd801c28195761f309c378b494edf2c13bb5a1a`.
 - Backend automated tests: सफल।
-- Production Docker image build: सफल।
-- चारों Debug APK build, APK signature verification और अलग-अलग application ID verification: सफल।
-- Artifact: `Najakat-Express-APKs`, लगभग 3.54 MB; समाप्ति 18 मार्च 2027।
+- Android build: चारों अलग Debug APK सफल; signature और application ID validation सफल।
+- Artifact: `Najakat-Express-APKs`, लगभग 3.61 MB; Artifact ID `17247502759`; समाप्ति 18 मार्च 2027।
 - यह CI प्रमाण फोन पर वास्तविक परीक्षण, production signing, live backend deployment या live payment integration का विकल्प नहीं है।
