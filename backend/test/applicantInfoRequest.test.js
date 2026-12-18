@@ -58,6 +58,30 @@ test("incorrect password and non-Owner requests are rejected", async () => {
   assert.equal(forbidden.status, 403);
 });
 
+test("approved applicants cannot receive pending-only requests and status response stays minimal", async () => {
+  db.prepare("UPDATE seller_profiles SET approval_status = 'APPROVED' WHERE user_id = ?").run(sellerId);
+  db.prepare("UPDATE users SET is_active = 1 WHERE id = ?").run(sellerId);
+
+  const request = await fetch(`${base}/api/v1/owner/sellers/${sellerId}/request-info`, {
+    method: "POST",
+    headers: ownerHeaders,
+    body: JSON.stringify({ message: "Please provide another document." }),
+  });
+  assert.equal(request.status, 409);
+
+  const status = await fetch(`${base}/api/v1/auth/approval-status`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ phone: "9100000083", password: sellerPassword }),
+  });
+  const body = await status.json();
+  assert.equal(status.status, 200);
+  assert.equal(body.approvalStatus, "APPROVED");
+  assert.equal(body.loginEnabled, true);
+  assert.equal(Object.hasOwn(body, "passwordHash"), false);
+  assert.equal(Object.hasOwn(body, "phone"), false);
+});
+ 
 test.after(async () => {
   await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   closeDatabase();
