@@ -293,9 +293,15 @@ test("quote confirmation and delivery assignment are single-use and reject dupli
     headers: { ...auth(), "Content-Type": "application/json" },
     body: JSON.stringify({ amountPaise: 13000, note: "Atomic quote test" }),
   });
+  const savedReview = db.prepare(
+    "SELECT approved_amount_paise FROM parcel_price_reviews WHERE parcel_id = ? ORDER BY created_at DESC, id DESC LIMIT 1",
+  ).get(newParcelId);
+  assert.equal(savedReview?.approved_amount_paise, 13000, "Owner price review must be saved for the new parcel");
+
   const firstQuote = await quoteRequest();
+  const firstQuoteBody = await firstQuote.json();
   const duplicateQuote = await quoteRequest();
-  assert.equal(firstQuote.status, 200);
+  assert.equal(firstQuote.status, 200, JSON.stringify(firstQuoteBody));
   assert.equal(duplicateQuote.status, 409);
   assert.equal(db.prepare("SELECT COUNT(*) AS count FROM parcel_events WHERE parcel_id = ? AND event_type = 'BOOKED'").get(newParcelId).count, 1);
 
