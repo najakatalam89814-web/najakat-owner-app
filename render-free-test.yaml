@@ -1,0 +1,27 @@
+# NAJAKAT EXPRESS — FREE TEST ONLY
+# This blueprint is for temporary API connectivity checks, never real parcels,
+# customer data, payment records, or production operations.
+# Render Free web services do not provide persistent disks. Data under /tmp can
+# disappear after restart, redeploy, or instance replacement.
+services:
+  - type: web
+    name: najakat-express-api-free-test
+    runtime: docker
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    region: singapore
+    plan: free
+    healthCheckPath: /api/v1/health
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_PATH
+        value: /tmp/najakat-express-test.sqlite
+      - key: JWT_SECRET
+        generateValue: true
+      - key: RATE_LIMIT_WINDOW_MS
+        value: "900000"
+      - key: RATE_LIMIT_MAX
+        value: "100"
