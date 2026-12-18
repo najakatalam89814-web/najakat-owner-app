@@ -31,7 +31,7 @@ const registerSchema = z.object({
   password: z.string().min(8).max(72),
 }).strict();
 
-// Launch coverage is limited to Amour, Jalalgarh, Kasba and Purnia city.
+// Launch coverage is limited to Amour, Jalalgarh, Kasba and Purnia East.
 const PURNIA_LAUNCH_SERVICE_AREAS = [
   "AMOUR",
   "JALALGARH",
