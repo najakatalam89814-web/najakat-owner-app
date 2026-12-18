@@ -826,10 +826,36 @@ class MainActivity : Activity() {
         val deliveryArea = areaSpinner("Delivery प्रखंड")
         field("deliveryPincode", "Delivery PIN Code (6 अंक)", digitsOnly = true)
         field("deliveryAddress", "Delivery गाँव / मोहल्ला और पूरा पता")
-        field("itemCategory", "सामान की श्रेणी: PACKAGED_FOOD / GRAINS_PULSES / SPICES_MASALA / PERSONAL_CARE / HOME_CLEANING / STATIONERY / ELECTRONICS_ACCESSORIES / HARDWARE_UTENSILS")
+        val categoryKeys = listOf(
+            "PACKAGED_FOOD", "GRAINS_PULSES", "SPICES_MASALA", "PERSONAL_CARE",
+            "HOME_CLEANING", "STATIONERY", "ELECTRONICS_ACCESSORIES", "HARDWARE_UTENSILS"
+        )
+        val categoryLabels = listOf(
+            "सामान की श्रेणी चुनें", "पैक किया हुआ खाद्य सामान", "अनाज / दाल",
+            "मसाले", "पर्सनल केयर", "घर की सफाई का सामान", "स्टेशनरी",
+            "इलेक्ट्रॉनिक्स एक्सेसरीज़", "हार्डवेयर / बर्तन"
+        )
+        val categorySpinner = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, categoryLabels)
+            setSelection(0)
+        }
+        page.addView(makeText("सामान की श्रेणी", 14, navy, true).apply {
+            setPadding(0, dp(8), 0, dp(5))
+        })
+        page.addView(categorySpinner, itemParams())
+
         field("itemDescription", "सामान का विवरण")
         field("weightKg", "वजन किलो में (जैसे 2.5)", true)
-        field("paymentMethod", "भुगतान: CASH या UPI")
+
+        val paymentOptions = listOf("भुगतान का तरीका चुनें", "नकद (CASH)", "UPI")
+        val paymentSpinner = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, paymentOptions)
+            setSelection(0)
+        }
+        page.addView(makeText("भुगतान का तरीका", 14, navy, true).apply {
+            setPadding(0, dp(8), 0, dp(5))
+        })
+        page.addView(paymentSpinner, itemParams())
 
         val status = makeText("", 14, muted, false).apply {
             setPadding(dp(8), dp(12), dp(8), dp(12))
@@ -844,12 +870,17 @@ class MainActivity : Activity() {
             val pickupPosition = pickupArea.selectedItemPosition
             val deliveryPosition = deliveryArea.selectedItemPosition
             val weight = values["weightKg"]?.toDoubleOrNull()
-            val category = values["itemCategory"].orEmpty().uppercase()
-            val payment = values["paymentMethod"].orEmpty().uppercase()
+            val categoryPosition = categorySpinner.selectedItemPosition
+            val paymentPosition = paymentSpinner.selectedItemPosition
+            val category = categoryKeys.getOrNull(categoryPosition - 1).orEmpty()
+            val payment = when (paymentPosition) {
+                1 -> "CASH"
+                2 -> "UPI"
+                else -> ""
+            }
             if (values.values.any { it.isBlank() } || !values["pickupPincode"].orEmpty().matches(Regex("^\\d{6}$")) || !values["deliveryPincode"].orEmpty().matches(Regex("^\\d{6}$")) || pickupPosition !in 1..14 || deliveryPosition !in 1..14 ||
                 weight == null || weight <= 0.0 ||
-                !category.matches(Regex("^(PACKAGED_FOOD|GRAINS_PULSES|SPICES_MASALA|PERSONAL_CARE|HOME_CLEANING|STATIONERY|ELECTRONICS_ACCESSORIES|HARDWARE_UTENSILS)$")) ||
-                payment !in setOf("CASH", "UPI")) {
+                category.isBlank() || payment.isBlank()) {
                 status.text = "सभी जानकारी भरें और Pickup तथा Delivery क्षेत्र चुनें। श्रेणी और भुगतान विकल्प दिए गए नामों में से चुनें।"
                 return@setOnClickListener
             }
