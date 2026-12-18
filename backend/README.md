@@ -118,3 +118,24 @@ The selected Render compute plan is currently listed at about US$7/month and the
 After importing the blueprint from the reviewed production branch, set `OWNER_NAME`, `OWNER_PHONE`, and `OWNER_PASSWORD` privately only for the one-time `npm run owner:create` operation. Remove those three values immediately after successful provisioning. Never add them to this repository or send them in chat. Before real bookings, verify HTTPS health, create and test an encrypted database backup and restore, and rebuild all Android apps with the final HTTPS API origin.
 
 This file only prepares deployment settings. It does not create a Render account, start a service, incur charges, provision the Owner, or make the apps live.
+
+
+## SQLite backup and non-destructive restore
+
+Create a consistent, integrity-checked backup from the `backend` directory:
+
+```sh
+npm run db:backup
+```
+
+The default backup directory is beside the configured database under `backups/`. Backup files are private to the server account. This is a manual local backup, not an off-site disaster-recovery copy.
+
+To test a backup, restore it to a **new file** (the output directory must already exist):
+
+```sh
+npm run db:restore -- ./data/backups/your-backup.sqlite ./data/restore-test.sqlite
+```
+
+The restore command checks SQLite integrity and foreign keys before and after copying. It refuses to overwrite an existing output and refuses to write to the configured `DATABASE_PATH`; the live database is never replaced by this command. Use a new output filename for every test. A successful restore prints `liveDatabaseChanged: false`.
+
+Before any real production recovery, stop the API, preserve a separate copy of the live database and its WAL/SHM files, and have the Owner explicitly approve the recovery plan. This command deliberately does not switch the application to the restored file or restart production. Test recovery in a non-production environment first. Never upload database or backup files to public GitHub, chat, or an unsecured link.

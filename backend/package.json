@@ -12,7 +12,9 @@
     "dev": "node --watch src/server.js",
     "test": "node --test",
     "check": "node --check src/server.js",
-    "owner:create": "node scripts/create-owner.js"
+    "owner:create": "node scripts/create-owner.js",
+    "db:backup": "node scripts/backup-database.js",
+    "db:restore": "node scripts/restore-database.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
