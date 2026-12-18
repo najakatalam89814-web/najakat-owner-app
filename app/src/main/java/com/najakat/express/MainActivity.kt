@@ -4,6 +4,7 @@
 package com.najakat.express
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -1615,6 +1616,14 @@ class MainActivity : Activity() {
         page.addView(list, itemParams())
 
         fun money(paise: Long): String = String.format("₹%.2f", paise / 100.0)
+        fun confirmAction(title: String, message: String, action: () -> Unit) {
+            AlertDialog.Builder(this@MainActivity)
+                .setTitle(title)
+                .setMessage(message)
+                .setNegativeButton("रद्द करें", null)
+                .setPositiveButton("पुष्टि करें") { _, _ -> action() }
+                .show()
+        }
 
         fun loadPayouts() {
             if (accessToken.isNullOrBlank() || !ApiClient.isConfigured()) {
@@ -1683,12 +1692,20 @@ class MainActivity : Activity() {
                                     "PENDING" -> {
                                         val approve = Button(this@MainActivity).apply {
                                             text = "Approve करें"
-                                            setOnClickListener { updatePayout("APPROVED") }
+                                            setOnClickListener {
+                                                confirmAction("Payout मंजूर करें?", "इस payout entry को मंजूर करने की पुष्टि करें। अभी बैंक/UPI से पैसा नहीं भेजा जाएगा।") {
+                                                    updatePayout("APPROVED")
+                                                }
+                                            }
                                         }
                                         card.addView(approve, itemParams())
                                         val reverse = Button(this@MainActivity).apply {
                                             text = "गलत Entry Reverse करें"
-                                            setOnClickListener { updatePayout("REVERSED", "Owner reversal: payout entry reviewed") }
+                                            setOnClickListener {
+                                                confirmAction("Payout Reverse करें?", "यह payout entry गलत है और इसे Reverse करना है?") {
+                                                    updatePayout("REVERSED", "Owner reversal: payout entry reviewed")
+                                                }
+                                            }
                                         }
                                         card.addView(reverse, itemParams())
                                     }
@@ -1699,7 +1716,9 @@ class MainActivity : Activity() {
                                                 val note = reference.text.toString().trim()
                                                 if (note.length < 3) {
                                                     status.text = "Paid दर्ज करने से पहले असली बैंक/UPI Reference Number भरें।"
-                                                } else updatePayout("PAID", note)
+                                                } else confirmAction("भुगतान की पुष्टि करें?", "क्या आपने बैंक/UPI से ₹${amount} वास्तव में भेज दिया है? Reference: $note") {
+                                                    updatePayout("PAID", note)
+                                                }
                                             }
                                         }
                                         card.addView(paid, itemParams())
