@@ -1,0 +1,37 @@
+# NAJAKAT EXPRESS — रिलीज़ से पहले की जाँच (हिंदी)
+
+यह सूची वर्तमान कोड और CI की स्थिति के आधार पर है। इसे पूरा होने का प्रमाण तभी मानें जब संबंधित जाँच वास्तव में की गई हो।
+
+## अभी तक सत्यापित
+
+- [x] चार अलग Android application IDs: Owner, Seller, Delivery और Customer।
+- [x] चारों Debug APK CI में बनते हैं।
+- [x] CI APK signature और application ID जाँचता है।
+- [x] Backend automated tests और Docker image build सफल हुए हैं।
+- [x] Seller और Delivery आवेदन Owner की मंजूरी तक निष्क्रिय रहते हैं।
+- [x] Parcel booking में tracking ID का prefix `NRK` है।
+- [x] लॉन्च सेवा parcel delivery है; भुगतान विकल्प CASH और UPI हैं।
+- [x] बिना Owner tariff के ग्राहक को अनुमानित/गढ़ा हुआ अंतिम किराया नहीं दिखाया जाता।
+
+## लाइव सेवा शुरू करने से पहले अनिवार्य
+
+1. **Production backend URL:** वास्तविक HTTPS API URL तैयार करें। अभी APK में कोई live backend URL प्रमाणित नहीं है।
+2. **Render सेवा:** Render में service बनाना और deploy करना अभी प्रमाणित नहीं है। भुगतान वाली service या persistent disk जोड़ने से पहले Render का कुल मासिक मूल्य देखकर Owner की स्पष्ट अनुमति लें।
+3. **JWT secret:** Production में कम-से-कम 32 bytes का मजबूत random secret रखें। इसे GitHub/Render के Secret या Environment settings में सीधे डालें; चैट में कभी न भेजें।
+4. **पहला Owner account:** केवल सुरक्षित server-side command `npm run owner:create` से बनाएँ। इसके लिए `OWNER_NAME`, `OWNER_PHONE`, `OWNER_PASSWORD` और `JWT_SECRET` server environment में चाहिए। पासवर्ड किसी को न भेजें।
+5. **Signing key:** कंपनी के नियंत्रण में Android release keystore बनाकर सुरक्षित offline backup रखें। Keystore और पासवर्ड चैट में साझा न करें। GitHub Actions secrets में Owner स्वयं सेट करें।
+6. **Release APK:** असली HTTPS URL और signing secrets सेट होने के बाद ही signed-release workflow चलाएँ। Debug APK को production release न समझें।
+7. **फोन परीक्षण:** चारों ऐप अलग-अलग फोन/उपयोगकर्ता भूमिकाओं से खोलकर login, registration, booking, approval, tracking, OTP और payout screens जाँचें।
+8. **वास्तविक भुगतान:** UPI gateway/webhook अभी प्रमाणित नहीं है। UPI भुगतान को केवल verified confirmation मिलने पर PAID करें। लाइव भुगतान लेने से पहले gateway और reconciliation परीक्षण करें।
+9. **किराया:** Owner द्वारा असली base fee, प्रति किलोमीटर, प्रति किलो, handling, packaging और commission tariff तय/सेट किए बिना live customer price या pickup चालू न करें।
+10. **सूचनाएँ:** SMS/WhatsApp integration प्रमाणित नहीं है। अभी automated WhatsApp delivery notice का दावा न करें।
+11. **व्यावसायिक तैयारी:** सेवा क्षेत्र, पिनकोड-ब्लॉक मिलान, शिकायत प्रक्रिया, गोपनीयता सूचना और लागू स्थानीय/कानूनी अनुपालन की जाँच करें।
+
+## सुरक्षा नियम
+
+- कोई secret, OTP, keystore या बैंक विवरण चैट में न भेजें।
+- बिना अनुमति paid hosting, production deployment, PR merge या live payment चालू न करें।
+- ग्राहक का पैसा, Seller payout और Delivery payout केवल सत्यापित ledger/transaction के आधार पर संभालें।
+- किसी असफल/अनिश्चित जाँच को सफल न लिखें।
+
+**वर्तमान निष्कर्ष:** Debug APK पैकेज परीक्षण के लिए उपलब्ध है। चारों production-ready, signed, live-connected और device-tested हैं—ऐसा अभी प्रमाणित नहीं है।
