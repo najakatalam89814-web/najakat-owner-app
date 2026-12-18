@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import Database from "better-sqlite3";
-import { mkdtempSync, readdirSync, rmSync, statSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -16,6 +16,8 @@ test("database backup command creates and verifies a consistent SQLite backup", 
   const backupDirectory = join(temporaryDirectory, "backups");
 
   try {
+    mkdirSync(backupDirectory);
+    chmodSync(backupDirectory, 0o777);
     const database = new Database(databasePath);
     database.pragma("journal_mode = WAL");
     database.exec("CREATE TABLE parcels (id INTEGER PRIMARY KEY, tracking_id TEXT NOT NULL UNIQUE)");
@@ -43,6 +45,7 @@ test("database backup command creates and verifies a consistent SQLite backup", 
     const backupPath = join(backupDirectory, backupFiles[0]);
     const backupMode = statSync(backupPath).mode & 0o777;
     assert.equal(backupMode, 0o600);
+    assert.equal(statSync(backupDirectory).mode & 0o777, 0o700);
     const backup = new Database(backupPath, { readonly: true, fileMustExist: true });
     try {
       assert.equal(
