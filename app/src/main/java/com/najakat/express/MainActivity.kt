@@ -886,7 +886,7 @@ class MainActivity : Activity() {
                                 onSuccess = { response ->
                                     val approval = response.optString("approvalStatus")
                                     val message = when (approval) {
-                                        "PENDING" -> "आपका आवेदन अभी जाँच में है।\\n\\nमाँगी गई जानकारी: ${response.optString("requestedInformation").takeIf { it.isNotBlank() && it != "null" } ?: "अभी कोई अतिरिक्त जानकारी नहीं माँगी गई है।"}"
+                                        "PENDING" -> "आपका आवेदन अभी जाँच में है।\n\nमाँगी गई जानकारी: ${response.optString("requestedInformation").takeIf { it.isNotBlank() && it != "null" } ?: "अभी कोई अतिरिक्त जानकारी नहीं माँगी गई है।"}"
                                         "APPROVED" -> "आपका आवेदन मंजूर हो गया है। अब आप लॉगिन कर सकते हैं।"
                                         "REJECTED" -> "आपका आवेदन स्वीकार नहीं हुआ। कृपया NAJAKAT EXPRESS Owner से संपर्क करें।"
                                         "SUSPENDED" -> "आपका खाता फिलहाल निलंबित है। कृपया NAJAKAT EXPRESS Owner से संपर्क करें।"
