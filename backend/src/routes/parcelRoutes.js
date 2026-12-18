@@ -271,9 +271,12 @@ router.post(
     }
 
     const confirmPickup = db.transaction(() => {
-      db.prepare(
-        "UPDATE parcels SET status = ?, updated_at = datetime('now') WHERE id = ? AND delivery_partner_id = ?",
-      ).run(PARCEL_STATUSES.PICKED_UP, parcel.id, req.auth.userId);
+      // Claim the assigned pickup atomically so concurrent/replayed requests
+      // cannot create duplicate pickup events or advance an already changed parcel.
+      const claimed = db.prepare(
+        "UPDATE parcels SET status = ?, updated_at = datetime('now') WHERE id = ? AND delivery_partner_id = ? AND status = ?",
+      ).run(PARCEL_STATUSES.PICKED_UP, parcel.id, req.auth.userId, PARCEL_STATUSES.PICKUP_ASSIGNED);
+      if (claimed.changes !== 1) return false;
 
       db.prepare(
         "INSERT INTO parcel_events (parcel_id, event_type, description, location, actor_user_id) VALUES (?, ?, ?, ?, ?)",
@@ -295,7 +298,12 @@ router.post(
       );
     });
 
-    confirmPickup();
+    if (!confirmPickup()) {
+      return res.status(HTTP_STATUS.CONFLICT).json({
+        success: false,
+        message: "Pickup was already confirmed or the parcel changed. Refresh the assigned parcel before retrying.",
+      });
+    }
     return res.status(HTTP_STATUS.OK).json({
       success: true,
       message: "Parcel pickup confirmed. It must now be scanned at the hub.",
