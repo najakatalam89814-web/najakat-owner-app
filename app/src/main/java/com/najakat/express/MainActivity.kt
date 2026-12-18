@@ -374,11 +374,13 @@ class MainActivity : Activity() {
             showSellerParcelHistoryScreen()
             return
         }
-        if (BuildConfig.APP_ROLE == "customer" && item.title == "Booking History") {
+        if (BuildConfig.APP_ROLE == "customer" &&
+            item.title in setOf("Booking History", "Pickup & Delivery")) {
             showCustomerBookingHistoryScreen()
             return
         }
-        if (BuildConfig.APP_ROLE == "delivery" && item.title == "My Delivery Tasks") {
+        if (BuildConfig.APP_ROLE == "delivery" &&
+            item.title in setOf("My Delivery Tasks", "Pickup Verification", "Hub Scanning", "Delivery Verification")) {
             showDeliveryTasks()
             return
         }
