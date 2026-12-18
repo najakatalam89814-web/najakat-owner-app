@@ -331,6 +331,10 @@ class MainActivity : Activity() {
     }
 
     private fun showDetail(item: MenuItem) {
+        if (BuildConfig.APP_ROLE == "seller" && item.title == "Seller Tutor") {
+            showSellerTutorScreen()
+            return
+        }
         if (item.title == "Parcel Tracking") {
             showTrackingPage()
             return
@@ -468,6 +472,61 @@ class MainActivity : Activity() {
     }
 
 
+
+    private fun showSellerTutorScreen() {
+        val lessons = listOf(
+            "1. Seller App और रजिस्ट्रेशन" to "अपना सही नाम, मोबाइल नंबर और व्यवसाय का नाम भरें। घर से व्यवसाय चलाते हैं तो घर का सही Pickup पता दें। आवेदन जमा होने के बाद Owner आपकी जानकारी और क्षेत्र की जाँच करेगा। मंजूरी मिलने से पहले Seller अकाउंट सक्रिय नहीं होगा।",
+            "2. सामान की सही जानकारी" to "हर पार्सल के लिए सही सामान श्रेणी, नाम, विवरण, रंग/मॉडल जहाँ लागू हो और वास्तविक वजन लिखें। गलत वजन या गलत विवरण न दें। प्रतिबंधित, खतरनाक, अवैध और खराब होने वाले सामान की बुकिंग न करें। इस लॉन्च में दूध, दही, पनीर, ताजे फल-सब्जी, मांस-मछली-अंडा, आइसक्रीम और पका हुआ ताजा खाना स्वीकार नहीं है।",
+            "3. पैकिंग कैसे करें" to "मजबूत डिब्बा या उचित पैकिंग सामग्री चुनें। सामान को खाली जगह में हिलने न दें। तरल या नाजुक सामान को सुरक्षित सील करें। पुराने शिपिंग लेबल हटाएँ और Tracking ID/लेबल साफ दिखाई देने दें। खराब या खुली पैकिंग वाला पार्सल Pickup के लिए न दें।",
+            "4. Parcel Booking" to "भेजने वाले और पाने वाले का सही नाम व मोबाइल नंबर, Pickup और Delivery का पूरा पता, दोनों PIN Code, सेवा क्षेत्र, सामान का विवरण, वजन और Cash/UPI भुगतान विकल्प ध्यान से भरें। ग्राहक से पता और फोन नंबर दोबारा जाँच लें। बुकिंग अनुरोध भेजने के बाद NRK Tracking ID सुरक्षित रखें।",
+            "5. Pickup और Hub प्रक्रिया" to "Pickup की तारीख/समय के लिए ऐप में दिखाई गई जानकारी का पालन करें। पार्सल Delivery Partner को देते समय Tracking ID मिलाएँ। हब पर वजन और पैकेज की स्थिति जाँची जा सकती है। वजन या पैकिंग में अंतर हो तो सही जानकारी दर्ज होने तक पार्सल आगे न बढ़ाएँ।",
+            "6. Tracking और ग्राहक से व्यवहार" to "NRK Tracking ID से पार्सल की स्थिति देखें। ग्राहक को केवल सही और सत्यापित जानकारी दें। OTP ग्राहक स्वयं Delivery Partner को बताए; OTP किसी अनजान व्यक्ति या चैट समूह में साझा न करें। डिलीवरी पूरी होने से पहले ग्राहक को Delivered न बताएँ।",
+            "7. भुगतान, कमीशन और सहायता" to "ग्राहक का कुल भुगतान, कंपनी कमीशन और आपका Seller payout अलग-अलग चीजें हैं। ऐप/Owner द्वारा दर्ज वास्तविक payout स्थिति ही मानें। UPI भुगतान को केवल स्क्रीनशॉट देखकर Paid न मानें। भुगतान विवाद, नुकसान, गलत पता या शिकायत होने पर Owner/कंपनी सहायता से संपर्क करें; ग्राहक से अलग से अनधिकृत रकम न लें।"
+        )
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(backgroundColor)
+            isFillViewport = true
+        }
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(22), dp(20), dp(30))
+        }
+        scroll.addView(page)
+        addHeader(page, "Seller Tutor")
+        page.addView(makeText(
+            "NAJAKAT EXPRESS Seller प्रशिक्षण • लगभग 30–45 मिनट",
+            14, muted, false
+        ).apply { setPadding(0, dp(14), 0, dp(12)) })
+        page.addView(makeText(
+            "नीचे दिए गए पाठ क्रम से पढ़ें। हर चरण पूरा करने के बाद अगला चरण पढ़ें। यह अभी हिंदी टेक्स्ट प्रशिक्षण है; आवाज़ वाला प्रशिक्षण बाद में जोड़ा जाएगा।",
+            14, navy, false
+        ).apply { setPadding(0, 0, 0, dp(14)) })
+        lessons.forEach { (heading, explanation) ->
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(15), dp(14), dp(15), dp(14))
+                background = rounded(white, 12)
+                elevation = dp(1).toFloat()
+            }
+            card.addView(makeText(heading, 16, navy, true))
+            card.addView(makeText(explanation, 14, muted, false).apply {
+                setPadding(0, dp(8), 0, 0)
+            })
+            page.addView(card, itemParams())
+        }
+        page.addView(makeText(
+            "याद रखें: सही जानकारी, सुरक्षित पैकिंग और ग्राहक की गोपनीयता सबसे जरूरी है। किसी भी संदेह में बुकिंग आगे बढ़ाने से पहले Owner से पूछें।",
+            14, navy, true
+        ).apply { setPadding(dp(4), dp(8), dp(4), dp(16)) })
+        val back = Button(this).apply {
+            text = "मुख्य पेज पर वापस जाएँ"
+            setTextColor(white)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
+            setOnClickListener { showHome() }
+        }
+        page.addView(back, itemParams())
+        setContentView(scroll)
+    }
 
     private fun showLoginScreen() {
         showAuthScreen(false)
