@@ -191,6 +191,54 @@ test("non-Owner cannot view parcel financial details", async () => {
   assert.equal(response.status, 403);
 });
 
+
+test("Owner can approve and record a payout only with transfer reference", async () => {
+  const payoutId = Number(db.prepare(
+    "INSERT INTO payout_ledger (user_id, parcel_id, entry_type, amount_paise, status) VALUES (?, ?, 'SELLER_EARNING', 4500, 'PENDING')",
+  ).run(customerId, parcelId).lastInsertRowid);
+
+  const list = await fetch(`${baseUrl}/api/v1/owner-operations/payout-ledger?status=PENDING&entryType=SELLER_EARNING`, { headers: auth() });
+  const listed = await list.json();
+  assert.equal(list.status, 200);
+  assert.equal(listed.payouts.some((entry) => entry.id === payoutId), true);
+
+  const noReference = await fetch(`${baseUrl}/api/v1/owner-operations/payout-ledger/${payoutId}/status`, {
+    method: "POST", headers: { ...auth(), "Content-Type": "application/json" },
+    body: JSON.stringify({ status: "PAID" }),
+  });
+  assert.equal(noReference.status, 400);
+
+  const approved = await fetch(`${baseUrl}/api/v1/owner-operations/payout-ledger/${payoutId}/status`, {
+    method: "POST", headers: { ...auth(), "Content-Type": "application/json" },
+    body: JSON.stringify({ status: "APPROVED" }),
+  });
+  assert.equal(approved.status, 200);
+
+  const paid = await fetch(`${baseUrl}/api/v1/owner-operations/payout-ledger/${payoutId}/status`, {
+    method: "POST", headers: { ...auth(), "Content-Type": "application/json" },
+    body: JSON.stringify({ status: "PAID", referenceNote: "BANK-TRANSFER-TEST-001" }),
+  });
+  assert.equal(paid.status, 200);
+  assert.equal(db.prepare("SELECT status, reference_note, settled_at FROM payout_ledger WHERE id = ?").get(payoutId).status, "PAID");
+  assert.equal(db.prepare("SELECT reference_note FROM payout_ledger WHERE id = ?").get(payoutId).reference_note, "BANK-TRANSFER-TEST-001");
+
+  const duplicate = await fetch(`${baseUrl}/api/v1/owner-operations/payout-ledger/${payoutId}/status`, {
+    method: "POST", headers: { ...auth(), "Content-Type": "application/json" },
+    body: JSON.stringify({ status: "PAID", referenceNote: "BANK-TRANSFER-TEST-002" }),
+  });
+  assert.equal(duplicate.status, 409);
+});
+
+test("non-Owner cannot review or change payout ledger", async () => {
+  const list = await fetch(`${baseUrl}/api/v1/owner-operations/payout-ledger`, { headers: auth(customerId, "CUSTOMER") });
+  assert.equal(list.status, 403);
+  const update = await fetch(`${baseUrl}/api/v1/owner-operations/payout-ledger/1/status`, {
+    method: "POST", headers: { ...auth(customerId, "CUSTOMER"), "Content-Type": "application/json" },
+    body: JSON.stringify({ status: "APPROVED" }),
+  });
+  assert.equal(update.status, 403);
+});
+
 test.after(async () => {
   await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   closeDatabase();
