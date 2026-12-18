@@ -1716,7 +1716,7 @@ class MainActivity : Activity() {
                                                 val note = reference.text.toString().trim()
                                                 if (note.length < 3) {
                                                     status.text = "Paid दर्ज करने से पहले असली बैंक/UPI Reference Number भरें।"
-                                                } else confirmAction("भुगतान की पुष्टि करें?", "क्या आपने बैंक/UPI से ₹${amount} वास्तव में भेज दिया है? Reference: $note") {
+                                                } else confirmAction("भुगतान की पुष्टि करें?", "क्या आपने बैंक/UPI से ${amount} वास्तव में भेज दिया है? Reference: $note") {
                                                     updatePayout("PAID", note)
                                                 }
                                             }
@@ -1724,7 +1724,11 @@ class MainActivity : Activity() {
                                         card.addView(paid, itemParams())
                                         val reverse = Button(this@MainActivity).apply {
                                             text = "गलत Entry Reverse करें"
-                                            setOnClickListener { updatePayout("REVERSED", "Owner reversal: payout entry reviewed") }
+                                            setOnClickListener {
+                                                confirmAction("Payout Reverse करें?", "यह payout entry गलत है और इसे Reverse करना है?") {
+                                                    updatePayout("REVERSED", "Owner reversal: payout entry reviewed")
+                                                }
+                                            }
                                         }
                                         card.addView(reverse, itemParams())
                                     }
