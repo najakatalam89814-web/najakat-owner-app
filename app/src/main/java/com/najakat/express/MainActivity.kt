@@ -1557,10 +1557,45 @@ class MainActivity : Activity() {
             addMetric("कंपनी को प्राप्त भुगतान", money(payments.optLong("receivedPaise")))
             addMetric("बाकी / लंबित भुगतान", money(payments.optLong("pendingPaise")))
             addMetric("Seller/Delivery को लंबित भुगतान", money(payouts.optLong("pendingPaise")))
+            addMetric("मंजूर, भुगतान बाकी", money(payouts.optLong("approvedPaise")))
+            addMetric("भुगतान पूरा (Ledger)", money(payouts.optLong("paidPaise")))
             addMetric("मंजूरी के लिए Seller", approvals.optInt("sellers").toString())
             addMetric("मंजूरी के लिए Delivery Partner", approvals.optInt("deliveryPartners").toString())
             addMetric("सक्रिय ग्राहक / Seller / Delivery",
                 "${people.optInt("customers")} / ${people.optInt("sellers")} / ${people.optInt("deliveryPartners")}")
+            val payoutBreakdown = payouts.optJSONArray("byEntryType")
+            page.addView(makeText("कमाई और कमीशन का विवरण", 17, navy, true).apply {
+                setPadding(0, dp(16), 0, dp(8))
+            })
+            if (payoutBreakdown == null || payoutBreakdown.length() == 0) {
+                page.addView(makeText("अभी Seller, Delivery या Company Commission की ledger entries उपलब्ध नहीं हैं।", 14, muted, false))
+            } else {
+                for (i in 0 until payoutBreakdown.length()) {
+                    val entry = payoutBreakdown.optJSONObject(i) ?: continue
+                    val entryType = when (entry.optString("entryType")) {
+                        "SELLER_EARNING" -> "Seller की कमाई"
+                        "DELIVERY_EARNING" -> "Delivery Partner की कमाई"
+                        "COMPANY_COMMISSION" -> "NAJAKAT EXPRESS कमीशन"
+                        "ADJUSTMENT" -> "अन्य समायोजन"
+                        else -> entry.optString("entryType", "अन्य")
+                    }
+                    val entryStatus = when (entry.optString("status")) {
+                        "PENDING" -> "लंबित"
+                        "APPROVED" -> "मंजूर, भुगतान बाकी"
+                        "PAID" -> "भुगतान दर्ज"
+                        "REVERSED" -> "Reverse"
+                        else -> entry.optString("status", "—")
+                    }
+                    page.addView(makeText(
+                        "$entryType • $entryStatus\nरकम: ${money(entry.optLong("amountPaise"))} • रिकॉर्ड: ${entry.optInt("entryCount")}",
+                        14, muted, false
+                    ).apply {
+                        setPadding(dp(12), dp(10), dp(12), dp(10))
+                        background = rounded(white, 8)
+                    }, itemParams())
+                }
+            }
+
             val recent = dashboard.optJSONArray("recentParcels")
             page.addView(makeText("हाल की बुकिंग", 17, navy, true).apply {
                 setPadding(0, dp(16), 0, dp(8))
