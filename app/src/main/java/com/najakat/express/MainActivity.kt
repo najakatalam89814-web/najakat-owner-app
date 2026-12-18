@@ -331,6 +331,10 @@ class MainActivity : Activity() {
     }
 
     private fun showDetail(item: MenuItem) {
+        if (BuildConfig.APP_ROLE == "seller" && item.title == "Packing & Weight") {
+            showSellerPackingScreen()
+            return
+        }
         if (BuildConfig.APP_ROLE == "seller" && item.title == "Seller Tutor") {
             showSellerTutorScreen()
             return
@@ -472,6 +476,92 @@ class MainActivity : Activity() {
     }
 
 
+
+    private fun showSellerPackingScreen() {
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(backgroundColor)
+            isFillViewport = true
+        }
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(22), dp(20), dp(28))
+        }
+        scroll.addView(page)
+        addHeader(page, "Packing & Weight")
+        page.addView(makeText(
+            "पार्सल पैकिंग जाँच और वजन कैलकुलेटर",
+            18, navy, true
+        ).apply { setPadding(0, dp(16), 0, dp(8)) })
+        page.addView(makeText(
+            "यह Seller के लिए तैयारी का टूल है। यहाँ कोई डिलीवरी शुल्क तय या भुगतान नहीं होता। अंतिम वजन हब पर जाँचा जाएगा और कीमत Owner की मंजूर दर से तय होगी।",
+            14, muted, false
+        ).apply { setPadding(0, 0, 0, dp(14)) })
+
+        val weightInput = EditText(this).apply {
+            hint = "वास्तविक वजन किलो में (जैसे 2.5)"
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+            setSingleLine(true)
+            textSize = 16f
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            background = rounded(white, 10)
+        }
+        page.addView(weightInput, itemParams())
+        val result = makeText(
+            "वजन भरकर जाँचें दबाएँ।",
+            15, navy, true
+        ).apply { setPadding(dp(4), dp(10), dp(4), dp(14)) }
+        val calculate = Button(this).apply {
+            text = "वजन जाँचें"
+            setTextColor(white)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
+            setOnClickListener {
+                val entered = weightInput.text.toString().trim().toDoubleOrNull()
+                if (entered == null || entered <= 0.0 || entered > 1000.0) {
+                    result.text = "कृपया 0 से अधिक और 1000 किलो तक का सही वजन दर्ज करें।"
+                    result.setTextColor(Color.RED)
+                } else {
+                    result.text = "आपका दर्ज वजन: %.3f kg\nहब पर वास्तविक वजन दोबारा जाँचा जाएगा। अभी कोई शुल्क इस कैलकुलेटर से नहीं निकाला जाता।".format(java.util.Locale.US, entered)
+                    result.setTextColor(navy)
+                }
+            }
+        }
+        page.addView(calculate, itemParams())
+        page.addView(result)
+
+        page.addView(makeText("पैकिंग की जाँच सूची", 17, navy, true).apply {
+            setPadding(0, dp(10), 0, dp(8))
+        })
+        val checks = listOf(
+            "मजबूत डिब्बा/उचित पैकिंग चुनी है।",
+            "अंदर सामान हिलने से रोकने के लिए कुशन/भराव लगाया है।",
+            "नाजुक या तरल सामान सुरक्षित सील किया है।",
+            "डिब्बा सभी तरफ से अच्छी तरह बंद है।",
+            "पुराने लेबल हटाकर सही पता/लेबल लगाया है।",
+            "सामान लॉन्च की अनुमत गैर-नाशवान श्रेणी में है।",
+            "सामान का विवरण और वजन सही दर्ज किया है।"
+        )
+        checks.forEach { label ->
+            val check = android.widget.CheckBox(this).apply {
+                text = label
+                textSize = 14f
+                setTextColor(navy)
+                setPadding(dp(4), dp(5), dp(4), dp(5))
+            }
+            page.addView(check, itemParams())
+        }
+        page.addView(makeText(
+            "स्वीकार न करें: दूध, दही, पनीर, ताजे फल-सब्जियाँ, मांस, मछली, अंडे, आइसक्रीम या पका हुआ ताजा भोजन। प्रतिबंधित, खतरनाक या अवैध सामान भी न भेजें।",
+            14, Color.rgb(160, 55, 45), true
+        ).apply { setPadding(dp(4), dp(12), dp(4), dp(16)) })
+        val back = Button(this).apply {
+            text = "मुख्य पेज पर वापस जाएँ"
+            setTextColor(white)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
+            setOnClickListener { showHome() }
+        }
+        page.addView(back, itemParams())
+        setContentView(scroll)
+    }
 
     private fun showSellerTutorScreen() {
         val lessons = listOf(
