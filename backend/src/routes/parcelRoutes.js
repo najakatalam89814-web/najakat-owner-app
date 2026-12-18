@@ -280,8 +280,10 @@ router.get(
       `).all(req.auth.userId, req.auth.userId, req.auth.userId, limit, offset);
     } else {
       rows = db.prepare(`
-        SELECT p.tracking_id, p.sender_name, p.receiver_name, p.item_category,
-               p.weight_kg, p.status, p.payment_status, p.created_at,
+        SELECT p.tracking_id, p.sender_name, p.sender_phone, p.pickup_address,
+               p.receiver_name, p.receiver_phone, p.delivery_address,
+               p.item_category, p.item_description, p.weight_kg, p.status,
+               p.payment_status, p.created_at,
                COALESCE((SELECT SUM(l.amount_paise) FROM payout_ledger l
                          WHERE l.parcel_id = p.id AND l.user_id = ? AND l.entry_type = 'DELIVERY_EARNING'
                            AND l.status IN ('PENDING', 'APPROVED', 'PAID')), 0)
