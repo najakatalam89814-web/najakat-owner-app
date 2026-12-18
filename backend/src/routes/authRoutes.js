@@ -90,7 +90,7 @@ function publicUser(user) {
 }
 
 // Public self-registration is CUSTOMER only.
-// Seller and Delivery applicants may self-register, but their accounts remain inactive until Owner review and approval.
+// Seller and delivery applicants may self-register, but their accounts remain inactive until Owner review and approval.
 router.post("/register", async (req, res, next) => {
   try {
     const parsed = registerSchema.safeParse(req.body);
@@ -257,6 +257,43 @@ router.post("/login", loginRateLimit, async (req, res, next) => {
       accessToken,
       tokenType: "Bearer",
       expiresIn: process.env.JWT_EXPIRES_IN || "1d",
+    });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.post("/approval-status", loginRateLimit, async (req, res, next) => {
+  try {
+    const parsed = loginSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(HTTP_STATUS.BAD_REQUEST).json({ success: false, message: "Enter a valid mobile number and password." });
+    const user = db.prepare("SELECT id, role FROM users WHERE phone = ?").get(parsed.data.phone);
+    if (!user || !["SELLER", "DELIVERY"].includes(user.role)) {
+      return res.status(HTTP_STATUS.UNAUTHORIZED).json({ success: false, message: "Mobile number or password is incorrect." });
+    }
+    const credential = db.prepare("SELECT password_hash FROM users WHERE id = ?").get(user.id);
+    if (!credential?.password_hash || !(await verifyPassword(parsed.data.password, credential.password_hash))) {
+      return res.status(HTTP_STATUS.UNAUTHORIZED).json({ success: false, message: "Mobile number or password is incorrect." });
+    }
+    const profile = user.role === "SELLER"
+      ? db.prepare("SELECT approval_status FROM seller_profiles WHERE user_id = ?").get(user.id)
+      : db.prepare("SELECT approval_status FROM delivery_profiles WHERE user_id = ?").get(user.id);
+    if (!profile) return res.status(HTTP_STATUS.NOT_FOUND).json({ success: false, message: "Approval profile not found." });
+    const action = user.role === "SELLER" ? "SELLER_INFO_REQUESTED" : "DELIVERY_PARTNER_INFO_REQUESTED";
+    const request = profile.approval_status === "PENDING"
+      ? db.prepare("SELECT details_json, created_at FROM audit_logs WHERE entity_id = ? AND action = ? ORDER BY id DESC LIMIT 1").get(String(user.id), action)
+      : null;
+    let requestedInformation = null;
+    if (request?.details_json) {
+      try { requestedInformation = JSON.parse(request.details_json).message || null; } catch { requestedInformation = null; }
+    }
+    return res.status(HTTP_STATUS.OK).json({
+      success: true,
+      role: user.role,
+      approvalStatus: profile.approval_status,
+      loginEnabled: profile.approval_status === "APPROVED",
+      requestedInformation,
+      requestCreatedAt: request?.created_at || null,
     });
   } catch (error) {
     return next(error);

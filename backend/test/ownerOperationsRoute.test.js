@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import jwt from "jsonwebtoken";
+import { hashPassword } from "../src/services/passwordService.js";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -22,6 +23,15 @@ const customerId = Number(db.prepare(
   "INSERT INTO users (full_name, phone, role) VALUES ('Operations Customer', '9100000002', 'CUSTOMER')",
 ).run().lastInsertRowid);
 
+const pendingSellerPassword = "Seller-Test-Password-123";
+const pendingSellerPasswordHash = await hashPassword(pendingSellerPassword);
+const pendingSellerId = Number(db.prepare(
+  "INSERT INTO users (full_name, phone, password_hash, role, is_active) VALUES ('Pending Seller', '9100000006', ?, 'SELLER', 0)",
+).run(pendingSellerPasswordHash).lastInsertRowid);
+db.prepare(
+  "INSERT INTO seller_profiles (user_id, business_name, pickup_address, service_area, approval_status) VALUES (?, 'Pending Home Seller', 'Kasba home address', 'KASBA', 'PENDING')",
+).run(pendingSellerId);
+
 const approvedPartnerId = Number(db.prepare(
   "INSERT INTO users (full_name, phone, role) VALUES ('Approved Partner', '9100000003', 'DELIVERY')",
 ).run().lastInsertRowid);
@@ -29,9 +39,11 @@ db.prepare(
   "INSERT INTO delivery_profiles (user_id, vehicle_type, vehicle_number, service_area, approval_status) VALUES (?, 'BIKE', 'BR-11-TEST', 'Kasba', 'APPROVED')",
 ).run(approvedPartnerId);
 
+const pendingPartnerPassword = "Delivery-Test-Password-123";
+const pendingPartnerPasswordHash = await hashPassword(pendingPartnerPassword);
 const pendingPartnerId = Number(db.prepare(
-  "INSERT INTO users (full_name, phone, role) VALUES ('Pending Partner', '9100000004', 'DELIVERY')",
-).run().lastInsertRowid);
+  "INSERT INTO users (full_name, phone, password_hash, role, is_active) VALUES ('Pending Partner', '9100000004', ?, 'DELIVERY', 0)",
+).run(pendingPartnerPasswordHash).lastInsertRowid);
 db.prepare(
   "INSERT INTO delivery_profiles (user_id, vehicle_type, vehicle_number, service_area, approval_status) VALUES (?, 'BIKE', 'BR-11-PENDING', 'Kasba', 'PENDING')",
 ).run(pendingPartnerId);
@@ -91,6 +103,76 @@ function tokenFor(userId, role) {
 function auth(userId = ownerId, role = "OWNER") {
   return { Authorization: `Bearer ${tokenFor(userId, role)}` };
 }
+
+test("Owner can request more information from a pending Seller and Seller can read the request without activation", async () => {
+  const request = await fetch(`${baseUrl}/api/v1/owner/sellers/${pendingSellerId}/request-info`, {
+    method: "POST",
+    headers: { ...auth(), "Content-Type": "application/json" },
+    body: JSON.stringify({ message: "कृपया pickup address का पूरा विवरण दें।" }),
+  });
+  const requestBody = await request.json();
+  assert.equal(request.status, 200);
+  assert.equal(requestBody.approvalStatus, "PENDING");
+
+  const status = await fetch(`${baseUrl}/api/v1/auth/approval-status`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ phone: "9100000006", password: pendingSellerPassword }),
+  });
+  const statusBody = await status.json();
+  assert.equal(status.status, 200);
+  assert.equal(statusBody.approvalStatus, "PENDING");
+  assert.equal(statusBody.loginEnabled, false);
+  assert.equal(statusBody.requestedInformation, "कृपया pickup address का पूरा विवरण दें।");
+});
+
+test("Owner can request more information from a pending Delivery Partner", async () => {
+  const request = await fetch(`${baseUrl}/api/v1/owner/delivery-partners/${pendingPartnerId}/request-info`, {
+    method: "POST",
+    headers: { ...auth(), "Content-Type": "application/json" },
+    body: JSON.stringify({ message: "कृपया वाहन का सही विवरण दें।" }),
+  });
+  assert.equal(request.status, 200);
+
+  const status = await fetch(`${baseUrl}/api/v1/auth/approval-status`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ phone: "9100000004", password: pendingPartnerPassword }),
+  });
+  const body = await status.json();
+  assert.equal(status.status, 200);
+  assert.equal(body.role, "DELIVERY");
+  assert.equal(body.approvalStatus, "PENDING");
+  assert.equal(body.loginEnabled, false);
+  assert.equal(body.requestedInformation, "कृपया वाहन का सही विवरण दें।");
+});
+
+test("applicant cannot read approval status with an incorrect password", async () => {
+  const response = await fetch(`${baseUrl}/api/v1/auth/approval-status`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ phone: "9100000004", password: "Wrong-Password-123" }),
+  });
+  assert.equal(response.status, 401);
+});
+
+test("Owner cannot request more information after an application is already approved", async () => {
+  const response = await fetch(`${baseUrl}/api/v1/owner/delivery-partners/${approvedPartnerId}/request-info`, {
+    method: "POST",
+    headers: { ...auth(), "Content-Type": "application/json" },
+    body: JSON.stringify({ message: "Please send more details." }),
+  });
+  assert.equal(response.status, 409);
+});
+
+test("non-Owner cannot request applicant information", async () => {
+  const response = await fetch(`${baseUrl}/api/v1/owner/sellers/${pendingSellerId}/request-info`, {
+    method: "POST",
+    headers: { ...auth(customerId, "CUSTOMER"), "Content-Type": "application/json" },
+    body: JSON.stringify({ message: "Please provide more details." }),
+  });
+  assert.equal(response.status, 403);
+});
 
 test("delivery partner list requires Owner authentication", async () => {
   const response = await fetch(`${baseUrl}/api/v1/owner-operations/delivery-partners`);
