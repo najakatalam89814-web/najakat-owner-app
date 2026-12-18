@@ -12,6 +12,7 @@ import parcelRoutes from "./routes/parcelRoutes.js";
 import bookingRoutes from "./routes/bookingRoutes.js";
 import ownerRoutes from "./routes/ownerRoutes.js";
 import ownerOperationsRoutes from "./routes/ownerOperationsRoutes.js";
+import supportRoutes from "./routes/supportRoutes.js";
 
 const app = express();
 const PORT = Number.parseInt(process.env.PORT || "3000", 10);
@@ -86,6 +87,7 @@ app.use(`${API_PREFIX}/parcels`, parcelRoutes);
 app.use(`${API_PREFIX}/bookings`, bookingRoutes);
 app.use(`${API_PREFIX}/owner`, ownerRoutes);
 app.use(`${API_PREFIX}/owner-operations`, ownerOperationsRoutes);
+app.use(`${API_PREFIX}/support`, supportRoutes);
 
 app.get(`${API_PREFIX}/health`, (_req, res) => {
   res.status(HTTP_STATUS.OK).json({
