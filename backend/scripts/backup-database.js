@@ -42,6 +42,14 @@ async function main() {
 
   try {
     await source.backup(temporaryPath);
+  } catch (error) {
+    // SQLite may leave a partial destination when the online backup fails.
+    try {
+      unlinkSync(temporaryPath);
+    } catch {
+      // Preserve the original backup error; cleanup is best-effort.
+    }
+    throw error;
   } finally {
     source.close();
   }
