@@ -119,6 +119,36 @@ test("only Owner can review and resolve support tickets; changes are audited", a
   assert.equal(audit.count, 2);
 });
 
+test("closing a complaint requires a reason and closed tickets cannot be reopened", async () => {
+  const created = await request("/api/v1/support/complaints", {
+    method: "POST",
+    body: { category: "OTHER", message: "I need help with a general parcel question." },
+  });
+  assert.equal(created.status, 201);
+  const ticketId = (await created.json()).ticketId;
+
+  const missingReason = await request(`/api/v1/support/owner/complaints/${ticketId}`, {
+    method: "PATCH",
+    headers: ownerHeaders,
+    body: { status: "REJECTED" },
+  });
+  assert.equal(missingReason.status, 400);
+
+  const rejected = await request(`/api/v1/support/owner/complaints/${ticketId}`, {
+    method: "PATCH",
+    headers: ownerHeaders,
+    body: { status: "REJECTED", resolutionNote: "यह शिकायत नीति के दायरे में नहीं आती।" },
+  });
+  assert.equal(rejected.status, 200);
+
+  const reopen = await request(`/api/v1/support/owner/complaints/${ticketId}`, {
+    method: "PATCH",
+    headers: ownerHeaders,
+    body: { status: "OPEN" },
+  });
+  assert.equal(reopen.status, 409);
+});
+
 test("complaint input is validated and Owner cannot submit a customer complaint", async () => {
   const invalid = await request("/api/v1/support/complaints", {
     method: "POST",
