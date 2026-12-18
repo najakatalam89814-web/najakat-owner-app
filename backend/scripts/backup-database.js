@@ -1,7 +1,8 @@
 import "dotenv/config";
 
 import Database from "better-sqlite3";
-import { chmodSync, mkdirSync, statSync, unlinkSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { chmodSync, mkdirSync, renameSync, statSync, unlinkSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -30,23 +31,24 @@ async function main() {
     fileMustExist: true,
   });
 
+  // Build and verify a private temporary file before publishing the final .sqlite.
+  // A random suffix also prevents two backups in the same millisecond from colliding.
+  const uniqueId = randomUUID();
+  const temporaryPath = join(backupDirectory, `.najakat-express-${uniqueId}.partial`);
   const destinationPath = join(
     backupDirectory,
-    `najakat-express-${timestampForFilename()}.sqlite`,
+    `najakat-express-${timestampForFilename()}-${uniqueId}.sqlite`,
   );
 
   try {
-    await source.backup(destinationPath);
-  } catch (error) {
-    try { unlinkSync(destinationPath); } catch {}
-    throw error;
+    await source.backup(temporaryPath);
   } finally {
     source.close();
   }
 
   try {
-    chmodSync(destinationPath, 0o600);
-    const verification = new Database(destinationPath, {
+    chmodSync(temporaryPath, 0o600);
+    const verification = new Database(temporaryPath, {
       readonly: true,
       fileMustExist: true,
     });
@@ -64,10 +66,13 @@ async function main() {
       verification.close();
     }
 
-    const sizeBytes = statSync(destinationPath).size;
+    const sizeBytes = statSync(temporaryPath).size;
     if (sizeBytes <= 0) {
       throw new Error("Backup file is empty.");
     }
+
+    // Publish only after the backup is complete and all checks have passed.
+    renameSync(temporaryPath, destinationPath);
 
     process.stdout.write(
       JSON.stringify({
@@ -79,13 +84,13 @@ async function main() {
       }) + "\n",
     );
   } catch (error) {
-    // Do not leave a backup behind when its integrity or permissions cannot be verified.
+    // Never leave an unverified temporary backup looking like a usable backup.
     try {
-      unlinkSync(destinationPath);
+      unlinkSync(temporaryPath);
     } catch {
-      // Preserve the original verification error; cleanup is best-effort.
+      // Preserve the original error; cleanup is best-effort.
     }
-    process.stderr.write(`Backup created but verification failed: ${error.message}\n`);
+    process.stderr.write(`Backup created but verification/publishing failed: ${error.message}\n`);
     process.exitCode = 1;
   }
 }
