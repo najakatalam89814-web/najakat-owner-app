@@ -69,15 +69,21 @@ router.post(
       });
     }
 
-    const customer = db.prepare(
-      "SELECT id, is_active FROM users WHERE id = ? AND role = 'CUSTOMER'",
-    ).get(req.auth.userId);
-    if (!customer || customer.is_active !== 1) {
+    // A Seller may create a parcel booking only after Owner approval activates
+    // the account. customer_id records the authenticated booking owner for both
+    // customer and seller-originated requests; seller_id enables Seller history.
+    const allowedBookingRole = [USER_ROLES.CUSTOMER, USER_ROLES.SELLER].includes(req.auth.role);
+    const bookingOwner = allowedBookingRole
+      ? db.prepare("SELECT id, role, is_active FROM users WHERE id = ? AND role = ?")
+        .get(req.auth.userId, req.auth.role)
+      : null;
+    if (!bookingOwner || bookingOwner.is_active !== 1) {
       return res.status(HTTP_STATUS.FORBIDDEN).json({
         success: false,
-        message: "An active customer account is required.",
+        message: "An active customer or Owner-approved seller account is required.",
       });
     }
+    const sellerId = bookingOwner.role === USER_ROLES.SELLER ? bookingOwner.id : null;
 
     const year = new Date().getFullYear();
     const createBooking = db.transaction((data) => {
@@ -91,13 +97,14 @@ router.post(
       const trackingId = `NRK-${year}-${String(sequence).padStart(6, "0")}`;
       const insert = db.prepare(`
         INSERT INTO parcels (
-          tracking_id, customer_id, sender_name, sender_phone, pickup_area, pickup_pincode, pickup_address,
+          tracking_id, customer_id, seller_id, sender_name, sender_phone, pickup_area, pickup_pincode, pickup_address,
           receiver_name, receiver_phone, delivery_area, delivery_pincode, delivery_address, item_category,
           item_description, weight_kg, quoted_amount_paise, payment_method, status
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
       `).run(
         trackingId,
-        customer.id,
+        bookingOwner.id,
+        sellerId,
         data.senderName,
         data.senderPhone,
         data.pickupArea,
@@ -122,13 +129,13 @@ router.post(
         PARCEL_STATUSES.QUOTE_PENDING,
         "Booking request received. Delivery price is awaiting Owner confirmation.",
         null,
-        customer.id,
+        bookingOwner.id,
       );
 
       db.prepare(
         "INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details_json, ip_address) VALUES (?, 'PARCEL_BOOKING_REQUESTED', 'PARCEL', ?, ?, ?)",
       ).run(
-        customer.id,
+        bookingOwner.id,
         String(insert.lastInsertRowid),
         JSON.stringify({ trackingId, pickupArea: data.pickupArea, pickupPincode: data.pickupPincode, deliveryArea: data.deliveryArea, deliveryPincode: data.deliveryPincode, itemCategory: data.itemCategory, weightKg: data.weightKg }),
         req.ip,
