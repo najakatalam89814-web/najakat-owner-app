@@ -30,7 +30,8 @@ const booking = {
   senderName: "Sender Person",
   senderPhone: "9100000082",
   pickupArea: "KASBA",
-  pickupPincode: "854301",
+  // Sample post-office PINs checked against the India Post Purnea Division directory.
+  pickupPincode: "854330",
   pickupAddress: "Ward 5, Kasba, Purnia",
   receiverName: "Receiver Person",
   receiverPhone: "9100000083",
