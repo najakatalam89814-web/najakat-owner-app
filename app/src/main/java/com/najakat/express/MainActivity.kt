@@ -331,6 +331,10 @@ class MainActivity : Activity() {
     }
 
     private fun showDetail(item: MenuItem) {
+        if (BuildConfig.APP_ROLE == "seller" && item.title == "Pickup Address") {
+            showSellerPickupAddressScreen()
+            return
+        }
         if (BuildConfig.APP_ROLE == "seller" && item.title == "Packing & Weight") {
             showSellerPackingScreen()
             return
@@ -1293,6 +1297,115 @@ class MainActivity : Activity() {
                 }
             )
         }
+    }
+
+
+    private fun showSellerPickupAddressScreen() {
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(backgroundColor)
+            isFillViewport = true
+        }
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(22), dp(20), dp(30))
+        }
+        scroll.addView(page)
+        addHeader(page, "Seller Pickup Address")
+        page.addView(makeText(
+            "यह वही दुकान या घर का पता है जहाँ से NAJAKAT EXPRESS पार्सल उठाएगा। सही और पूरा पता लिखें। पता बदलने पर सुरक्षा के लिए Seller लॉगिन रोक दिया जाएगा और Owner नए पते की जाँच करके दोबारा मंजूरी देगा।",
+            14, muted, false
+        ).apply { setPadding(0, dp(14), 0, dp(12)) })
+
+        val address = EditText(this).apply {
+            hint = "घर/दुकान नंबर, गली, गाँव/मोहल्ला, प्रखंड, जिला, PIN"
+            minLines = 3
+            maxLines = 5
+            gravity = Gravity.TOP or Gravity.START
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            background = rounded(white, 10)
+        }
+        page.addView(address, itemParams())
+        val profileInfo = makeText("आपका मौजूदा Pickup पता लोड हो रहा है...", 13, muted, false)
+        page.addView(profileInfo.apply { setPadding(0, dp(8), 0, dp(10)) })
+        val status = makeText("", 14, navy, true).apply { setPadding(0, dp(8), 0, dp(10)) }
+        page.addView(status)
+
+        val save = Button(this).apply {
+            text = "नया Pickup पता सेव करें"
+            setTextColor(white)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
+        }
+        page.addView(save, itemParams())
+        val back = Button(this).apply {
+            text = "मुख्य पेज पर वापस जाएँ"
+            setOnClickListener { showHome() }
+        }
+        page.addView(back, itemParams())
+
+        if (accessToken.isNullOrBlank() || !ApiClient.isConfigured()) {
+            profileInfo.text = "Seller लॉगिन और Backend HTTPS सर्वर जरूरी है।"
+            save.isEnabled = false
+        } else {
+            ApiClient.request("auth/seller/profile", accessToken = accessToken) { result ->
+                result.fold(
+                    onSuccess = { response ->
+                        val profile = response.optJSONObject("profile")
+                        if (profile != null) {
+                            address.setText(profile.optString("pickupAddress"))
+                            profileInfo.text = "व्यवसाय: ${profile.optString("businessName")} • सेवा क्षेत्र: ${profile.optString("serviceArea")} • मंजूरी: ${profile.optString("approvalStatus")}"
+                        } else {
+                            profileInfo.text = "Seller profile उपलब्ध नहीं है।"
+                            save.isEnabled = false
+                        }
+                    },
+                    onFailure = { error ->
+                        profileInfo.text = error.message ?: "Pickup पता लोड नहीं हुआ।"
+                        save.isEnabled = false
+                    }
+                )
+            }
+        }
+
+        save.setOnClickListener {
+            val newAddress = address.text.toString().trim()
+            if (newAddress.length < 8) {
+                status.text = "कृपया कम से कम 8 अक्षर का पूरा Pickup पता लिखें।"
+                return@setOnClickListener
+            }
+            save.isEnabled = false
+            status.text = "पता सुरक्षित रूप से सेव हो रहा है..."
+            val body = JSONObject().put("pickupAddress", newAddress)
+            ApiClient.request(
+                "auth/seller/pickup-address",
+                method = "PATCH",
+                accessToken = accessToken,
+                body = body
+            ) { result ->
+                result.fold(
+                    onSuccess = { response ->
+                        val changed = response.optBoolean("changed", false)
+                        if (changed) {
+                            status.text = "पता सेव हो गया। Owner की जाँच और मंजूरी तक आपका लॉगिन बंद रहेगा।"
+                            accessToken = null
+                            TokenStore.clear(this@MainActivity)
+                            address.isEnabled = false
+                            save.isEnabled = false
+                            back.text = "लॉगिन स्क्रीन पर जाएँ"
+                            back.setOnClickListener { showLoginScreen() }
+                        } else {
+                            status.text = response.optString("message", "कोई बदलाव नहीं हुआ।")
+                            save.isEnabled = true
+                        }
+                    },
+                    onFailure = { error ->
+                        status.text = error.message ?: "Pickup पता सेव नहीं हुआ।"
+                        save.isEnabled = true
+                    }
+                )
+            }
+        }
+        setContentView(scroll)
     }
 
     private fun showSellerParcelHistoryScreen() {
