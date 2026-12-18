@@ -10,7 +10,7 @@ const categories = ["BOOKING", "PICKUP", "DELIVERY", "PAYMENT", "DAMAGED_PARCEL"
 const statuses = ["OPEN", "IN_REVIEW", "RESOLVED", "REJECTED"];
 
 const createSchema = z.object({
-  trackingId: z.string().regex(/^NRK-\\d{4}-\\d{6}$/).optional(),
+  trackingId: z.string().regex(/^NRK-\d{4}-\d{6}$/).optional(),
   category: z.enum(categories),
   message: z.string().trim().min(10).max(1000),
 }).strict();
