@@ -10,6 +10,8 @@ import {
 } from "../src/config/constants.js";
 
 test("launch is limited to non-perishable parcel delivery", () => {
+  assert.equal(LAUNCH_SCOPE.SERVICE_AREA, "FOUR_INITIAL_AREAS_IN_PURNIA_DISTRICT");
+  assert.deepEqual([...LAUNCH_SCOPE.SERVICE_AREAS], ["AMOUR", "JALALGARH", "KASBA", "PURNIA_EAST"]);
   assert.equal(LAUNCH_SCOPE.SERVICE_TYPE, "PARCEL_DELIVERY");
   assert.equal(LAUNCH_SCOPE.NON_PERISHABLE_ONLY, true);
   assert.equal(PARCEL.INSURANCE_ENABLED, false);

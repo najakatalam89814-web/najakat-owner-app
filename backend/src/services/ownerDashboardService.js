@@ -26,6 +26,15 @@ export function getOwnerDashboard(database) {
     FROM payout_ledger
   `).get();
 
+  const payoutBreakdown = database.prepare(`
+    SELECT entry_type, status,
+      COALESCE(SUM(amount_paise), 0) AS amount_paise,
+      COUNT(*) AS entry_count
+    FROM payout_ledger
+    GROUP BY entry_type, status
+    ORDER BY entry_type, status
+  `).all();
+
   const people = database.prepare(`
     SELECT
       SUM(CASE WHEN role = 'CUSTOMER' AND is_active = 1 THEN 1 ELSE 0 END) AS customers,
@@ -75,6 +84,12 @@ export function getOwnerDashboard(database) {
       pendingPaise: toNumber(payoutTotals.pending_paise),
       approvedPaise: toNumber(payoutTotals.approved_paise),
       paidPaise: toNumber(payoutTotals.paid_paise),
+      byEntryType: payoutBreakdown.map((row) => ({
+        entryType: row.entry_type,
+        status: row.status,
+        amountPaise: toNumber(row.amount_paise),
+        entryCount: toNumber(row.entry_count),
+      })),
     },
     people: {
       customers: toNumber(people.customers),

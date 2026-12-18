@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { createHmac, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
+import rateLimit from "express-rate-limit";
 import { z } from "zod";
 
 import { db } from "../config/database.js";
@@ -94,12 +95,31 @@ router.post(
     const valid = suppliedHash.length === expectedHash.length && timingSafeEqual(suppliedHash, expectedHash);
 
     if (!valid) {
-      const attempts = challenge.attempts + 1;
-      db.prepare("UPDATE delivery_otp_challenges SET attempts = ?, consumed_at = CASE WHEN ? >= 5 THEN datetime('now') ELSE consumed_at END WHERE parcel_id = ?")
-        .run(attempts, attempts, parcel.id);
-      db.prepare(
-        "INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details_json, ip_address) VALUES (?, 'DELIVERY_OTP_FAILED', 'PARCEL', ?, ?, ?)",
-      ).run(req.auth.userId, String(parcel.id), JSON.stringify({ trackingId: parcel.tracking_id, attempts }), req.ip);
+      // Increment in SQL, not from the earlier read, so simultaneous wrong
+      // OTP submissions cannot overwrite one another and bypass the attempt cap.
+      const failedAttempt = db.transaction(() => {
+        const updated = db.prepare(`
+          UPDATE delivery_otp_challenges
+          SET attempts = attempts + 1,
+              consumed_at = CASE WHEN attempts + 1 >= 5 THEN datetime('now') ELSE consumed_at END
+          WHERE parcel_id = ? AND consumed_at IS NULL AND expires_at > datetime('now') AND attempts < 5
+        `).run(parcel.id);
+        if (updated.changes !== 1) return null;
+        const current = db.prepare(
+          "SELECT attempts FROM delivery_otp_challenges WHERE parcel_id = ?",
+        ).get(parcel.id);
+        db.prepare(
+          "INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details_json, ip_address) VALUES (?, 'DELIVERY_OTP_FAILED', 'PARCEL', ?, ?, ?)",
+        ).run(req.auth.userId, String(parcel.id), JSON.stringify({ trackingId: parcel.tracking_id, attempts: current.attempts }), req.ip);
+        return current.attempts;
+      });
+      const attempts = failedAttempt();
+      if (attempts === null) {
+        return res.status(HTTP_STATUS.CONFLICT).json({
+          success: false,
+          message: "OTP expired, already used, or attempt limit reached. Ask the Owner to issue a new OTP.",
+        });
+      }
       return res.status(attempts >= 5 ? HTTP_STATUS.TOO_MANY_REQUESTS : HTTP_STATUS.BAD_REQUEST).json({
         success: false,
         message: attempts >= 5 ? "Too many incorrect OTP attempts. Ask the Owner to issue a new OTP." : "Incorrect delivery OTP.",
@@ -138,33 +158,61 @@ const hubScanSchema = z.object({
 }).strict();
 
 function getParcelForRole(trackingId, auth) {
+  // Owner is the only role allowed to inspect the complete operational record.
   if (auth.role === USER_ROLES.OWNER) {
     return db.prepare("SELECT * FROM parcels WHERE tracking_id = ?").get(trackingId);
   }
 
+  // Customers need progress and price/payment status, not private contact or street-address fields.
   if (auth.role === USER_ROLES.CUSTOMER) {
-    return db.prepare(
-      "SELECT * FROM parcels WHERE tracking_id = ? AND customer_id = ?",
-    ).get(trackingId, auth.userId);
+    return db.prepare(`
+      SELECT id, tracking_id, item_category, weight_kg,
+             final_amount_paise, payment_status, status, created_at, updated_at, delivered_at
+      FROM parcels
+      WHERE tracking_id = ? AND customer_id = ?
+    `).get(trackingId, auth.userId);
   }
 
+  // Sellers see the parcel they are fulfilling, without either party's phone or address.
   if (auth.role === USER_ROLES.SELLER) {
-    return db.prepare(
-      "SELECT * FROM parcels WHERE tracking_id = ? AND seller_id = ?",
-    ).get(trackingId, auth.userId);
+    return db.prepare(`
+      SELECT id, tracking_id, seller_id, sender_name, receiver_name,
+             item_category, item_description, weight_kg, final_amount_paise,
+             payment_status, status, created_at, updated_at, delivered_at
+      FROM parcels
+      WHERE tracking_id = ? AND seller_id = ?
+    `).get(trackingId, auth.userId);
   }
 
+  // Assigned delivery partners receive only the operational contact/address details needed to complete delivery.
   if (auth.role === USER_ROLES.DELIVERY) {
-    return db.prepare(
-      "SELECT * FROM parcels WHERE tracking_id = ? AND delivery_partner_id = ?",
-    ).get(trackingId, auth.userId);
+    return db.prepare(`
+      SELECT id, tracking_id, delivery_partner_id, sender_name, sender_phone,
+             pickup_address, receiver_name, receiver_phone, delivery_address,
+             item_category, item_description, weight_kg, final_amount_paise,
+             payment_method, payment_status, status, created_at, updated_at, delivered_at
+      FROM parcels
+      WHERE tracking_id = ? AND delivery_partner_id = ?
+    `).get(trackingId, auth.userId);
   }
 
   return undefined;
 }
 
-// Public tracking returns parcel progress only; it never exposes phone numbers or full addresses.
-router.get("/track/:trackingId", (req, res) => {
+// Tracking IDs are sequential, so public lookups need a dedicated brute-force limit.
+// Public responses intentionally omit item details and hub locations.
+const publicTrackingLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 15,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: "बहुत अधिक tracking खोज की गई हैं। कृपया 15 मिनट बाद फिर कोशिश करें।",
+  },
+});
+
+router.get("/track/:trackingId", publicTrackingLimiter, (req, res) => {
   const parsed = trackingSchema.safeParse(req.params.trackingId);
   if (!parsed.success) {
     return res.status(HTTP_STATUS.BAD_REQUEST).json({
@@ -174,7 +222,7 @@ router.get("/track/:trackingId", (req, res) => {
   }
 
   const parcel = db.prepare(
-    "SELECT tracking_id, status, item_category, created_at, updated_at, delivered_at FROM parcels WHERE tracking_id = ?",
+    "SELECT tracking_id, status, created_at, updated_at, delivered_at FROM parcels WHERE tracking_id = ?",
   ).get(parsed.data);
 
   if (!parcel) {
@@ -185,7 +233,7 @@ router.get("/track/:trackingId", (req, res) => {
   }
 
   const events = db.prepare(
-    "SELECT event_type, description, location, created_at FROM parcel_events WHERE parcel_id = ? ORDER BY id ASC",
+    "SELECT event_type, description, created_at FROM parcel_events WHERE parcel_id = ? ORDER BY id ASC",
   ).all(db.prepare("SELECT id FROM parcels WHERE tracking_id = ?").get(parsed.data).id);
 
   return res.status(HTTP_STATUS.OK).json({
@@ -208,20 +256,45 @@ router.get(
     let rows;
     if (req.auth.role === USER_ROLES.OWNER) {
       rows = db.prepare(
-        "SELECT tracking_id, sender_name, receiver_name, item_category, weight_kg, status, payment_status, created_at FROM parcels ORDER BY id DESC LIMIT ? OFFSET ?",
+        "SELECT tracking_id, sender_name, sender_phone, pickup_area, pickup_pincode, pickup_address, receiver_name, receiver_phone, delivery_area, delivery_pincode, delivery_address, item_category, weight_kg, status, payment_status, created_at FROM parcels ORDER BY id DESC LIMIT ? OFFSET ?",
       ).all(limit, offset);
     } else if (req.auth.role === USER_ROLES.CUSTOMER) {
       rows = db.prepare(
         "SELECT tracking_id, sender_name, receiver_name, item_category, weight_kg, status, payment_status, created_at FROM parcels WHERE customer_id = ? ORDER BY id DESC LIMIT ? OFFSET ?",
       ).all(req.auth.userId, limit, offset);
     } else if (req.auth.role === USER_ROLES.SELLER) {
-      rows = db.prepare(
-        "SELECT tracking_id, sender_name, receiver_name, item_category, weight_kg, status, payment_status, created_at FROM parcels WHERE seller_id = ? ORDER BY id DESC LIMIT ? OFFSET ?",
-      ).all(req.auth.userId, limit, offset);
+      rows = db.prepare(`
+        SELECT p.tracking_id, p.sender_name, p.receiver_name, p.item_category,
+               p.weight_kg, p.status, p.payment_status, p.final_amount_paise, p.created_at,
+               COALESCE((SELECT SUM(l.amount_paise) FROM payout_ledger l
+                         WHERE l.parcel_id = p.id AND l.user_id = ? AND l.entry_type = 'SELLER_EARNING' AND l.status IN ('PENDING', 'APPROVED', 'PAID')), 0)
+                 AS seller_earning_total_paise,
+               COALESCE((SELECT SUM(l.amount_paise) FROM payout_ledger l
+                         WHERE l.parcel_id = p.id AND l.user_id = ? AND l.entry_type = 'SELLER_EARNING'
+                           AND l.status = 'PAID'), 0)
+                 AS seller_earning_paid_paise
+        FROM parcels p
+        WHERE p.seller_id = ?
+        ORDER BY p.id DESC
+        LIMIT ? OFFSET ?
+      `).all(req.auth.userId, req.auth.userId, req.auth.userId, limit, offset);
     } else {
-      rows = db.prepare(
-        "SELECT tracking_id, sender_name, receiver_name, item_category, weight_kg, status, payment_status, created_at FROM parcels WHERE delivery_partner_id = ? ORDER BY id DESC LIMIT ? OFFSET ?",
-      ).all(req.auth.userId, limit, offset);
+      rows = db.prepare(`
+        SELECT p.tracking_id, p.sender_name, p.receiver_name, p.item_category,
+               p.weight_kg, p.status, p.payment_status, p.created_at,
+               COALESCE((SELECT SUM(l.amount_paise) FROM payout_ledger l
+                         WHERE l.parcel_id = p.id AND l.user_id = ? AND l.entry_type = 'DELIVERY_EARNING'
+                           AND l.status IN ('PENDING', 'APPROVED', 'PAID')), 0)
+                 AS delivery_earning_total_paise,
+               COALESCE((SELECT SUM(l.amount_paise) FROM payout_ledger l
+                         WHERE l.parcel_id = p.id AND l.user_id = ? AND l.entry_type = 'DELIVERY_EARNING'
+                           AND l.status = 'PAID'), 0)
+                 AS delivery_earning_paid_paise
+        FROM parcels p
+        WHERE p.delivery_partner_id = ?
+        ORDER BY p.id DESC
+        LIMIT ? OFFSET ?
+      `).all(req.auth.userId, req.auth.userId, req.auth.userId, limit, offset);
     }
 
     return res.status(HTTP_STATUS.OK).json({
@@ -258,9 +331,12 @@ router.post(
     }
 
     const confirmPickup = db.transaction(() => {
-      db.prepare(
-        "UPDATE parcels SET status = ?, updated_at = datetime('now') WHERE id = ? AND delivery_partner_id = ?",
-      ).run(PARCEL_STATUSES.PICKED_UP, parcel.id, req.auth.userId);
+      // Claim the assigned pickup atomically so concurrent/replayed requests
+      // cannot create duplicate pickup events or advance an already changed parcel.
+      const claimed = db.prepare(
+        "UPDATE parcels SET status = ?, updated_at = datetime('now') WHERE id = ? AND delivery_partner_id = ? AND status = ?",
+      ).run(PARCEL_STATUSES.PICKED_UP, parcel.id, req.auth.userId, PARCEL_STATUSES.PICKUP_ASSIGNED);
+      if (claimed.changes !== 1) return false;
 
       db.prepare(
         "INSERT INTO parcel_events (parcel_id, event_type, description, location, actor_user_id) VALUES (?, ?, ?, ?, ?)",
@@ -282,7 +358,12 @@ router.post(
       );
     });
 
-    confirmPickup();
+    if (!confirmPickup()) {
+      return res.status(HTTP_STATUS.CONFLICT).json({
+        success: false,
+        message: "Pickup was already confirmed or the parcel changed. Refresh the assigned parcel before retrying.",
+      });
+    }
     return res.status(HTTP_STATUS.OK).json({
       success: true,
       message: "Parcel pickup confirmed. It must now be scanned at the hub.",
@@ -353,13 +434,33 @@ router.post(
       : PARCEL_STATUSES.OUT_FOR_DELIVERY;
 
     const saveScan = db.transaction(() => {
+      // Re-check and claim the expected state inside the transaction. This
+      // prevents replayed or concurrent hub scans from creating duplicate events.
+      const expectedStatus = scanType === "HUB_RECEIVED"
+        ? PARCEL_STATUSES.PICKED_UP
+        : PARCEL_STATUSES.HUB_RECEIVED;
+      const currentParcel = db.prepare(
+        "SELECT status FROM parcels WHERE id = ?",
+      ).get(parcel.id);
+      if (!currentParcel || currentParcel.status !== expectedStatus) return false;
+
+      if (scanType === "HUB_DISPATCHED") {
+        const currentLatestScan = db.prepare(
+          "SELECT scan_type FROM hub_scans WHERE parcel_id = ? ORDER BY id DESC LIMIT 1",
+        ).get(parcel.id);
+        if (!currentLatestScan || currentLatestScan.scan_type !== "HUB_RECEIVED" || packageCondition !== "GOOD") {
+          return false;
+        }
+      }
+
+      const claimed = db.prepare(
+        "UPDATE parcels SET status = ?, updated_at = datetime('now') WHERE id = ? AND status = ?",
+      ).run(nextStatus, parcel.id, expectedStatus);
+      if (claimed.changes !== 1) return false;
+
       db.prepare(
         "INSERT INTO hub_scans (parcel_id, scan_type, hub_name, scanned_by, weight_kg, package_condition) VALUES (?, ?, ?, ?, ?, ?)",
       ).run(parcel.id, scanType, hubName, req.auth.userId, weightKg, packageCondition);
-
-      db.prepare(
-        "UPDATE parcels SET status = ?, updated_at = datetime('now') WHERE id = ?",
-      ).run(nextStatus, parcel.id);
 
       db.prepare(
         "INSERT INTO parcel_events (parcel_id, event_type, description, location, actor_user_id) VALUES (?, ?, ?, ?, ?)",
@@ -380,9 +481,15 @@ router.post(
         JSON.stringify({ trackingId: parcel.tracking_id, weightKg, packageCondition, hubName }),
         req.ip,
       );
+      return true;
     });
 
-    saveScan();
+    if (!saveScan()) {
+      return res.status(HTTP_STATUS.CONFLICT).json({
+        success: false,
+        message: "Parcel status changed or this hub scan was already recorded. Refresh the parcel before retrying.",
+      });
+    }
 
     return res.status(HTTP_STATUS.OK).json({
       success: true,
@@ -390,6 +497,37 @@ router.post(
       trackingId: parcel.tracking_id,
       status: nextStatus,
     });
+  },
+);
+
+router.get(
+  "/delivery-tasks",
+  requireAuth,
+  allowRoles(USER_ROLES.DELIVERY),
+  (req, res) => {
+    const page = Math.max(1, Number.parseInt(req.query.page, 10) || DEFAULT_PAGINATION.PAGE);
+    const requestedLimit = Number.parseInt(req.query.limit, 10) || DEFAULT_PAGINATION.LIMIT;
+    const limit = Math.min(Math.max(1, requestedLimit), DEFAULT_PAGINATION.MAX_LIMIT);
+    const offset = (page - 1) * limit;
+    const rows = db.prepare(`
+      SELECT tracking_id, sender_name, sender_phone, pickup_address,
+             receiver_name, receiver_phone, delivery_address,
+             item_category, item_description, weight_kg, status, payment_status, created_at
+      FROM parcels
+      WHERE delivery_partner_id = ?
+        AND status IN (?, ?, ?, ?)
+      ORDER BY id DESC
+      LIMIT ? OFFSET ?
+    `).all(
+      req.auth.userId,
+      PARCEL_STATUSES.PICKUP_ASSIGNED,
+      PARCEL_STATUSES.PICKED_UP,
+      PARCEL_STATUSES.HUB_RECEIVED,
+      PARCEL_STATUSES.OUT_FOR_DELIVERY,
+      limit,
+      offset,
+    );
+    return res.status(HTTP_STATUS.OK).json({ success: true, page, limit, parcels: rows });
   },
 );
 
@@ -414,8 +552,12 @@ router.get(
       });
     }
 
+    // Customer and Seller need the parcel timeline, but not internal hub locations.
+    const eventProjection = [USER_ROLES.OWNER, USER_ROLES.DELIVERY].includes(req.auth.role)
+      ? "event_type, description, location, created_at"
+      : "event_type, description, created_at";
     const events = db.prepare(
-      "SELECT event_type, description, location, created_at FROM parcel_events WHERE parcel_id = ? ORDER BY id ASC",
+      `SELECT ${eventProjection} FROM parcel_events WHERE parcel_id = ? ORDER BY id ASC`,
     ).all(parcel.id);
 
     return res.status(HTTP_STATUS.OK).json({

@@ -4,6 +4,7 @@
 package com.najakat.express
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -16,6 +17,8 @@ import android.widget.EditText
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.ArrayAdapter
+import android.widget.Spinner
 import android.widget.TextView
 import org.json.JSONObject
 
@@ -38,7 +41,26 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         window.statusBarColor = navy
         window.navigationBarColor = navy
-        showLoginScreen()
+        accessToken = TokenStore.read(this)
+        val token = accessToken
+        if (token.isNullOrBlank()) {
+            showLoginScreen()
+        } else {
+            ApiClient.request("auth/me", accessToken = token) { result ->
+                val authenticatedRole = result.getOrNull()
+                    ?.optJSONObject("user")
+                    ?.optString("role")
+                    ?.lowercase()
+                val expectedRole = BuildConfig.APP_ROLE.lowercase()
+                if (result.isSuccess && authenticatedRole == expectedRole) {
+                    showHome()
+                } else {
+                    accessToken = null
+                    TokenStore.clear(this)
+                    showLoginScreen()
+                }
+            }
+        }
     }
 
     private fun getMenu(role: String): List<MenuItem> {
@@ -65,6 +87,11 @@ class MainActivity : Activity() {
                     "यहाँ Delivery Partner की जानकारी, सौंपे गए पार्सल, डिलीवरी स्थिति और OTP पुष्टि का प्रबंधन होगा।"
                 ),
                 MenuItem(
+                    "Assign Delivery Parcels",
+                    "NRK पार्सल को मंजूर Delivery Partner को सौंपें।",
+                    "Owner पार्सल की Tracking ID डालकर सक्रिय और मंजूर Delivery Partner चुन सकता है।"
+                ),
+                MenuItem(
                     "Issue Delivery OTP",
                     "ग्राहक को देने के लिए सुरक्षित OTP जारी करें।",
                     "डिलीवरी पार्टनर के पार्सल के लिए Owner यहाँ एक बार उपयोग होने वाला OTP जारी करेगा।"
@@ -75,9 +102,19 @@ class MainActivity : Activity() {
                     "यहाँ Cash और UPI भुगतान, कंपनी कमीशन, Seller भुगतान, Delivery Partner की कमाई और रिपोर्ट दिखाई जाएगी।"
                 ),
                 MenuItem(
+                    "Seller & Delivery Payouts",
+                    "Seller और Delivery Partner के भुगतान मंजूर करें।",
+                    "Pending payout जाँचें, मंजूर करें और वास्तविक बैंक/UPI भुगतान के बाद Reference दर्ज करें।"
+                ),
+                MenuItem(
                     "Pricing & Commission Settings",
                     "पार्सल की कीमत और कंपनी कमीशन की व्यवस्था।",
                     "यहाँ बेस चार्ज, दूरी, वजन, हैंडलिंग, पैकिंग और कमीशन की दरें Owner तय करेगा। AI की सुझाई कीमत और Owner की कीमत अलग दर्ज होंगी। अंतिम मंजूरी के बाद ही ग्राहक को कीमत दिखाई जाएगी। अभी सुरक्षित Backend API तैयार है; ऐप का लाइव सर्वर कनेक्शन अगला चरण है।"
+                ),
+                MenuItem(
+                    "Customer Support",
+                    "ग्राहकों और Partners की शिकायतें देखें।",
+                    "शिकायतों की सूची, जाँच और समाधान की स्थिति Owner यहाँ अपडेट करेगा।"
                 ),
                 MenuItem(
                     "Owner AI Manager",
@@ -113,6 +150,11 @@ class MainActivity : Activity() {
                     "हर पार्सल की स्थिति Tracking ID से देखी जा सकेगी।"
                 ),
                 MenuItem(
+                    "My Parcel History",
+                    "अपनी सभी बुकिंग और भुगतान की स्थिति देखें।",
+                    "यहाँ आपकी अपनी बुकिंग, Tracking ID, पार्सल स्थिति, ग्राहक से प्राप्त भुगतान और वास्तविक Seller payout अलग-अलग दिखेंगे।"
+                ),
+                MenuItem(
                     "Payments",
                     "कमीशन और भुगतान का हिसाब।",
                     "Seller अपने पार्सल, कंपनी कमीशन और भुगतान का हिसाब देख सकेगा।"
@@ -121,6 +163,11 @@ class MainActivity : Activity() {
                     "Seller Tutor",
                     "हिंदी और उर्दू प्रशिक्षण।",
                     "ऐप चलाने, बुकिंग, पैकिंग, Pickup, Tracking और भुगतान का प्रशिक्षण मिलेगा।"
+                ),
+                MenuItem(
+                    "Help & Support",
+                    "समस्या या शिकायत दर्ज करें।",
+                    "अपने पार्सल या भुगतान से जुड़ी शिकायत दर्ज करें और उसकी स्थिति देखें।"
                 )
             )
 
@@ -284,6 +331,7 @@ class MainActivity : Activity() {
             backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
             setOnClickListener {
                 accessToken = null
+                TokenStore.clear(this@MainActivity)
                 showLoginScreen()
             }
         }
@@ -293,16 +341,59 @@ class MainActivity : Activity() {
     }
 
     private fun showDetail(item: MenuItem) {
+        if (BuildConfig.APP_ROLE == "owner" && item.title == "Customer Support") {
+            showSupportScreen(ownerMode = true)
+            return
+        }
+        if (item.title == "Help & Support") {
+            showSupportScreen(ownerMode = false)
+            return
+        }
+        if (BuildConfig.APP_ROLE == "seller" && item.title == "Pickup Address") {
+            showSellerPickupAddressScreen()
+            return
+        }
+        if (BuildConfig.APP_ROLE == "seller" && item.title == "Packing & Weight") {
+            showSellerPackingScreen()
+            return
+        }
+        if (BuildConfig.APP_ROLE == "seller" && item.title == "Seller Tutor") {
+            showSellerTutorScreen()
+            return
+        }
         if (item.title == "Parcel Tracking") {
             showTrackingPage()
             return
         }
-        if (BuildConfig.APP_ROLE == "customer" && item.title == "Book a Parcel") {
+        if (BuildConfig.APP_ROLE in setOf("customer", "seller") &&
+            item.title in setOf("Book a Parcel", "Parcel Booking")) {
             showBookingScreen()
             return
         }
-        if (BuildConfig.APP_ROLE == "delivery" && item.title == "My Delivery Tasks") {
+        if (BuildConfig.APP_ROLE == "seller" && item.title in setOf("My Parcel History", "Payments")) {
+            showSellerParcelHistoryScreen()
+            return
+        }
+        if (BuildConfig.APP_ROLE == "customer" &&
+            item.title in setOf("Booking History", "Pickup & Delivery")) {
+            showCustomerBookingHistoryScreen()
+            return
+        }
+        if (BuildConfig.APP_ROLE == "delivery" &&
+            item.title in setOf("My Delivery Tasks", "Pickup Verification", "Hub Scanning", "Delivery Verification")) {
             showDeliveryTasks()
+            return
+        }
+        if (BuildConfig.APP_ROLE == "delivery" && item.title == "Delivery History") {
+            showDeliveryFinanceScreen(showHistory = true)
+            return
+        }
+        if (BuildConfig.APP_ROLE == "delivery" && item.title == "My Earnings") {
+            showDeliveryFinanceScreen(showHistory = false)
+            return
+        }
+        if (BuildConfig.APP_ROLE == "owner" && item.title == "Assign Delivery Parcels") {
+            showOwnerAssignmentScreen()
             return
         }
         if (BuildConfig.APP_ROLE == "owner" && item.title == "Issue Delivery OTP") {
@@ -319,6 +410,10 @@ class MainActivity : Activity() {
         }
         if (BuildConfig.APP_ROLE == "owner" && item.title == "Payments & Reports") {
             showOwnerDashboardScreen()
+            return
+        }
+        if (BuildConfig.APP_ROLE == "owner" && item.title == "Seller & Delivery Payouts") {
+            showOwnerPayoutScreen()
             return
         }
         if (BuildConfig.APP_ROLE == "owner" &&
@@ -406,6 +501,147 @@ class MainActivity : Activity() {
 
 
 
+    private fun showSellerPackingScreen() {
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(backgroundColor)
+            isFillViewport = true
+        }
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(22), dp(20), dp(28))
+        }
+        scroll.addView(page)
+        addHeader(page, "Packing & Weight")
+        page.addView(makeText(
+            "पार्सल पैकिंग जाँच और वजन कैलकुलेटर",
+            18, navy, true
+        ).apply { setPadding(0, dp(16), 0, dp(8)) })
+        page.addView(makeText(
+            "यह Seller के लिए तैयारी का टूल है। यहाँ कोई डिलीवरी शुल्क तय या भुगतान नहीं होता। अंतिम वजन हब पर जाँचा जाएगा और कीमत Owner की मंजूर दर से तय होगी।",
+            14, muted, false
+        ).apply { setPadding(0, 0, 0, dp(14)) })
+
+        val weightInput = EditText(this).apply {
+            hint = "वास्तविक वजन किलो में (जैसे 2.5)"
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+            setSingleLine(true)
+            textSize = 16f
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            background = rounded(white, 10)
+        }
+        page.addView(weightInput, itemParams())
+        val result = makeText(
+            "वजन भरकर जाँचें दबाएँ।",
+            15, navy, true
+        ).apply { setPadding(dp(4), dp(10), dp(4), dp(14)) }
+        val calculate = Button(this).apply {
+            text = "वजन जाँचें"
+            setTextColor(white)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
+            setOnClickListener {
+                val entered = weightInput.text.toString().trim().toDoubleOrNull()
+                if (entered == null || entered <= 0.0 || entered > 1000.0) {
+                    result.text = "कृपया 0 से अधिक और 1000 किलो तक का सही वजन दर्ज करें।"
+                    result.setTextColor(Color.RED)
+                } else {
+                    result.text = "आपका दर्ज वजन: %.3f kg\nहब पर वास्तविक वजन दोबारा जाँचा जाएगा। अभी कोई शुल्क इस कैलकुलेटर से नहीं निकाला जाता।".format(java.util.Locale.US, entered)
+                    result.setTextColor(navy)
+                }
+            }
+        }
+        page.addView(calculate, itemParams())
+        page.addView(result)
+
+        page.addView(makeText("पैकिंग की जाँच सूची", 17, navy, true).apply {
+            setPadding(0, dp(10), 0, dp(8))
+        })
+        val checks = listOf(
+            "मजबूत डिब्बा/उचित पैकिंग चुनी है।",
+            "अंदर सामान हिलने से रोकने के लिए कुशन/भराव लगाया है।",
+            "नाजुक या तरल सामान सुरक्षित सील किया है।",
+            "डिब्बा सभी तरफ से अच्छी तरह बंद है।",
+            "पुराने लेबल हटाकर सही पता/लेबल लगाया है।",
+            "सामान लॉन्च की अनुमत गैर-नाशवान श्रेणी में है।",
+            "सामान का विवरण और वजन सही दर्ज किया है।"
+        )
+        checks.forEach { label ->
+            val check = android.widget.CheckBox(this).apply {
+                text = label
+                textSize = 14f
+                setTextColor(navy)
+                setPadding(dp(4), dp(5), dp(4), dp(5))
+            }
+            page.addView(check, itemParams())
+        }
+        page.addView(makeText(
+            "स्वीकार न करें: दूध, दही, पनीर, ताजे फल-सब्जियाँ, मांस, मछली, अंडे, आइसक्रीम या पका हुआ ताजा भोजन। प्रतिबंधित, खतरनाक या अवैध सामान भी न भेजें।",
+            14, Color.rgb(160, 55, 45), true
+        ).apply { setPadding(dp(4), dp(12), dp(4), dp(16)) })
+        val back = Button(this).apply {
+            text = "मुख्य पेज पर वापस जाएँ"
+            setTextColor(white)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
+            setOnClickListener { showHome() }
+        }
+        page.addView(back, itemParams())
+        setContentView(scroll)
+    }
+
+    private fun showSellerTutorScreen() {
+        val lessons = listOf(
+            "1. Seller App और रजिस्ट्रेशन" to "अपना सही नाम, मोबाइल नंबर और व्यवसाय का नाम भरें। घर से व्यवसाय चलाते हैं तो घर का सही Pickup पता दें। आवेदन जमा होने के बाद Owner आपकी जानकारी और क्षेत्र की जाँच करेगा। मंजूरी मिलने से पहले Seller अकाउंट सक्रिय नहीं होगा।",
+            "2. सामान की सही जानकारी" to "हर पार्सल के लिए सही सामान श्रेणी, नाम, विवरण, रंग/मॉडल जहाँ लागू हो और वास्तविक वजन लिखें। गलत वजन या गलत विवरण न दें। प्रतिबंधित, खतरनाक, अवैध और खराब होने वाले सामान की बुकिंग न करें। इस लॉन्च में दूध, दही, पनीर, ताजे फल-सब्जी, मांस-मछली-अंडा, आइसक्रीम और पका हुआ ताजा खाना स्वीकार नहीं है।",
+            "3. पैकिंग कैसे करें" to "मजबूत डिब्बा या उचित पैकिंग सामग्री चुनें। सामान को खाली जगह में हिलने न दें। तरल या नाजुक सामान को सुरक्षित सील करें। पुराने शिपिंग लेबल हटाएँ और Tracking ID/लेबल साफ दिखाई देने दें। खराब या खुली पैकिंग वाला पार्सल Pickup के लिए न दें।",
+            "4. Parcel Booking" to "भेजने वाले और पाने वाले का सही नाम व मोबाइल नंबर, Pickup और Delivery का पूरा पता, दोनों PIN Code, सेवा क्षेत्र, सामान का विवरण, वजन और Cash/UPI भुगतान विकल्प ध्यान से भरें। ग्राहक से पता और फोन नंबर दोबारा जाँच लें। बुकिंग अनुरोध भेजने के बाद NRK Tracking ID सुरक्षित रखें।",
+            "5. Pickup और Hub प्रक्रिया" to "Pickup की तारीख/समय के लिए ऐप में दिखाई गई जानकारी का पालन करें। पार्सल Delivery Partner को देते समय Tracking ID मिलाएँ। हब पर वजन और पैकेज की स्थिति जाँची जा सकती है। वजन या पैकिंग में अंतर हो तो सही जानकारी दर्ज होने तक पार्सल आगे न बढ़ाएँ।",
+            "6. Tracking और ग्राहक से व्यवहार" to "NRK Tracking ID से पार्सल की स्थिति देखें। ग्राहक को केवल सही और सत्यापित जानकारी दें। OTP ग्राहक स्वयं Delivery Partner को बताए; OTP किसी अनजान व्यक्ति या चैट समूह में साझा न करें। डिलीवरी पूरी होने से पहले ग्राहक को Delivered न बताएँ।",
+            "7. भुगतान, कमीशन और सहायता" to "ग्राहक का कुल भुगतान, कंपनी कमीशन और आपका Seller payout अलग-अलग चीजें हैं। ऐप/Owner द्वारा दर्ज वास्तविक payout स्थिति ही मानें। UPI भुगतान को केवल स्क्रीनशॉट देखकर Paid न मानें। भुगतान विवाद, नुकसान, गलत पता या शिकायत होने पर Owner/कंपनी सहायता से संपर्क करें; ग्राहक से अलग से अनधिकृत रकम न लें।"
+        )
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(backgroundColor)
+            isFillViewport = true
+        }
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(22), dp(20), dp(30))
+        }
+        scroll.addView(page)
+        addHeader(page, "Seller Tutor")
+        page.addView(makeText(
+            "NAJAKAT EXPRESS Seller प्रशिक्षण • लगभग 30–45 मिनट",
+            14, muted, false
+        ).apply { setPadding(0, dp(14), 0, dp(12)) })
+        page.addView(makeText(
+            "नीचे दिए गए पाठ क्रम से पढ़ें। हर चरण पूरा करने के बाद अगला चरण पढ़ें। यह अभी हिंदी टेक्स्ट प्रशिक्षण है; आवाज़ वाला प्रशिक्षण बाद में जोड़ा जाएगा।",
+            14, navy, false
+        ).apply { setPadding(0, 0, 0, dp(14)) })
+        lessons.forEach { (heading, explanation) ->
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(15), dp(14), dp(15), dp(14))
+                background = rounded(white, 12)
+                elevation = dp(1).toFloat()
+            }
+            card.addView(makeText(heading, 16, navy, true))
+            card.addView(makeText(explanation, 14, muted, false).apply {
+                setPadding(0, dp(8), 0, 0)
+            })
+            page.addView(card, itemParams())
+        }
+        page.addView(makeText(
+            "याद रखें: सही जानकारी, सुरक्षित पैकिंग और ग्राहक की गोपनीयता सबसे जरूरी है। किसी भी संदेह में बुकिंग आगे बढ़ाने से पहले Owner से पूछें।",
+            14, navy, true
+        ).apply { setPadding(dp(4), dp(8), dp(4), dp(16)) })
+        val back = Button(this).apply {
+            text = "मुख्य पेज पर वापस जाएँ"
+            setTextColor(white)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
+            setOnClickListener { showHome() }
+        }
+        page.addView(back, itemParams())
+        setContentView(scroll)
+    }
+
     private fun showLoginScreen() {
         showAuthScreen(false)
     }
@@ -430,7 +666,7 @@ class MainActivity : Activity() {
         addHeader(page, if (register) "नया रजिस्ट्रेशन" else roleTitle)
         if (!register && (role == "seller" || role == "delivery")) {
             page.addView(makeText(
-                "इस भूमिका का अकाउंट NAJAKAT EXPRESS Owner द्वारा जाँच और मंजूरी के बाद बनाया जाएगा। अभी इस ऐप से सार्वजनिक रजिस्ट्रेशन उपलब्ध नहीं है।",
+                "आप इस ऐप से Seller या Delivery Partner का आवेदन जमा कर सकते हैं। अकाउंट Owner की जाँच और मंजूरी के बाद ही सक्रिय होगा।",
                 14, muted, false
             ).apply { setPadding(0, dp(14), 0, dp(12)) })
         }
@@ -466,20 +702,70 @@ class MainActivity : Activity() {
             page.addView(input, itemParams())
         }
 
+        // Initial launch coverage: Amour, Jalalgarh, Kasba and Purnia city only.
+        val serviceAreaCodes = listOf(
+            "AMOUR", "JALALGARH", "KASBA", "PURNIA_EAST"
+        )
+        val serviceAreaLabels = listOf(
+            "अमौर (Amour)", "जलालगढ़ (Jalalgarh)", "कसबा (Kasba)",
+            "पूर्णिया पूर्व (Purnia East)"
+        )
+        fun addServiceAreaPicker() {
+            addField("serviceArea", "पिकअप / कार्य क्षेत्र का प्रखंड चुनें")
+            fields["serviceArea"]?.apply {
+                isFocusable = false
+                isFocusableInTouchMode = false
+                isClickable = true
+                setOnClickListener {
+                    android.app.AlertDialog.Builder(this@MainActivity)
+                        .setTitle("पूर्णिया जिले का प्रखंड चुनें")
+                        .setItems(serviceAreaLabels.toTypedArray()) { _, selected ->
+                            setText(serviceAreaLabels[selected])
+                        }
+                        .setNegativeButton("रद्द करें", null)
+                        .show()
+                }
+            }
+        }
+        fun selectedServiceAreaCode(): String {
+            val selectedLabel = fields["serviceArea"]?.text?.toString()?.trim().orEmpty()
+            val selectedIndex = serviceAreaLabels.indexOf(selectedLabel)
+            return serviceAreaCodes.getOrNull(selectedIndex).orEmpty()
+        }
+
         if (register) {
             addField("fullName", "पूरा नाम")
         }
         addField("phone", "10 अंकों का मोबाइल नंबर")
-        addField("password", "पासवर्ड (कम से कम 8 अक्षर)", true)
+        addField("password", if (role == "owner") "आपका पासवर्ड (OTP नहीं; कम से कम 8 अक्षर)" else "पासवर्ड (कम से कम 8 अक्षर)", true)
 
         if (register && role == "seller") {
             addField("businessName", "दुकान / घर के व्यवसाय का नाम")
             addField("pickupAddress", "पूरा Pickup पता")
-            addField("serviceArea", "सेवा क्षेत्र (जैसे Kasba, Purnia)")
+            addServiceAreaPicker()
         } else if (register && role == "delivery") {
-            addField("vehicleType", "वाहन प्रकार: TWO_WHEELER / THREE_WHEELER / FOUR_WHEELER")
+            addField("vehicleType", "वाहन प्रकार चुनें")
+            fields["vehicleType"]?.apply {
+                isFocusable = false
+                isClickable = true
+                setOnClickListener {
+                    val vehicleOptions = arrayOf(
+                        "दो पहिया वाहन — TWO_WHEELER",
+                        "तीन पहिया वाहन — THREE_WHEELER",
+                        "चार पहिया वाहन — FOUR_WHEELER"
+                    )
+                    android.app.AlertDialog.Builder(this@MainActivity)
+                        .setTitle("वाहन प्रकार चुनें")
+                        .setItems(vehicleOptions) { _, selected ->
+                            val values = arrayOf("TWO_WHEELER", "THREE_WHEELER", "FOUR_WHEELER")
+                            setText(values[selected])
+                        }
+                        .setNegativeButton("रद्द करें", null)
+                        .show()
+                }
+            }
             addField("vehicleNumber", "वाहन नंबर (वैकल्पिक)")
-            addField("serviceArea", "सेवा क्षेत्र (जैसे Amour, Purnia)")
+            addServiceAreaPicker()
         }
 
         val status = makeText("", 14, muted, false).apply {
@@ -491,29 +777,46 @@ class MainActivity : Activity() {
             backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
         }
         submit.setOnClickListener {
-            if (register && role != "customer") {
-                status.text = "Seller और Delivery Partner का रजिस्ट्रेशन Owner की जाँच और मंजूरी से होगा। इस फॉर्म से आवेदन जमा नहीं किया जा सकता।"
-                return@setOnClickListener
-            }
             val phone = fields["phone"]?.text?.toString()?.trim().orEmpty()
             val password = fields["password"]?.text?.toString().orEmpty()
+            val fullName = fields["fullName"]?.text?.toString()?.trim().orEmpty()
             if (!phone.matches(Regex("^[6-9]\\d{9}$")) || password.length < 8) {
-                status.text = "सही 10 अंकों का मोबाइल नंबर और कम से कम 8 अक्षर का पासवर्ड दर्ज करें।"
+                status.text = "सही 10 अंकों का मोबाइल नंबर और कम से कम 8 अक्षर का पासवर्ड दर्ज करें। यह OTP नहीं है।"
                 return@setOnClickListener
+            }
+            if (register && fullName.length < 2) {
+                status.text = "कृपया अपना पूरा नाम कम से कम 2 अक्षरों में दर्ज करें।"
+                return@setOnClickListener
+            }
+            if (register && role == "seller") {
+                val businessName = fields["businessName"]?.text?.toString()?.trim().orEmpty()
+                val pickupAddress = fields["pickupAddress"]?.text?.toString()?.trim().orEmpty()
+                if (businessName.length < 2 || pickupAddress.length < 8 || selectedServiceAreaCode().isBlank()) {
+                    status.text = "व्यवसाय का नाम, कम से कम 8 अक्षरों का Pickup पता और सेवा क्षेत्र भरें।"
+                    return@setOnClickListener
+                }
+            }
+            if (register && role == "delivery") {
+                val vehicleType = fields["vehicleType"]?.text?.toString()?.trim()?.uppercase().orEmpty()
+                val serviceArea = fields["serviceArea"]?.text?.toString()?.trim().orEmpty()
+                if (vehicleType !in setOf("TWO_WHEELER", "THREE_WHEELER", "FOUR_WHEELER") || selectedServiceAreaCode().isBlank()) {
+                    status.text = "वाहन प्रकार TWO_WHEELER, THREE_WHEELER या FOUR_WHEELER में से चुनें और सेवा क्षेत्र भरें।"
+                    return@setOnClickListener
+                }
             }
 
             val payload = JSONObject().put("phone", phone).put("password", password)
             if (register) {
-                payload.put("fullName", fields["fullName"]?.text?.toString()?.trim().orEmpty())
+                payload.put("fullName", fullName)
                 if (role == "seller") {
                     payload.put("businessName", fields["businessName"]?.text?.toString()?.trim().orEmpty())
                     payload.put("pickupAddress", fields["pickupAddress"]?.text?.toString()?.trim().orEmpty())
-                    payload.put("serviceArea", fields["serviceArea"]?.text?.toString()?.trim().orEmpty())
+                    payload.put("serviceArea", selectedServiceAreaCode())
                 } else if (role == "delivery") {
                     payload.put("vehicleType", fields["vehicleType"]?.text?.toString()?.trim()?.uppercase().orEmpty())
                     val vehicleNumber = fields["vehicleNumber"]?.text?.toString()?.trim().orEmpty()
                     if (vehicleNumber.isNotBlank()) payload.put("vehicleNumber", vehicleNumber)
-                    payload.put("serviceArea", fields["serviceArea"]?.text?.toString()?.trim().orEmpty())
+                    payload.put("serviceArea", selectedServiceAreaCode())
                 }
             }
 
@@ -545,6 +848,7 @@ class MainActivity : Activity() {
                                 if (accessToken == null) {
                                     status.text = "लॉगिन टोकन नहीं मिला। दोबारा प्रयास करें।"
                                 } else {
+                                    TokenStore.save(this@MainActivity, accessToken!!)
                                     showHome()
                                 }
                             }
@@ -559,9 +863,9 @@ class MainActivity : Activity() {
         page.addView(submit, itemParams())
         page.addView(status, itemParams())
 
-        if (role == "customer") {
+        if (role in setOf("customer", "seller", "delivery")) {
             val switchButton = Button(this).apply {
-                text = if (register) "पहले से अकाउंट है? लॉगिन करें" else "नया अकाउंट बनाएँ"
+                text = if (register) "पहले से अकाउंट है? लॉगिन करें" else "नया रजिस्ट्रेशन करें"
                 setTextColor(navy)
                 setOnClickListener { showAuthScreen(!register) }
             }
@@ -706,16 +1010,36 @@ class MainActivity : Activity() {
         }
         scroll.addView(page)
         addHeader(page, "Book a Parcel")
-        page.addView(makeText("सभी जानकारी सही भरें। कीमत Owner की पुष्टि के बाद बताई जाएगी।", 14, muted, false).apply {
+        page.addView(makeText("शुरुआती सेवा क्षेत्र: अमौर, जलालगढ़, कसबा और पूर्णिया शहर। Pickup और Delivery दोनों क्षेत्र चुनें और पूरा गाँव/मोहल्ला व पता लिखें। कीमत Owner की पुष्टि के बाद बताई जाएगी।", 14, muted, false).apply {
             setPadding(0, dp(16), 0, dp(12))
         })
 
+        val serviceAreaKeys = listOf("AMOUR", "JALALGARH", "KASBA", "PURNIA_EAST")
+        val serviceAreaLabels = listOf("क्षेत्र चुनें", "Amour", "Jalalgarh", "Kasba", "Purnia city")
+        fun areaSpinner(label: String): Spinner {
+            page.addView(makeText(label, 14, navy, true).apply { setPadding(0, dp(8), 0, dp(5)) })
+            val spinner = Spinner(this)
+            spinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, serviceAreaLabels)
+            spinner.setSelection(0)
+            page.addView(spinner, itemParams())
+            return spinner
+        }
+        val pickupArea = areaSpinner("Pickup प्रखंड")
+
         val fields = linkedMapOf<String, EditText>()
-        fun field(key: String, hint: String, numeric: Boolean = false) {
+        fun field(
+            key: String,
+            hint: String,
+            numeric: Boolean = false,
+            digitsOnly: Boolean = false,
+            maxLength: Int? = null
+        ) {
             val input = EditText(this).apply {
                 this.hint = hint
-                isSingleLine = false
-                if (numeric) inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+                isSingleLine = true
+                if (digitsOnly) inputType = InputType.TYPE_CLASS_NUMBER
+                else if (numeric) inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+                if (maxLength != null) filters = arrayOf(InputFilter.LengthFilter(maxLength))
                 setPadding(dp(12), dp(12), dp(12), dp(12))
                 background = rounded(white, 10)
             }
@@ -724,15 +1048,44 @@ class MainActivity : Activity() {
         }
 
         field("senderName", "भेजने वाले का नाम")
-        field("senderPhone", "भेजने वाले का मोबाइल नंबर", true)
-        field("pickupAddress", "Pickup का पूरा पता")
+        field("senderPhone", "भेजने वाले का मोबाइल नंबर (10 अंक)", digitsOnly = true, maxLength = 10)
+        field("pickupPincode", "Pickup PIN Code (6 अंक)", digitsOnly = true, maxLength = 6)
+        field("pickupAddress", "Pickup गाँव / मोहल्ला और पूरा पता")
         field("receiverName", "पाने वाले का नाम")
-        field("receiverPhone", "पाने वाले का मोबाइल नंबर", true)
-        field("deliveryAddress", "Delivery का पूरा पता")
-        field("itemCategory", "सामान की श्रेणी: PACKAGED_FOOD / GRAINS_PULSES / SPICES_MASALA / PERSONAL_CARE / HOME_CLEANING / STATIONERY / ELECTRONICS_ACCESSORIES / HARDWARE_UTENSILS")
+        field("receiverPhone", "पाने वाले का मोबाइल नंबर (10 अंक)", digitsOnly = true, maxLength = 10)
+        val deliveryArea = areaSpinner("Delivery प्रखंड")
+        field("deliveryPincode", "Delivery PIN Code (6 अंक)", digitsOnly = true, maxLength = 6)
+        field("deliveryAddress", "Delivery गाँव / मोहल्ला और पूरा पता")
+        val categoryKeys = listOf(
+            "PACKAGED_FOOD", "GRAINS_PULSES", "SPICES_MASALA", "PERSONAL_CARE",
+            "HOME_CLEANING", "STATIONERY", "ELECTRONICS_ACCESSORIES", "HARDWARE_UTENSILS"
+        )
+        val categoryLabels = listOf(
+            "सामान की श्रेणी चुनें", "पैक किया हुआ खाद्य सामान", "अनाज / दाल",
+            "मसाले", "पर्सनल केयर", "घर की सफाई का सामान", "स्टेशनरी",
+            "इलेक्ट्रॉनिक्स एक्सेसरीज़", "हार्डवेयर / बर्तन"
+        )
+        val categorySpinner = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, categoryLabels)
+            setSelection(0)
+        }
+        page.addView(makeText("सामान की श्रेणी", 14, navy, true).apply {
+            setPadding(0, dp(8), 0, dp(5))
+        })
+        page.addView(categorySpinner, itemParams())
+
         field("itemDescription", "सामान का विवरण")
         field("weightKg", "वजन किलो में (जैसे 2.5)", true)
-        field("paymentMethod", "भुगतान: CASH या UPI")
+
+        val paymentOptions = listOf("भुगतान का तरीका चुनें", "नकद (CASH)", "UPI")
+        val paymentSpinner = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, paymentOptions)
+            setSelection(0)
+        }
+        page.addView(makeText("भुगतान का तरीका", 14, navy, true).apply {
+            setPadding(0, dp(8), 0, dp(5))
+        })
+        page.addView(paymentSpinner, itemParams())
 
         val status = makeText("", 14, muted, false).apply {
             setPadding(dp(8), dp(12), dp(8), dp(12))
@@ -744,21 +1097,39 @@ class MainActivity : Activity() {
         }
         submit.setOnClickListener {
             val values = fields.mapValues { it.value.text.toString().trim() }
+            val pickupPosition = pickupArea.selectedItemPosition
+            val deliveryPosition = deliveryArea.selectedItemPosition
             val weight = values["weightKg"]?.toDoubleOrNull()
-            val category = values["itemCategory"].orEmpty().uppercase()
-            val payment = values["paymentMethod"].orEmpty().uppercase()
-            if (values.values.any { it.isBlank() } || weight == null || weight <= 0.0 ||
-                !category.matches(Regex("^(PACKAGED_FOOD|GRAINS_PULSES|SPICES_MASALA|PERSONAL_CARE|HOME_CLEANING|STATIONERY|ELECTRONICS_ACCESSORIES|HARDWARE_UTENSILS)$")) ||
-                payment !in setOf("CASH", "UPI")) {
-                status.text = "सभी जानकारी भरें। श्रेणी और भुगतान विकल्प दिए गए नामों में से चुनें।"
+            val categoryPosition = categorySpinner.selectedItemPosition
+            val paymentPosition = paymentSpinner.selectedItemPosition
+            val category = categoryKeys.getOrNull(categoryPosition - 1).orEmpty()
+            val payment = when (paymentPosition) {
+                1 -> "CASH"
+                2 -> "UPI"
+                else -> ""
+            }
+            val validPhone = Regex("^[6-9]\\d{9}$")
+            if (values.values.any { it.isBlank() } ||
+                !values["senderPhone"].orEmpty().matches(validPhone) ||
+                !values["receiverPhone"].orEmpty().matches(validPhone) ||
+                !values["pickupPincode"].orEmpty().matches(Regex("^\\d{6}$")) ||
+                !values["deliveryPincode"].orEmpty().matches(Regex("^\\d{6}$")) ||
+                pickupPosition !in 1..4 || deliveryPosition !in 1..4 ||
+                weight == null || weight <= 0.0 ||
+                category.isBlank() || payment.isBlank()) {
+                status.text = "सभी जानकारी भरें और Pickup तथा Delivery क्षेत्र चुनें। श्रेणी और भुगतान विकल्प दिए गए नामों में से चुनें।"
                 return@setOnClickListener
             }
             val body = JSONObject()
                 .put("senderName", values["senderName"])
                 .put("senderPhone", values["senderPhone"])
+                .put("pickupArea", serviceAreaKeys[pickupPosition - 1])
+                .put("pickupPincode", values["pickupPincode"])
                 .put("pickupAddress", values["pickupAddress"])
                 .put("receiverName", values["receiverName"])
                 .put("receiverPhone", values["receiverPhone"])
+                .put("deliveryArea", serviceAreaKeys[deliveryPosition - 1])
+                .put("deliveryPincode", values["deliveryPincode"])
                 .put("deliveryAddress", values["deliveryAddress"])
                 .put("itemCategory", category)
                 .put("itemDescription", values["itemDescription"])
@@ -795,6 +1166,360 @@ class MainActivity : Activity() {
         }
         setContentView(scroll)
     }
+    private fun showCustomerBookingHistoryScreen() {
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(backgroundColor)
+            isFillViewport = true
+        }
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(22), dp(20), dp(30))
+        }
+        scroll.addView(page)
+        addHeader(page, "Booking History")
+
+        val status = makeText("आपकी बुकिंग लोड हो रही हैं...", 14, muted, false).apply {
+            setPadding(0, dp(14), 0, dp(12))
+        }
+        page.addView(status)
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        page.addView(list, itemParams())
+
+        fun load() {
+            if (accessToken.isNullOrBlank() || !ApiClient.isConfigured()) {
+                status.text = "Customer लॉगिन और Backend HTTPS सर्वर जरूरी है।"
+                return
+            }
+            status.text = "आपकी बुकिंग लोड हो रही हैं..."
+            list.removeAllViews()
+            ApiClient.request("parcels?limit=100&page=1", accessToken = accessToken) { result ->
+                result.fold(
+                    onSuccess = { response ->
+                        val parcels = response.optJSONArray("parcels")
+                        list.removeAllViews()
+                        if (parcels == null || parcels.length() == 0) {
+                            status.text = "अभी आपकी कोई पार्सल बुकिंग उपलब्ध नहीं है।"
+                        } else {
+                            status.text = "आपकी कुल दिखाई गई बुकिंग: ${parcels.length()}"
+                            for (index in 0 until parcels.length()) {
+                                val parcel = parcels.optJSONObject(index) ?: continue
+                                val card = LinearLayout(this@MainActivity).apply {
+                                    orientation = LinearLayout.VERTICAL
+                                    setPadding(dp(14), dp(12), dp(14), dp(12))
+                                    background = rounded(white, 12)
+                                    elevation = dp(1).toFloat()
+                                }
+                                val trackingId = parcel.optString("tracking_id", "—")
+                                card.addView(makeText(trackingId, 16, navy, true))
+                                card.addView(makeText(
+                                    "स्थिति: ${parcel.optString("status", "—")}\n" +
+                                        "भुगतान: ${parcel.optString("payment_status", "—")}\n" +
+                                        "पार्सल श्रेणी: ${parcel.optString("item_category", "—")}\n" +
+                                        "वजन: ${parcel.optString("weight_kg", "—")} kg\n" +
+                                        "बुकिंग तारीख: ${parcel.optString("created_at", "—")}\n" +
+                                        "गतिविधियाँ देखने के लिए इस कार्ड पर टैप करें।",
+                                    13, muted, false
+                                ).apply { setPadding(0, dp(7), 0, 0) })
+                                card.setOnClickListener { showCustomerParcelTracking(trackingId) }
+                                list.addView(card, itemParams())
+                            }
+                        }
+                    },
+                    onFailure = { error ->
+                        status.text = error.message ?: "बुकिंग की सूची लोड नहीं हुई।"
+                    }
+                )
+            }
+        }
+
+        val refresh = Button(this).apply {
+            text = "बुकिंग Refresh करें"
+            setOnClickListener { load() }
+        }
+        page.addView(refresh, itemParams())
+        val back = Button(this).apply {
+            text = "मुख्य पेज पर वापस जाएँ"
+            setTextColor(white)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
+            setOnClickListener { showHome() }
+        }
+        page.addView(back, itemParams())
+        setContentView(scroll)
+        load()
+    }
+
+    private fun showCustomerParcelTracking(trackingId: String) {
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(backgroundColor)
+            isFillViewport = true
+        }
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(22), dp(20), dp(30))
+        }
+        scroll.addView(page)
+        addHeader(page, "Parcel Tracking")
+        val status = makeText("पार्सल की जानकारी लोड हो रही है...", 14, muted, false).apply {
+            setPadding(0, dp(14), 0, dp(12))
+        }
+        val details = makeText("", 14, navy, false).apply {
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+            background = rounded(white, 12)
+        }
+        page.addView(status)
+        page.addView(details, itemParams())
+        val back = Button(this).apply {
+            text = "बुकिंग हिस्ट्री पर वापस जाएँ"
+            setTextColor(white)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
+            setOnClickListener { showCustomerBookingHistoryScreen() }
+        }
+        page.addView(back, itemParams())
+        setContentView(scroll)
+
+        if (accessToken.isNullOrBlank() || !ApiClient.isConfigured()) {
+            status.text = "Customer लॉगिन और Backend HTTPS सर्वर जरूरी है।"
+            return
+        }
+        ApiClient.request("parcels/$trackingId", accessToken = accessToken) { result ->
+            result.fold(
+                onSuccess = { response ->
+                    val parcel = response.optJSONObject("parcel")
+                    if (parcel == null) {
+                        status.text = "पार्सल की जानकारी उपलब्ध नहीं है।"
+                    } else {
+                        status.text = "Tracking ID: $trackingId"
+                        val lines = mutableListOf(
+                            "वर्तमान स्थिति: ${parcel.optString("status", "—")}",
+                            "भुगतान स्थिति: ${parcel.optString("payment_status", "—")}",
+                            "पार्सल श्रेणी: ${parcel.optString("item_category", "—")}",
+                            "वजन: ${parcel.optString("weight_kg", "—")} kg",
+                            "बुकिंग तारीख: ${parcel.optString("created_at", "—")}",
+                            "",
+                            "पार्सल गतिविधियाँ:"
+                        )
+                        val events = response.optJSONArray("events")
+                        if (events != null && events.length() > 0) {
+                            for (index in 0 until events.length()) {
+                                val event = events.optJSONObject(index) ?: continue
+                                lines.add("• ${event.optString("event_type", "—")} — ${event.optString("description", "—")}")
+                                val time = event.optString("created_at")
+                                if (time.isNotBlank()) lines.add("  $time")
+                            }
+                        } else {
+                            lines.add("अभी कोई अतिरिक्त गतिविधि दर्ज नहीं है।")
+                        }
+                        details.text = lines.joinToString("\n")
+                    }
+                },
+                onFailure = { error ->
+                    status.text = error.message ?: "Tracking जानकारी लोड नहीं हुई।"
+                }
+            )
+        }
+    }
+
+
+    private fun showSellerPickupAddressScreen() {
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(backgroundColor)
+            isFillViewport = true
+        }
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(22), dp(20), dp(30))
+        }
+        scroll.addView(page)
+        addHeader(page, "Seller Pickup Address")
+        page.addView(makeText(
+            "यह वही दुकान या घर का पता है जहाँ से NAJAKAT EXPRESS पार्सल उठाएगा। सही और पूरा पता लिखें। पता बदलने पर सुरक्षा के लिए Seller लॉगिन रोक दिया जाएगा और Owner नए पते की जाँच करके दोबारा मंजूरी देगा।",
+            14, muted, false
+        ).apply { setPadding(0, dp(14), 0, dp(12)) })
+
+        val address = EditText(this).apply {
+            hint = "घर/दुकान नंबर, गली, गाँव/मोहल्ला, प्रखंड, जिला, PIN"
+            minLines = 3
+            maxLines = 5
+            gravity = Gravity.TOP or Gravity.START
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            background = rounded(white, 10)
+        }
+        page.addView(address, itemParams())
+        val profileInfo = makeText("आपका मौजूदा Pickup पता लोड हो रहा है...", 13, muted, false)
+        page.addView(profileInfo.apply { setPadding(0, dp(8), 0, dp(10)) })
+        val status = makeText("", 14, navy, true).apply { setPadding(0, dp(8), 0, dp(10)) }
+        page.addView(status)
+
+        val save = Button(this).apply {
+            text = "नया Pickup पता सेव करें"
+            setTextColor(white)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
+        }
+        page.addView(save, itemParams())
+        val back = Button(this).apply {
+            text = "मुख्य पेज पर वापस जाएँ"
+            setOnClickListener { showHome() }
+        }
+        page.addView(back, itemParams())
+
+        if (accessToken.isNullOrBlank() || !ApiClient.isConfigured()) {
+            profileInfo.text = "Seller लॉगिन और Backend HTTPS सर्वर जरूरी है।"
+            save.isEnabled = false
+        } else {
+            ApiClient.request("auth/seller/profile", accessToken = accessToken) { result ->
+                result.fold(
+                    onSuccess = { response ->
+                        val profile = response.optJSONObject("profile")
+                        if (profile != null) {
+                            address.setText(profile.optString("pickupAddress"))
+                            profileInfo.text = "व्यवसाय: ${profile.optString("businessName")} • सेवा क्षेत्र: ${profile.optString("serviceArea")} • मंजूरी: ${profile.optString("approvalStatus")}"
+                        } else {
+                            profileInfo.text = "Seller profile उपलब्ध नहीं है।"
+                            save.isEnabled = false
+                        }
+                    },
+                    onFailure = { error ->
+                        profileInfo.text = error.message ?: "Pickup पता लोड नहीं हुआ।"
+                        save.isEnabled = false
+                    }
+                )
+            }
+        }
+
+        save.setOnClickListener {
+            val newAddress = address.text.toString().trim()
+            if (newAddress.length < 8) {
+                status.text = "कृपया कम से कम 8 अक्षर का पूरा Pickup पता लिखें।"
+                return@setOnClickListener
+            }
+            save.isEnabled = false
+            status.text = "पता सुरक्षित रूप से सेव हो रहा है..."
+            val body = JSONObject().put("pickupAddress", newAddress)
+            ApiClient.request(
+                "auth/seller/pickup-address",
+                method = "PATCH",
+                accessToken = accessToken,
+                body = body
+            ) { result ->
+                result.fold(
+                    onSuccess = { response ->
+                        val changed = response.optBoolean("changed", false)
+                        if (changed) {
+                            status.text = "पता सेव हो गया। Owner की जाँच और मंजूरी तक आपका लॉगिन बंद रहेगा।"
+                            accessToken = null
+                            TokenStore.clear(this@MainActivity)
+                            address.isEnabled = false
+                            save.isEnabled = false
+                            back.text = "लॉगिन स्क्रीन पर जाएँ"
+                            back.setOnClickListener { showLoginScreen() }
+                        } else {
+                            status.text = response.optString("message", "कोई बदलाव नहीं हुआ।")
+                            save.isEnabled = true
+                        }
+                    },
+                    onFailure = { error ->
+                        status.text = error.message ?: "Pickup पता सेव नहीं हुआ।"
+                        save.isEnabled = true
+                    }
+                )
+            }
+        }
+        setContentView(scroll)
+    }
+
+    private fun showSellerParcelHistoryScreen() {
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(backgroundColor)
+            isFillViewport = true
+        }
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(22), dp(20), dp(30))
+        }
+        scroll.addView(page)
+        addHeader(page, "My Parcel History")
+
+        val status = makeText("आपकी बुकिंग लोड हो रही हैं...", 14, muted, false).apply {
+            setPadding(0, dp(14), 0, dp(12))
+        }
+        page.addView(status)
+
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        page.addView(list, itemParams())
+
+        fun money(paise: Long): String = String.format("₹%.2f", paise / 100.0)
+
+        fun load() {
+            if (accessToken.isNullOrBlank() || !ApiClient.isConfigured()) {
+                status.text = "Seller लॉगिन और Backend HTTPS सर्वर जरूरी है।"
+                return
+            }
+            status.text = "आपकी बुकिंग लोड हो रही हैं..."
+            list.removeAllViews()
+            ApiClient.request("parcels?limit=100&page=1", accessToken = accessToken) { result ->
+                result.fold(
+                    onSuccess = { response ->
+                        val parcels = response.optJSONArray("parcels")
+                        list.removeAllViews()
+                        if (parcels == null || parcels.length() == 0) {
+                            status.text = "अभी आपकी कोई पार्सल बुकिंग उपलब्ध नहीं है।"
+                        } else {
+                            status.text = "आपकी कुल दिखाई गई बुकिंग: ${parcels.length()}"
+                            for (index in 0 until parcels.length()) {
+                                val parcel = parcels.optJSONObject(index) ?: continue
+                                val tracking = parcel.optString("tracking_id", "—")
+                                val amount = if (parcel.isNull("final_amount_paise")) {
+                                    "कीमत अभी Owner की पुष्टि की प्रतीक्षा में है"
+                                } else {
+                                    "ग्राहक की पार्सल कीमत: ${money(parcel.optLong("final_amount_paise"))}"
+                                }
+                                val ledgerTotal = parcel.optLong("seller_earning_total_paise")
+                                val ledgerPaid = parcel.optLong("seller_earning_paid_paise")
+                                val ledgerPending = (ledgerTotal - ledgerPaid).coerceAtLeast(0)
+                                val earningText = if (ledgerTotal <= 0) {
+                                    "Seller payout: अभी कोई वास्तविक earning entry दर्ज नहीं"
+                                } else {
+                                    "Seller की दर्ज कमाई: ${money(ledgerTotal)}\nभुगतान हो चुका: ${money(ledgerPaid)}\nबाकी payout: ${money(ledgerPending)}"
+                                }
+                                val card = LinearLayout(this@MainActivity).apply {
+                                    orientation = LinearLayout.VERTICAL
+                                    setPadding(dp(14), dp(12), dp(14), dp(12))
+                                    background = rounded(white, 12)
+                                    elevation = dp(1).toFloat()
+                                }
+                                card.addView(makeText(tracking, 16, navy, true))
+                                card.addView(makeText(
+                                    "स्थिति: ${parcel.optString("status")}\nग्राहक भुगतान स्थिति: ${parcel.optString("payment_status")}\n$amount\n$earningText",
+                                    13, muted, false
+                                ).apply { setPadding(0, dp(7), 0, 0) })
+                                list.addView(card, itemParams())
+                            }
+                        }
+                    },
+                    onFailure = { error ->
+                        status.text = error.message ?: "बुकिंग की सूची लोड नहीं हुई।"
+                    }
+                )
+            }
+        }
+
+        val refresh = Button(this).apply {
+            text = "बुकिंग Refresh करें"
+            setOnClickListener { load() }
+        }
+        page.addView(refresh, itemParams())
+
+        val back = Button(this).apply {
+            text = "मुख्य पेज पर वापस जाएँ"
+            setTextColor(white)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
+            setOnClickListener { showHome() }
+        }
+        page.addView(back, itemParams())
+        setContentView(scroll)
+        load()
+    }
 
     private fun showDeliveryTasks() {
         val scroll = ScrollView(this).apply {
@@ -822,8 +1547,8 @@ class MainActivity : Activity() {
 
         fun loadTasks() {
             statusView.text = "आपके पार्सल लोड हो रहे हैं..."
-            ApiClient.request("parcels?limit=100&page=1", accessToken = accessToken) { result ->
-                page.removeViews(2, (page.childCount - 3).coerceAtLeast(0))
+            ApiClient.request("parcels/delivery-tasks?limit=100&page=1", accessToken = accessToken) { result ->
+                page.removeViews(3, (page.childCount - 3).coerceAtLeast(0))
                 result.fold(
                     onSuccess = { response ->
                         val parcels = response.optJSONArray("parcels")
@@ -844,7 +1569,7 @@ class MainActivity : Activity() {
                                 }
                                 card.addView(makeText(tracking, 16, navy, true))
                                 card.addView(makeText(
-                                    "स्थिति: $state\nसामान: ${parcel.optString("item_category")}\nवजन: $weight kg",
+                                    "स्थिति: $state\nभेजने वाले: ${parcel.optString("sender_name")}\nमोबाइल: ${parcel.optString("sender_phone")}\nPickup पता: ${parcel.optString("pickup_address")}\nपाने वाले: ${parcel.optString("receiver_name")}\nमोबाइल: ${parcel.optString("receiver_phone")}\nDelivery पता: ${parcel.optString("delivery_address")}\nसामान: ${parcel.optString("item_category")} - ${parcel.optString("item_description")}\nवजन: $weight kg",
                                     14, muted, false
                                 ).apply { setPadding(0, dp(7), 0, dp(10)) })
 
@@ -963,6 +1688,127 @@ class MainActivity : Activity() {
         else loadTasks()
     }
 
+
+
+    private fun showDeliveryFinanceScreen(showHistory: Boolean) {
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(backgroundColor)
+            isFillViewport = true
+        }
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(22), dp(20), dp(30))
+        }
+        scroll.addView(page)
+        addHeader(page, if (showHistory) "Delivery History" else "My Earnings")
+        val status = makeText("आपका रिकॉर्ड लोड हो रहा है...", 14, muted, false).apply {
+            setPadding(0, dp(14), 0, dp(12))
+        }
+        page.addView(status)
+        val summary = makeText("", 15, navy, true).apply {
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+            background = rounded(white, 12)
+        }
+        page.addView(summary, itemParams())
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        page.addView(list, itemParams())
+
+        fun money(paise: Long): String = String.format("₹%.2f", paise / 100.0)
+
+        fun load() {
+            if (accessToken.isNullOrBlank() || !ApiClient.isConfigured()) {
+                status.text = "Delivery Partner लॉगिन और Backend HTTPS सर्वर जरूरी है।"
+                summary.text = ""
+                return
+            }
+            status.text = "आपका रिकॉर्ड लोड हो रहा है..."
+            summary.text = ""
+            list.removeAllViews()
+            ApiClient.request("parcels?limit=100&page=1", accessToken = accessToken) { result ->
+                result.fold(
+                    onSuccess = { response ->
+                        val parcels = response.optJSONArray("parcels")
+                        var total = 0L
+                        var paid = 0L
+                        var deliveredCount = 0
+                        val visible = mutableListOf<JSONObject>()
+                        if (parcels != null) {
+                            for (index in 0 until parcels.length()) {
+                                val parcel = parcels.optJSONObject(index) ?: continue
+                                val earned = parcel.optLong("delivery_earning_total_paise")
+                                val settled = parcel.optLong("delivery_earning_paid_paise")
+                                total += earned
+                                paid += settled
+                                if (parcel.optString("status") == "DELIVERED") {
+                                    deliveredCount++
+                                }
+                                if (!showHistory || parcel.optString("status") == "DELIVERED") {
+                                    visible.add(parcel)
+                                }
+                            }
+                        }
+                        val pending = (total - paid).coerceAtLeast(0)
+                        status.text = if (showHistory) {
+                            "आपकी पूरी हुई डिलीवरी: $deliveredCount"
+                        } else {
+                            "दिखाए गए अधिकतम 100 सौंपे गए पार्सल का हिसाब"
+                        }
+                        summary.text = if (showHistory) {
+                            "पूरी डिलीवरी: $deliveredCount"
+                        } else {
+                            "कुल दर्ज कमाई: ${money(total)}\nभुगतान हो चुका: ${money(paid)}\nबाकी दर्ज payout: ${money(pending)}"
+                        }
+                        if (visible.isEmpty()) {
+                            list.addView(makeText(
+                                if (showHistory) "अभी कोई पूरी हुई डिलीवरी उपलब्ध नहीं है।" else "अभी कोई कमाई या सौंपा गया पार्सल उपलब्ध नहीं है।",
+                                14, muted, false
+                            ).apply { setPadding(0, dp(12), 0, dp(12)) })
+                        } else {
+                            for (parcel in visible) {
+                                val card = LinearLayout(this@MainActivity).apply {
+                                    orientation = LinearLayout.VERTICAL
+                                    setPadding(dp(14), dp(12), dp(14), dp(12))
+                                    background = rounded(white, 12)
+                                    elevation = dp(1).toFloat()
+                                }
+                                val tracking = parcel.optString("tracking_id", "—")
+                                val earned = parcel.optLong("delivery_earning_total_paise")
+                                val settled = parcel.optLong("delivery_earning_paid_paise")
+                                card.addView(makeText(tracking, 16, navy, true))
+                                val details = if (showHistory) {
+                                    "स्थिति: DELIVERED\nतारीख: ${parcel.optString("created_at", "—")}"
+                                } else {
+                                    "स्थिति: ${parcel.optString("status", "—")}\nदर्ज कमाई: ${money(earned)}\nभुगतान हो चुका: ${money(settled)}\nबाकी payout: ${money((earned - settled).coerceAtLeast(0))}"
+                                }
+                                card.addView(makeText(details, 13, muted, false).apply {
+                                    setPadding(0, dp(7), 0, 0)
+                                })
+                                list.addView(card, itemParams())
+                            }
+                        }
+                    },
+                    onFailure = { error ->
+                        status.text = error.message ?: "रिकॉर्ड लोड नहीं हुआ।"
+                    }
+                )
+            }
+        }
+
+        val refresh = Button(this).apply {
+            text = "रिकॉर्ड Refresh करें"
+            setOnClickListener { load() }
+        }
+        page.addView(refresh, itemParams())
+        val back = Button(this).apply {
+            text = "मुख्य पेज पर वापस जाएँ"
+            setTextColor(white)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
+            setOnClickListener { showHome() }
+        }
+        page.addView(back, itemParams())
+        setContentView(scroll)
+        load()
+    }
 
     private fun showOwnerPricingScreen() {
         val scroll = ScrollView(this).apply { setBackgroundColor(backgroundColor); isFillViewport = true }
@@ -1098,6 +1944,10 @@ class MainActivity : Activity() {
                     "स्थिति: ${p.optString("status")}\nभुगतान: ${p.optString("payment_status")}\nश्रेणी: ${p.optString("item_category")}\nवजन: ${p.optDouble("weight_kg")} kg",
                     14, muted, false
                 ).apply { setPadding(0, dp(7), 0, dp(8)) })
+                card.addView(makeText(
+                    "भेजने वाला: ${p.optString("sender_name")} (${p.optString("sender_phone")})\nPickup: ${p.optString("pickup_area")} - PIN ${p.optString("pickup_pincode")}\nPickup पता: ${p.optString("pickup_address")}\nपाने वाला: ${p.optString("receiver_name")} (${p.optString("receiver_phone")})\nDelivery: ${p.optString("delivery_area")} - PIN ${p.optString("delivery_pincode")}\nDelivery पता: ${p.optString("delivery_address")}",
+                    13, muted, false
+                ).apply { setPadding(0, dp(2), 0, dp(8)) })
                 if (p.optString("status") == "QUOTE_PENDING") {
                     val trackingId = p.optString("tracking_id")
                     val weightKg = p.optDouble("weight_kg")
@@ -1289,13 +2139,48 @@ class MainActivity : Activity() {
             addMetric("कीमत तय होने की प्रतीक्षा", parcels.optInt("awaitingQuote").toString())
             addMetric("सक्रिय पार्सल", parcels.optInt("active").toString())
             addMetric("डिलीवर पार्सल", parcels.optInt("delivered").toString())
-            addMetric("कंपनी को प्राप्त भुगतान", money(payments.optLong("receivedPaise")))
+            addMetric("ग्राहकों से सत्यापित कुल भुगतान", money(payments.optLong("receivedPaise")))
             addMetric("बाकी / लंबित भुगतान", money(payments.optLong("pendingPaise")))
             addMetric("Seller/Delivery को लंबित भुगतान", money(payouts.optLong("pendingPaise")))
+            addMetric("मंजूर, भुगतान बाकी", money(payouts.optLong("approvedPaise")))
+            addMetric("भुगतान पूरा (Ledger)", money(payouts.optLong("paidPaise")))
             addMetric("मंजूरी के लिए Seller", approvals.optInt("sellers").toString())
             addMetric("मंजूरी के लिए Delivery Partner", approvals.optInt("deliveryPartners").toString())
             addMetric("सक्रिय ग्राहक / Seller / Delivery",
                 "${people.optInt("customers")} / ${people.optInt("sellers")} / ${people.optInt("deliveryPartners")}")
+            val payoutBreakdown = payouts.optJSONArray("byEntryType")
+            page.addView(makeText("कमाई और कमीशन का विवरण", 17, navy, true).apply {
+                setPadding(0, dp(16), 0, dp(8))
+            })
+            if (payoutBreakdown == null || payoutBreakdown.length() == 0) {
+                page.addView(makeText("अभी Seller, Delivery या Company Commission की ledger entries उपलब्ध नहीं हैं।", 14, muted, false))
+            } else {
+                for (i in 0 until payoutBreakdown.length()) {
+                    val entry = payoutBreakdown.optJSONObject(i) ?: continue
+                    val entryType = when (entry.optString("entryType")) {
+                        "SELLER_EARNING" -> "Seller की कमाई"
+                        "DELIVERY_EARNING" -> "Delivery Partner की कमाई"
+                        "COMPANY_COMMISSION" -> "NAJAKAT EXPRESS कमीशन"
+                        "ADJUSTMENT" -> "अन्य समायोजन"
+                        else -> entry.optString("entryType", "अन्य")
+                    }
+                    val entryStatus = when (entry.optString("status")) {
+                        "PENDING" -> "लंबित"
+                        "APPROVED" -> "मंजूर, भुगतान बाकी"
+                        "PAID" -> "भुगतान दर्ज"
+                        "REVERSED" -> "Reverse"
+                        else -> entry.optString("status", "—")
+                    }
+                    page.addView(makeText(
+                        "$entryType • $entryStatus\nरकम: ${money(entry.optLong("amountPaise"))} • रिकॉर्ड: ${entry.optInt("entryCount")}",
+                        14, muted, false
+                    ).apply {
+                        setPadding(dp(12), dp(10), dp(12), dp(10))
+                        background = rounded(white, 8)
+                    }, itemParams())
+                }
+            }
+
             val recent = dashboard.optJSONArray("recentParcels")
             page.addView(makeText("हाल की बुकिंग", 17, navy, true).apply {
                 setPadding(0, dp(16), 0, dp(8))
@@ -1330,6 +2215,302 @@ class MainActivity : Activity() {
             status.text = "Owner लॉगिन और Backend HTTPS सर्वर जरूरी है।"
             refresh.isEnabled = false
         } else loadDashboard()
+    }
+
+    private fun showOwnerPayoutScreen() {
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(backgroundColor)
+            isFillViewport = true
+        }
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(22), dp(20), dp(30))
+        }
+        scroll.addView(page)
+        addHeader(page, "Seller & Delivery Payouts")
+        val status = makeText("भुगतान रिकॉर्ड लोड हो रहे हैं...", 14, muted, false).apply {
+            setPadding(0, dp(12), 0, dp(10))
+        }
+        page.addView(status)
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        page.addView(list, itemParams())
+
+        fun money(paise: Long): String = String.format("₹%.2f", paise / 100.0)
+        fun confirmAction(title: String, message: String, action: () -> Unit) {
+            AlertDialog.Builder(this@MainActivity)
+                .setTitle(title)
+                .setMessage(message)
+                .setNegativeButton("रद्द करें", null)
+                .setPositiveButton("पुष्टि करें") { _, _ -> action() }
+                .show()
+        }
+
+        fun loadPayouts() {
+            if (accessToken.isNullOrBlank() || !ApiClient.isConfigured()) {
+                status.text = "Owner लॉगिन और Backend HTTPS सर्वर जरूरी है।"
+                return
+            }
+            status.text = "भुगतान रिकॉर्ड लोड हो रहे हैं..."
+            list.removeAllViews()
+            ApiClient.request("owner-operations/payout-ledger?limit=100&offset=0", accessToken = accessToken) { result ->
+                result.fold(
+                    onSuccess = { response ->
+                        val payouts = response.optJSONArray("payouts")
+                        list.removeAllViews()
+                        if (payouts == null || payouts.length() == 0) {
+                            status.text = "अभी कोई payout ledger entry उपलब्ध नहीं है।"
+                        } else {
+                            status.text = "कुल रिकॉर्ड: ${payouts.length()} (नवीनतम 100)"
+                            for (index in 0 until payouts.length()) {
+                                val payout = payouts.optJSONObject(index) ?: continue
+                                val payoutId = payout.optLong("id")
+                                val recipient = payout.optString("recipient_name", "—")
+                                val phone = payout.optString("recipient_phone", "—")
+                                val tracking = payout.optString("tracking_id", "पार्सल लिंक उपलब्ध नहीं")
+                                val type = payout.optString("entry_type", "—")
+                                val amount = money(payout.optLong("amount_paise"))
+                                val payoutStatus = payout.optString("status", "—")
+                                val reference = EditText(this@MainActivity).apply {
+                                    hint = "बैंक/UPI Reference Number (Paid के लिए जरूरी)"
+                                    isSingleLine = true
+                                    setPadding(dp(10), dp(10), dp(10), dp(10))
+                                    background = rounded(white, 8)
+                                }
+                                val card = LinearLayout(this@MainActivity).apply {
+                                    orientation = LinearLayout.VERTICAL
+                                    setPadding(dp(14), dp(12), dp(14), dp(12))
+                                    background = rounded(white, 12)
+                                    elevation = dp(1).toFloat()
+                                }
+                                card.addView(makeText("Payout #$payoutId • $recipient", 15, navy, true))
+                                card.addView(makeText(
+                                    "मोबाइल: $phone\nTracking: $tracking\nप्रकार: $type\nरकम: $amount\nस्थिति: $payoutStatus\nReference: ${payout.optString("reference_note", "—")}",
+                                    13, muted, false
+                                ).apply { setPadding(0, dp(6), 0, dp(8)) })
+                                card.addView(reference, itemParams())
+                                fun updatePayout(nextStatus: String, note: String? = null) {
+                                    val body = JSONObject().put("status", nextStatus)
+                                    if (!note.isNullOrBlank()) body.put("referenceNote", note.trim())
+                                    ApiClient.request(
+                                        "owner-operations/payout-ledger/$payoutId/status",
+                                        method = "POST",
+                                        accessToken = accessToken,
+                                        body = body
+                                    ) { updateResult ->
+                                        updateResult.fold(
+                                            onSuccess = {
+                                                status.text = "Payout #$payoutId अपडेट हुआ: $nextStatus"
+                                                loadPayouts()
+                                            },
+                                            onFailure = { error ->
+                                                status.text = error.message ?: "Payout अपडेट नहीं हुआ।"
+                                            }
+                                        )
+                                    }
+                                }
+                                when (payoutStatus) {
+                                    "PENDING" -> {
+                                        val approve = Button(this@MainActivity).apply {
+                                            text = "Approve करें"
+                                            setOnClickListener {
+                                                confirmAction("Payout मंजूर करें?", "इस payout entry को मंजूर करने की पुष्टि करें। अभी बैंक/UPI से पैसा नहीं भेजा जाएगा।") {
+                                                    updatePayout("APPROVED")
+                                                }
+                                            }
+                                        }
+                                        card.addView(approve, itemParams())
+                                        val reverse = Button(this@MainActivity).apply {
+                                            text = "गलत Entry Reverse करें"
+                                            setOnClickListener {
+                                                confirmAction("Payout Reverse करें?", "यह payout entry गलत है और इसे Reverse करना है?") {
+                                                    updatePayout("REVERSED", "Owner reversal: payout entry reviewed")
+                                                }
+                                            }
+                                        }
+                                        card.addView(reverse, itemParams())
+                                    }
+                                    "APPROVED" -> {
+                                        val paid = Button(this@MainActivity).apply {
+                                            text = "भुगतान हो चुका है — Reference दर्ज करें"
+                                            setOnClickListener {
+                                                val note = reference.text.toString().trim()
+                                                if (note.length < 3) {
+                                                    status.text = "Paid दर्ज करने से पहले असली बैंक/UPI Reference Number भरें।"
+                                                } else confirmAction("भुगतान की पुष्टि करें?", "क्या आपने बैंक/UPI से ${amount} वास्तव में भेज दिया है? Reference: $note") {
+                                                    updatePayout("PAID", note)
+                                                }
+                                            }
+                                        }
+                                        card.addView(paid, itemParams())
+                                        val reverse = Button(this@MainActivity).apply {
+                                            text = "गलत Entry Reverse करें"
+                                            setOnClickListener {
+                                                confirmAction("Payout Reverse करें?", "यह payout entry गलत है और इसे Reverse करना है?") {
+                                                    updatePayout("REVERSED", "Owner reversal: payout entry reviewed")
+                                                }
+                                            }
+                                        }
+                                        card.addView(reverse, itemParams())
+                                    }
+                                }
+                                list.addView(card, itemParams())
+                            }
+                        }
+                    },
+                    onFailure = { error ->
+                        status.text = error.message ?: "Payout रिकॉर्ड लोड नहीं हुए।"
+                    }
+                )
+            }
+        }
+
+        val refresh = Button(this).apply {
+            text = "Payout Refresh करें"
+            setOnClickListener { loadPayouts() }
+        }
+        page.addView(refresh, 0)
+        val note = makeText(
+            "महत्वपूर्ण: यह स्क्रीन बैंक या UPI से पैसा नहीं भेजती। पहले वास्तविक भुगतान अपने बैंक/UPI से करें, फिर सही Reference Number डालकर Paid दर्ज करें।",
+            13, muted, false
+        ).apply { setPadding(0, dp(8), 0, dp(12)) }
+        page.addView(note, 1)
+        val back = Button(this).apply {
+            text = "मुख्य पेज पर वापस जाएँ"
+            setTextColor(white)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
+            setOnClickListener { showHome() }
+        }
+        page.addView(back, itemParams())
+        setContentView(scroll)
+        loadPayouts()
+    }
+
+    private fun showOwnerAssignmentScreen() {
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(backgroundColor)
+            isFillViewport = true
+        }
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(22), dp(20), dp(30))
+        }
+        scroll.addView(page)
+        addHeader(page, "Assign Delivery Parcels")
+        page.addView(makeText(
+            "पहले पार्सल की NRK Tracking ID भरें। फिर सूची से सक्रिय और Owner-approved Delivery Partner चुनें। पार्सल की कीमत Confirm और भुगतान PAID होना जरूरी है।",
+            14, muted, false
+        ).apply { setPadding(0, dp(14), 0, dp(12)) })
+
+        val tracking = EditText(this).apply {
+            hint = "NRK-2026-000001"
+            isSingleLine = true
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            background = rounded(white, 10)
+        }
+        page.addView(tracking, itemParams())
+        val status = makeText("Delivery Partner सूची लोड करने के लिए नीचे बटन दबाएँ।", 14, muted, false).apply {
+            setPadding(dp(10), dp(12), dp(10), dp(12))
+            background = rounded(white, 10)
+        }
+        page.addView(status, itemParams())
+        val partnerList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        page.addView(partnerList, itemParams())
+
+        fun loadPartners() {
+            if (accessToken.isNullOrBlank() || !ApiClient.isConfigured()) {
+                status.text = "Owner लॉगिन और Backend HTTPS सर्वर जरूरी है।"
+                return
+            }
+            status.text = "मंजूर Delivery Partner लोड हो रहे हैं..."
+            partnerList.removeAllViews()
+            ApiClient.request("owner-operations/delivery-partners", accessToken = accessToken) { result ->
+                result.fold(
+                    onSuccess = { response ->
+                        val partners = response.optJSONArray("deliveryPartners")
+                        partnerList.removeAllViews()
+                        if (partners == null || partners.length() == 0) {
+                            status.text = "अभी कोई सक्रिय और मंजूर Delivery Partner उपलब्ध नहीं है।"
+                        } else {
+                            status.text = "उपलब्ध Delivery Partner: ${partners.length()}"
+                            for (index in 0 until partners.length()) {
+                                val partner = partners.optJSONObject(index) ?: continue
+                                val partnerId = partner.optInt("id")
+                                val name = partner.optString("full_name")
+                                val phone = partner.optString("phone")
+                                val area = partner.optString("service_area")
+                                val active = partner.optInt("active_parcels")
+                                val card = LinearLayout(this@MainActivity).apply {
+                                    orientation = LinearLayout.VERTICAL
+                                    setPadding(dp(14), dp(12), dp(14), dp(12))
+                                    background = rounded(white, 12)
+                                    elevation = dp(1).toFloat()
+                                }
+                                card.addView(makeText(name, 16, navy, true))
+                                card.addView(makeText(
+                                    "मोबाइल: $phone\nसेवा क्षेत्र: $area\nसक्रिय पार्सल: $active",
+                                    13, muted, false
+                                ).apply { setPadding(0, dp(6), 0, dp(8)) })
+                                val assign = Button(this@MainActivity).apply {
+                                    text = "इस Partner को पार्सल सौंपें"
+                                    setTextColor(white)
+                                    backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
+                                    setOnClickListener {
+                                        val trackingId = tracking.text.toString().trim().uppercase()
+                                        if (!trackingId.matches(Regex("^NRK-\\d{4}-\\d{6}$"))) {
+                                            status.text = "पहले सही NRK Tracking ID दर्ज करें।"
+                                            return@setOnClickListener
+                                        }
+                                        if (partnerId <= 0) {
+                                            status.text = "Partner की पहचान सही नहीं है।"
+                                            return@setOnClickListener
+                                        }
+                                        isEnabled = false
+                                        status.text = "पार्सल असाइन किया जा रहा है..."
+                                        val body = JSONObject().put("deliveryPartnerId", partnerId)
+                                        ApiClient.request(
+                                            "owner/parcels/$trackingId/assign-delivery",
+                                            method = "PATCH",
+                                            accessToken = accessToken,
+                                            body = body
+                                        ) { assigned ->
+                                            isEnabled = true
+                                            assigned.fold(
+                                                onSuccess = {
+                                                    status.text = "पार्सल $trackingId सफलतापूर्वक $name को सौंपा गया।"
+                                                    loadPartners()
+                                                },
+                                                onFailure = { error ->
+                                                    status.text = error.message ?: "पार्सल असाइन नहीं हुआ।"
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+                                card.addView(assign)
+                                partnerList.addView(card, itemParams())
+                            }
+                        }
+                    },
+                    onFailure = { error -> status.text = error.message ?: "Partner सूची लोड नहीं हुई।" }
+                )
+            }
+        }
+
+        val refresh = Button(this).apply {
+            text = "Partner सूची Refresh करें"
+            setOnClickListener { loadPartners() }
+        }
+        page.addView(refresh, itemParams())
+        val back = Button(this).apply {
+            text = "मुख्य पेज पर वापस जाएँ"
+            setTextColor(white)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
+            setOnClickListener { showHome() }
+        }
+        page.addView(back, itemParams())
+        setContentView(scroll)
+        loadPartners()
     }
 
     private fun showOwnerOtpScreen() {
@@ -1369,17 +2550,24 @@ class MainActivity : Activity() {
                     result.text = "सही NRK Tracking ID दर्ज करें।"
                     return@setOnClickListener
                 }
-                this.isEnabled = false
-                result.text = "OTP जारी किया जा रहा है..."
-                ApiClient.request("parcels/$id/delivery-otp", method = "POST", accessToken = accessToken) { response ->
-                    this.isEnabled = true
-                    result.text = response.fold(
-                        onSuccess = { json ->
-                            "Tracking ID: $id\nOTP: ${json.optString("otp")}\nसमय सीमा: 10 मिनट\nइस OTP को केवल सही ग्राहक को सुरक्षित रूप से दें।"
-                        },
-                        onFailure = { error -> error.message ?: "OTP जारी नहीं हुआ।" }
-                    )
-                }
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle("Delivery OTP जारी करें?")
+                    .setMessage("क्या आपने Tracking ID और सही ग्राहक की पहचान जाँच ली है? OTP केवल ग्राहक को सुरक्षित तरीके से दें। यह 10 मिनट में समाप्त होगा।")
+                    .setNegativeButton("रद्द करें", null)
+                    .setPositiveButton("पुष्टि करें") { _, _ ->
+                        this.isEnabled = false
+                        result.text = "OTP जारी किया जा रहा है..."
+                        ApiClient.request("parcels/$id/delivery-otp", method = "POST", accessToken = accessToken) { response ->
+                            this.isEnabled = true
+                            result.text = response.fold(
+                                onSuccess = { json ->
+                                    "Tracking ID: $id\nOTP: ${json.optString("otp")}\nसमय सीमा: 10 मिनट\nइस OTP को केवल सही ग्राहक को सुरक्षित रूप से दें।"
+                                },
+                                onFailure = { error -> error.message ?: "OTP जारी नहीं हुआ।" }
+                            )
+                        }
+                    }
+                    .show()
             }
         }
         page.addView(issue, itemParams())
@@ -1396,6 +2584,243 @@ class MainActivity : Activity() {
             result.text = "Owner लॉगिन और Backend HTTPS सर्वर जरूरी है।"
         }
         setContentView(scroll)
+    }
+
+    private fun showSupportScreen(ownerMode: Boolean) {
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(backgroundColor)
+            isFillViewport = true
+        }
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(22), dp(20), dp(30))
+        }
+        scroll.addView(page)
+        addHeader(page, if (ownerMode) "Customer Support" else "Help & Support")
+
+        val status = makeText(
+            if (ownerMode) "शिकायतें लोड की जा रही हैं..." else "अपनी शिकायत दर्ज करें या पुरानी शिकायत की स्थिति देखें।",
+            14, muted, false
+        ).apply { setPadding(dp(10), dp(12), dp(10), dp(12)); background = rounded(white, 10) }
+        page.addView(status, itemParams())
+
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        page.addView(list, itemParams())
+
+        fun loadComplaints() {
+            if (accessToken.isNullOrBlank() || !ApiClient.isConfigured()) {
+                status.text = "लॉगिन और Backend HTTPS सर्वर जरूरी है।"
+                return
+            }
+            status.text = "शिकायतों का रिकॉर्ड लोड हो रहा है..."
+            list.removeAllViews()
+            val endpoint = if (ownerMode) "support/owner/complaints" else "support/complaints"
+            ApiClient.request(endpoint, accessToken = accessToken) { result ->
+                result.fold(
+                    onSuccess = { response ->
+                        val tickets = response.optJSONArray("complaints")
+                        list.removeAllViews()
+                        if (tickets == null || tickets.length() == 0) {
+                            status.text = if (ownerMode) "अभी कोई शिकायत दर्ज नहीं है।" else "अभी आपकी कोई शिकायत दर्ज नहीं है।"
+                        } else {
+                            status.text = "कुल शिकायतें: " + tickets.length()
+                            for (index in 0 until tickets.length()) {
+                                val ticket = tickets.optJSONObject(index) ?: continue
+                                val id = ticket.optInt("id")
+                                val category = ticket.optString("category")
+                                val ticketStatus = ticket.optString("status")
+                                val tracking = ticket.optString("tracking_id", "")
+                                val card = LinearLayout(this@MainActivity).apply {
+                                    orientation = LinearLayout.VERTICAL
+                                    setPadding(dp(14), dp(12), dp(14), dp(12))
+                                    background = rounded(white, 12)
+                                    elevation = dp(1).toFloat()
+                                }
+                                val heading = if (ownerMode) {
+                                    "Ticket #" + id + " — " + ticket.optString("full_name") + " (" + ticket.optString("role") + ")"
+                                } else {
+                                    "Ticket #" + id
+                                }
+                                card.addView(makeText(heading, 15, navy, true))
+                                val details = "श्रेणी: " + category +
+                                    "\nस्थिति: " + ticketStatus +
+                                    (if (tracking.isNotBlank() && tracking != "null") "\nTracking ID: " + tracking else "") +
+                                    "\nशिकायत: " + ticket.optString("message") +
+                                    (if (ticket.optString("resolution_note").isNotBlank() && ticket.optString("resolution_note") != "null") "\nOwner का जवाब: " + ticket.optString("resolution_note") else "")
+                                card.addView(makeText(details, 13, muted, false).apply { setPadding(0, dp(7), 0, dp(8)) })
+
+                                if (ownerMode && ticketStatus != "RESOLVED" && ticketStatus != "REJECTED") {
+                                    val review = Button(this@MainActivity).apply {
+                                        text = "जाँच में रखें"
+                                        setOnClickListener { updateSupportTicket(id, "IN_REVIEW", "शिकायत की जाँच की जा रही है।", status) { loadComplaints() } }
+                                    }
+                                    val resolve = Button(this@MainActivity).apply {
+                                        text = "समाधान दर्ज करें"
+                                        setOnClickListener {
+                                            val noteInput = EditText(this@MainActivity).apply {
+                                                hint = "ग्राहक को दिया जाने वाला समाधान लिखें"
+                                                minLines = 2
+                                                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                                            }
+                                            AlertDialog.Builder(this@MainActivity)
+                                                .setTitle("शिकायत का समाधान")
+                                                .setView(noteInput)
+                                                .setNegativeButton("रद्द", null)
+                                                .setPositiveButton("समाधान सेव करें") { _, _ ->
+                                                    val note = noteInput.text.toString().trim()
+                                                    if (note.length < 3) {
+                                                        status.text = "कृपया समाधान का स्पष्ट विवरण लिखें।"
+                                                    } else {
+                                                        updateSupportTicket(id, "RESOLVED", note, status) { loadComplaints() }
+                                                    }
+                                                }.show()
+                                        }
+                                    }
+                                    val reject = Button(this@MainActivity).apply {
+                                        text = "शिकायत अस्वीकार करें"
+                                        setOnClickListener {
+                                            val noteInput = EditText(this@MainActivity).apply {
+                                                hint = "अस्वीकार करने का कारण लिखें"
+                                                minLines = 2
+                                                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                                            }
+                                            AlertDialog.Builder(this@MainActivity)
+                                                .setTitle("शिकायत अस्वीकार करें")
+                                                .setView(noteInput)
+                                                .setNegativeButton("रद्द", null)
+                                                .setPositiveButton("अस्वीकार करें") { _, _ ->
+                                                    val note = noteInput.text.toString().trim()
+                                                    if (note.length < 3) {
+                                                        status.text = "कृपया अस्वीकार करने का कारण लिखें।"
+                                                    } else {
+                                                        updateSupportTicket(id, "REJECTED", note, status) { loadComplaints() }
+                                                    }
+                                                }.show()
+                                        }
+                                    }
+                                    card.addView(review)
+                                    card.addView(resolve)
+                                    card.addView(reject)
+                                }
+                                list.addView(card, itemParams())
+                            }
+                        }
+                    },
+                    onFailure = { error -> status.text = error.message ?: "शिकायतें लोड नहीं हुईं।" }
+                )
+            }
+        }
+
+        if (!ownerMode) {
+            val trackingInput = EditText(this).apply {
+                hint = "NRK Tracking ID (वैकल्पिक)"
+                isSingleLine = true
+                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
+                setPadding(dp(12), dp(12), dp(12), dp(12))
+                background = rounded(white, 10)
+            }
+            page.addView(trackingInput, itemParams())
+
+            val categories = listOf("BOOKING", "PICKUP", "DELIVERY", "PAYMENT", "DAMAGED_PARCEL", "OTHER")
+            val categoryPicker = Spinner(this).apply {
+                adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, categories)
+            }
+            page.addView(categoryPicker, itemParams())
+
+            val messageInput = EditText(this).apply {
+                hint = "समस्या का पूरा विवरण लिखें (कम-से-कम 10 अक्षर)"
+                minLines = 4
+                maxLines = 7
+                gravity = Gravity.TOP
+                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                setPadding(dp(12), dp(12), dp(12), dp(12))
+                background = rounded(white, 10)
+            }
+            page.addView(messageInput, itemParams())
+
+            val submit = Button(this).apply {
+                text = "शिकायत दर्ज करें"
+                setTextColor(white)
+                backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
+                setOnClickListener {
+                    val message = messageInput.text.toString().trim()
+                    val tracking = trackingInput.text.toString().trim().uppercase()
+                    if (message.length < 10 || message.length > 1000) {
+                        status.text = "शिकायत का विवरण 10 से 1000 अक्षरों के बीच लिखें।"
+                        return@setOnClickListener
+                    }
+                    if (tracking.isNotBlank() && !tracking.matches(Regex("^NRK-\\d{4}-\\d{6}$"))) {
+                        status.text = "Tracking ID का प्रारूप सही नहीं है।"
+                        return@setOnClickListener
+                    }
+                    isEnabled = false
+                    status.text = "शिकायत दर्ज की जा रही है..."
+                    val body = JSONObject()
+                        .put("category", categories[categoryPicker.selectedItemPosition])
+                        .put("message", message)
+                    if (tracking.isNotBlank()) body.put("trackingId", tracking)
+                    ApiClient.request("support/complaints", method = "POST", accessToken = accessToken, body = body) { result ->
+                        isEnabled = true
+                        result.fold(
+                            onSuccess = { response ->
+                                status.text = "Ticket ID: " + response.optInt("ticketId") + " — शिकायत दर्ज हो गई।"
+                                messageInput.text.clear()
+                                trackingInput.text.clear()
+                                loadComplaints()
+                            },
+                            onFailure = { error -> status.text = error.message ?: "शिकायत दर्ज नहीं हुई।" }
+                        )
+                    }
+                }
+            }
+            page.addView(submit, itemParams())
+        }
+
+        val refresh = Button(this).apply {
+            text = "शिकायतें Refresh करें"
+            setOnClickListener { loadComplaints() }
+        }
+        page.addView(refresh, itemParams())
+        val back = Button(this).apply {
+            text = "मुख्य पेज पर वापस जाएँ"
+            setTextColor(white)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
+            setOnClickListener { showHome() }
+        }
+        page.addView(back, itemParams())
+        setContentView(scroll)
+        loadComplaints()
+    }
+
+    private fun updateSupportTicket(
+        ticketId: Int,
+        statusValue: String,
+        note: String,
+        statusView: TextView,
+        refresh: () -> Unit
+    ) {
+        if (accessToken.isNullOrBlank()) {
+            statusView.text = "Owner लॉगिन जरूरी है।"
+            return
+        }
+        statusView.text = "शिकायत अपडेट हो रही है..."
+        val body = JSONObject()
+            .put("status", statusValue)
+            .put("resolutionNote", note)
+        ApiClient.request(
+            "support/owner/complaints/" + ticketId,
+            method = "PATCH",
+            accessToken = accessToken,
+            body = body
+        ) { result ->
+            result.fold(
+                onSuccess = {
+                    statusView.text = "Ticket #" + ticketId + " अपडेट हो गया।"
+                    refresh()
+                },
+                onFailure = { error -> statusView.text = error.message ?: "शिकायत अपडेट नहीं हुई।" }
+            )
+        }
     }
 
     private fun showTrackingPage() {

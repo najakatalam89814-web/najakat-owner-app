@@ -5,6 +5,7 @@ on:
   pull_request:
     branches:
       - main
+      - fix-seller-delivery-registration
   push:
     branches:
       - main
@@ -43,6 +44,10 @@ jobs:
 
   build:
     runs-on: ubuntu-latest
+    env:
+      # Optional public HTTPS API URL from GitHub repository variable.
+      # Keep empty until the production backend is deployed and verified.
+      NAJAKAT_API_BASE_URL: ${{ vars.NAJAKAT_API_BASE_URL }}
 
     steps:
       - name: Checkout project
@@ -68,12 +73,50 @@ jobs:
           sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
       - name: Build four APKs
+        shell: bash
         run: |
-          gradle assembleOwnerDebug assembleSellerDebug assembleDeliveryDebug assembleCustomerDebug
+          set -euo pipefail
+          if [[ -n "${NAJAKAT_API_BASE_URL}" ]]; then
+            if [[ ! "${NAJAKAT_API_BASE_URL}" =~ ^https://[^[:space:]]+$ ]]; then
+              echo "::error::NAJAKAT_API_BASE_URL must be a valid HTTPS URL."
+              exit 1
+            fi
+            gradle assembleOwnerDebug assembleSellerDebug assembleDeliveryDebug assembleCustomerDebug \\
+              -PNAJAKAT_API_BASE_URL="${NAJAKAT_API_BASE_URL}"
+          else
+            gradle assembleOwnerDebug assembleSellerDebug assembleDeliveryDebug assembleCustomerDebug
+          fi
 
-      - name: Upload APKs
+      - name: Verify all four APKs and their separate application IDs
+        shell: bash
+        run: |
+          set -euo pipefail
+          declare -A expected_ids=(
+            [owner]="com.najakat.express.owner"
+            [seller]="com.najakat.express.seller"
+            [delivery]="com.najakat.express.delivery"
+            [customer]="com.najakat.express.customer"
+          )
+          apkanalyzer="$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"
+          for app in owner seller delivery customer; do
+            apk="app/build/outputs/apk/$app/debug/app-$app-debug.apk"
+            test -s "$apk" || { echo "::error::Missing APK: $apk"; exit 1; }
+            "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$apk"
+            actual_id="$("$apkanalyzer" manifest application-id "$apk")"
+            test "$actual_id" = "${expected_ids[$app]}" || {
+              echo "::error::Unexpected applicationId in $apk: $actual_id"
+              exit 1
+            }
+            echo "Verified $app APK ($actual_id)"
+          done
+
+      - name: Upload four verified APKs
         uses: actions/upload-artifact@v4
         with:
           name: Najakat-Express-APKs
-          path: app/build/outputs/apk/**/*.apk
+          path: |
+            app/build/outputs/apk/owner/debug/app-owner-debug.apk
+            app/build/outputs/apk/seller/debug/app-seller-debug.apk
+            app/build/outputs/apk/delivery/debug/app-delivery-debug.apk
+            app/build/outputs/apk/customer/debug/app-customer-debug.apk
           if-no-files-found: error
