@@ -47,7 +47,7 @@
 - Delivery App: Delivery History और My Earnings API से जुड़े हैं; Help & Support शिकायत दर्ज/स्थिति देखने के लिए जुड़ा है। Pickup Verification, Hub Scanning और Delivery Verification के पूर्ण फोन-आधारित कार्यप्रवाह का परीक्षण बाकी है।
 - Customer App: Booking History/Tracking और Help & Support शिकायत कार्यप्रवाह जुड़े हैं। Pickup & Delivery अभी परिचयात्मक है; Payment स्क्रीन/UPI QR और वास्तविक भुगतान gateway/webhook उपलब्ध नहीं हैं।
 
-Support शिकायत workflow: Customer/Seller/Delivery अपनी शिकायत दर्ज और देख सकते हैं; Owner सूची, जाँच, समाधान या अस्वीकार कर सकता है। शिकायतों पर दूसरे उपयोगकर्ता के पार्सल की पहुँच रोकी गई है, अंतिम स्थिति के लिए कारण जरूरी है और बंद शिकायत दोबारा नहीं खोली जा सकती। नवीनतम कड़े नियमों के automated tests अभी चल रहे हैं।
+Support शिकायत workflow: Customer/Seller/Delivery अपनी शिकायत दर्ज और देख सकते हैं; Owner सूची, जाँच, समाधान या अस्वीकार कर सकता है। शिकायतों पर दूसरे उपयोगकर्ता के पार्सल की पहुँच रोकी गई है, अंतिम स्थिति के लिए कारण जरूरी है और बंद शिकायत दोबारा नहीं खोली जा सकती। इन कड़े नियमों के automated tests और चारों APK की CI जाँच 18 दिसंबर 2026 को सफल हुई।
 
 इन सुविधाओं को तभी पूर्ण चिह्नित करें जब वास्तविक API, सुरक्षा जाँच, ऐप स्क्रीन, automated tests और आवश्यक फोन परीक्षण साथ में तैयार हों।
 
