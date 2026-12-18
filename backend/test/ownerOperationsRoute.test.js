@@ -275,12 +275,18 @@ test("quote confirmation and delivery assignment are single-use and reject dupli
       'Test notebooks', 1.0, 0, NULL, 'CASH', 'PENDING', 'QUOTE_PENDING')
   `).run(trackingId, customerId).lastInsertRowid);
 
-  db.prepare(`
-    INSERT INTO parcel_price_reviews (
-      parcel_id, ai_suggested_amount_paise, owner_proposed_amount_paise,
-      approved_amount_paise, ai_basis_json, owner_note, approved_by
-    ) VALUES (?, 12000, 13000, 13000, ?, 'Test review', ?)
-  `).run(newParcelId, JSON.stringify({ weightKg: 1, factors: ["test"] }), ownerId);
+  const reviewResponse = await fetch(`${baseUrl}/api/v1/owner/parcels/${trackingId}/price-review`, {
+    method: "POST",
+    headers: { ...auth(), "Content-Type": "application/json" },
+    body: JSON.stringify({
+      aiSuggestedAmountPaise: 12000,
+      ownerProposedAmountPaise: 13000,
+      approvedAmountPaise: 13000,
+      aiBasis: { weightKg: 1, factors: ["test"] },
+      ownerNote: "Test review",
+    }),
+  });
+  assert.equal(reviewResponse.status, 200);
 
   const quoteRequest = () => fetch(`${baseUrl}/api/v1/owner/parcels/${trackingId}/quote`, {
     method: "PATCH",
