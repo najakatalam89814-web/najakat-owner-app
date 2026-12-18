@@ -178,6 +178,21 @@ export function initializeDatabase() {
       settled_at TEXT
     );
 
+    CREATE TABLE IF NOT EXISTS support_tickets (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+      parcel_id INTEGER REFERENCES parcels(id) ON DELETE RESTRICT,
+      category TEXT NOT NULL CHECK (category IN ('BOOKING', 'PICKUP', 'DELIVERY', 'PAYMENT', 'DAMAGED_PARCEL', 'OTHER')),
+      message TEXT NOT NULL CHECK (length(message) BETWEEN 10 AND 1000),
+      status TEXT NOT NULL DEFAULT 'OPEN'
+        CHECK (status IN ('OPEN', 'IN_REVIEW', 'RESOLVED', 'REJECTED')),
+      resolution_note TEXT,
+      handled_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      handled_at TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
     CREATE TABLE IF NOT EXISTS audit_logs (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       actor_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
@@ -207,6 +222,10 @@ export function initializeDatabase() {
       ON payout_ledger(user_id, status);
     CREATE INDEX IF NOT EXISTS idx_audit_logs_actor_created
       ON audit_logs(actor_user_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_support_tickets_user_created
+      ON support_tickets(user_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_support_tickets_status_created
+      ON support_tickets(status, created_at DESC);
   `);
 
   // Add nullable service-area columns for existing databases without rewriting historical parcels.
