@@ -38,7 +38,7 @@ async function login(phone, password) {
   return post("/api/v1/auth/login", { phone, password });
 }
 
-test("Seller and Delivery registration reject service areas outside Purnia district", async () => {
+test("Seller and Delivery registration reject areas outside the four-area launch", async () => {
   const sellerResponse = await post("/api/v1/auth/register-seller", {
     fullName: "Outside Seller", phone: "9110000191", password: "SellerPass123",
     businessName: "Outside Store", pickupAddress: "Ward 1, Bhagalpur, Bihar",
@@ -51,6 +51,13 @@ test("Seller and Delivery registration reject service areas outside Purnia distr
     vehicleType: "TWO_WHEELER", serviceArea: "BHAGALPUR",
   });
   assert.equal(deliveryResponse.status, 400);
+
+  const outsideLaunchSellerResponse = await post("/api/v1/auth/register-seller", {
+    fullName: "Out of Launch Seller", phone: "9110000193", password: "SellerPass123",
+    businessName: "Out of Launch Store", pickupAddress: "Ward 1, Baisa, Purnia, Bihar",
+    serviceArea: "BAISA",
+  });
+  assert.equal(outsideLaunchSellerResponse.status, 400);
 });
 
 test("Seller and Delivery registrations stay inactive until Owner approval", async () => {
