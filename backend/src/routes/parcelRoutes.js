@@ -95,12 +95,31 @@ router.post(
     const valid = suppliedHash.length === expectedHash.length && timingSafeEqual(suppliedHash, expectedHash);
 
     if (!valid) {
-      const attempts = challenge.attempts + 1;
-      db.prepare("UPDATE delivery_otp_challenges SET attempts = ?, consumed_at = CASE WHEN ? >= 5 THEN datetime('now') ELSE consumed_at END WHERE parcel_id = ?")
-        .run(attempts, attempts, parcel.id);
-      db.prepare(
-        "INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details_json, ip_address) VALUES (?, 'DELIVERY_OTP_FAILED', 'PARCEL', ?, ?, ?)",
-      ).run(req.auth.userId, String(parcel.id), JSON.stringify({ trackingId: parcel.tracking_id, attempts }), req.ip);
+      // Increment in SQL, not from the earlier read, so simultaneous wrong
+      // OTP submissions cannot overwrite one another and bypass the attempt cap.
+      const failedAttempt = db.transaction(() => {
+        const updated = db.prepare(`
+          UPDATE delivery_otp_challenges
+          SET attempts = attempts + 1,
+              consumed_at = CASE WHEN attempts + 1 >= 5 THEN datetime('now') ELSE consumed_at END
+          WHERE parcel_id = ? AND consumed_at IS NULL AND expires_at > datetime('now') AND attempts < 5
+        `).run(parcel.id);
+        if (updated.changes !== 1) return null;
+        const current = db.prepare(
+          "SELECT attempts FROM delivery_otp_challenges WHERE parcel_id = ?",
+        ).get(parcel.id);
+        db.prepare(
+          "INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details_json, ip_address) VALUES (?, 'DELIVERY_OTP_FAILED', 'PARCEL', ?, ?, ?)",
+        ).run(req.auth.userId, String(parcel.id), JSON.stringify({ trackingId: parcel.tracking_id, attempts: current.attempts }), req.ip);
+        return current.attempts;
+      });
+      const attempts = failedAttempt();
+      if (attempts === null) {
+        return res.status(HTTP_STATUS.CONFLICT).json({
+          success: false,
+          message: "OTP expired, already used, or attempt limit reached. Ask the Owner to issue a new OTP.",
+        });
+      }
       return res.status(attempts >= 5 ? HTTP_STATUS.TOO_MANY_REQUESTS : HTTP_STATUS.BAD_REQUEST).json({
         success: false,
         message: attempts >= 5 ? "Too many incorrect OTP attempts. Ask the Owner to issue a new OTP." : "Incorrect delivery OTP.",
