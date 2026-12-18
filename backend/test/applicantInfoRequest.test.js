@@ -54,7 +54,7 @@ test("Owner requests Delivery information; applicant can read it", async () => {
 test("incorrect password and non-Owner requests are rejected", async () => {
   const wrong = await fetch(`${base}/api/v1/auth/approval-status`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ phone: "9100000083", password: "Wrong-Password-123" }) });
   assert.equal(wrong.status, 401);
-  const forbidden = await fetch(`${base}/api/v1/owner/sellers/${sellerId}/request-info`, { method: "POST, headers: { Authorization: `Bearer ${token(customerId, "CUSTOMER")}`, "Content-Type": "application/json" }, body: JSON.stringify({ message: "Please send more details." }) });
+  const forbidden = await fetch(`${base}/api/v1/owner/sellers/${sellerId}/request-info`, { method: "POST", headers: { Authorization: `Bearer ${token(customerId, "CUSTOMER")}`, "Content-Type": "application/json" }, body: JSON.stringify({ message: "Please send more details." }) });
   assert.equal(forbidden.status, 403);
 });
 
