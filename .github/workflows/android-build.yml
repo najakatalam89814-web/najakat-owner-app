@@ -11,6 +11,7 @@ on:
     branches:
       - main
       - fix-seller-delivery-registration
+      - feature/sqlite-safe-backups
 
 permissions:
   contents: read
