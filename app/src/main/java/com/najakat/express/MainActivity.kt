@@ -1019,7 +1019,7 @@ class MainActivity : Activity() {
                         if (parcels == null || parcels.length() == 0) {
                             status.text = "अभी आपकी कोई पार्सल बुकिंग उपलब्ध नहीं है।"
                         } else {
-                            status.text = "आपकी कुल दिखाई गई बुकिंग: \${parcels.length()}"
+                            status.text = "आपकी कुल दिखाई गई बुकिंग: ${parcels.length()}"
                             for (index in 0 until parcels.length()) {
                                 val parcel = parcels.optJSONObject(index) ?: continue
                                 val card = LinearLayout(this@MainActivity).apply {
@@ -1030,11 +1030,11 @@ class MainActivity : Activity() {
                                 }
                                 card.addView(makeText(parcel.optString("tracking_id", "—"), 16, navy, true))
                                 card.addView(makeText(
-                                    "स्थिति: \${parcel.optString("status", "—")}\\n" +
-                                        "भुगतान: \${parcel.optString("payment_status", "—")}\\n" +
-                                        "पार्सल श्रेणी: \${parcel.optString("item_category", "—")}\\n" +
-                                        "वजन: \${parcel.optString("weight_kg", "—")} kg\\n" +
-                                        "बुकिंग तारीख: \${parcel.optString("created_at", "—")}",
+                                    "स्थिति: ${parcel.optString("status", "—")}\n" +
+                                        "भुगतान: ${parcel.optString("payment_status", "—")}\n" +
+                                        "पार्सल श्रेणी: ${parcel.optString("item_category", "—")}\n" +
+                                        "वजन: ${parcel.optString("weight_kg", "—")} kg\n" +
+                                        "बुकिंग तारीख: ${parcel.optString("created_at", "—")}",
                                     13, muted, false
                                 ).apply { setPadding(0, dp(7), 0, 0) })
                                 list.addView(card, itemParams())
