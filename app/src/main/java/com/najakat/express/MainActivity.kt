@@ -523,7 +523,7 @@ class MainActivity : Activity() {
         )
         val serviceAreaLabels = listOf(
             "अमौर (Amour)", "जलालगढ़ (Jalalgarh)", "कसबा (Kasba)",
-            "पूर्णिया शहर (Purnia city)"
+            "पूर्णिया पूर्व (Purnia East)"
         )
         fun addServiceAreaPicker() {
             addField("serviceArea", "पिकअप / कार्य क्षेत्र का प्रखंड चुनें")
