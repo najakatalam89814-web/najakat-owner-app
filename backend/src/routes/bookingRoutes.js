@@ -19,21 +19,12 @@ const allowedCategories = [
 ];
 
 const phoneSchema = z.string().regex(/^[6-9]\d{9}$/);
+// Only the four initial launch areas are eligible for parcel bookings.
 const serviceAreaSchema = z.enum([
   "AMOUR",
-  "BAISA",
-  "BAISI",
-  "BANMANKHI",
-  "BARHARA_KOTHI",
-  "BHAWANIPUR",
-  "DAGARUA",
-  "DHAMDAHA",
   "JALALGARH",
   "KASBA",
-  "KRITYANAND_NAGAR",
   "PURNIA_EAST",
-  "RUPAULI",
-  "SRINAGAR",
 ]);
 const bookingSchema = z.object({
   senderName: z.string().trim().min(2).max(100),
