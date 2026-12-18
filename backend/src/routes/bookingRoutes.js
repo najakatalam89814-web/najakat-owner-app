@@ -55,7 +55,7 @@ const bookingSchema = z.object({
 router.post(
   "/",
   requireAuth,
-  allowRoles(USER_ROLES.CUSTOMER),
+  allowRoles(USER_ROLES.CUSTOMER, USER_ROLES.SELLER),
   (req, res) => {
     const parsed = bookingSchema.safeParse(req.body);
     if (!parsed.success) {
