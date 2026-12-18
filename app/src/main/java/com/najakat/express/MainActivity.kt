@@ -47,7 +47,12 @@ class MainActivity : Activity() {
             showLoginScreen()
         } else {
             ApiClient.request("auth/me", accessToken = token) { result ->
-                if (result.isSuccess) {
+                val authenticatedRole = result.getOrNull()
+                    ?.optJSONObject("user")
+                    ?.optString("role")
+                    ?.lowercase()
+                val expectedRole = BuildConfig.APP_ROLE.lowercase()
+                if (result.isSuccess && authenticatedRole == expectedRole) {
                     showHome()
                 } else {
                     accessToken = null
