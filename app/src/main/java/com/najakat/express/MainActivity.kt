@@ -825,12 +825,12 @@ class MainActivity : Activity() {
         }
         scroll.addView(page)
         addHeader(page, "Book a Parcel")
-        page.addView(makeText("सेवा पूर्णिया जिले के सभी 14 प्रखंडों में उपलब्ध होगी। Pickup और Delivery दोनों प्रखंड चुनें और पूरा गाँव/मोहल्ला व पता लिखें। कीमत Owner की पुष्टि के बाद बताई जाएगी।", 14, muted, false).apply {
+        page.addView(makeText("शुरुआती सेवा क्षेत्र: अमौर, जलालगढ़, कसबा और पूर्णिया शहर। Pickup और Delivery दोनों क्षेत्र चुनें और पूरा गाँव/मोहल्ला व पता लिखें। कीमत Owner की पुष्टि के बाद बताई जाएगी।", 14, muted, false).apply {
             setPadding(0, dp(16), 0, dp(12))
         })
 
-        val serviceAreaKeys = listOf("AMOUR", "BAISA", "BAISI", "BANMANKHI", "BARHARA_KOTHI", "BHAWANIPUR", "DAGARUA", "DHAMDAHA", "JALALGARH", "KASBA", "KRITYANAND_NAGAR", "PURNIA_EAST", "RUPAULI", "SRINAGAR")
-        val serviceAreaLabels = listOf("प्रखंड चुनें", "Amour", "Baisa", "Baisi", "Banmankhi", "Barhara Kothi", "Bhawanipur", "Dagarua", "Dhamdaha", "Jalalgarh", "Kasba", "Krityanand Nagar", "Purnia East", "Rupauli", "Srinagar")
+        val serviceAreaKeys = listOf("AMOUR", "JALALGARH", "KASBA", "PURNIA_EAST")
+        val serviceAreaLabels = listOf("क्षेत्र चुनें", "Amour", "Jalalgarh", "Kasba", "Purnia city")
         fun areaSpinner(label: String): Spinner {
             page.addView(makeText(label, 14, navy, true).apply { setPadding(0, dp(8), 0, dp(5)) })
             val spinner = Spinner(this)
