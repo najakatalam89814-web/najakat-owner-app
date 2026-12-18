@@ -281,4 +281,83 @@ router.get("/me", requireAuth, (req, res) => {
   });
 });
 
+
+// Sellers can view their own pickup profile. Changing a verified pickup address
+// automatically pauses the account until the Owner re-checks the new location.
+router.get("/seller/profile", requireAuth, (req, res) => {
+  if (req.auth.role !== "SELLER") {
+    return res.status(HTTP_STATUS.FORBIDDEN).json({ success: false, message: "Seller account required." });
+  }
+  const profile = db.prepare(`
+    SELECT business_name, pickup_address, service_area, approval_status
+    FROM seller_profiles WHERE user_id = ?
+  `).get(req.auth.userId);
+  if (!profile) return res.status(HTTP_STATUS.NOT_FOUND).json({ success: false, message: "Seller profile not found." });
+  return res.status(HTTP_STATUS.OK).json({
+    success: true,
+    profile: {
+      businessName: profile.business_name,
+      pickupAddress: profile.pickup_address,
+      serviceArea: profile.service_area,
+      approvalStatus: profile.approval_status,
+    },
+  });
+});
+
+router.patch("/seller/pickup-address", requireAuth, (req, res) => {
+  if (req.auth.role !== "SELLER") {
+    return res.status(HTTP_STATUS.FORBIDDEN).json({ success: false, message: "Seller account required." });
+  }
+  const parsed = z.object({
+    pickupAddress: z.string().trim().min(8).max(500),
+  }).strict().safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(HTTP_STATUS.BAD_REQUEST).json({
+      success: false,
+      message: "पूरा Pickup पता लिखें (कम से कम 8 अक्षर)।",
+      errors: parsed.error.issues.map(({ path, message }) => ({ field: path.join("."), message })),
+    });
+  }
+
+  const result = db.transaction(() => {
+    const profile = db.prepare(
+      "SELECT pickup_address FROM seller_profiles WHERE user_id = ?",
+    ).get(req.auth.userId);
+    if (!profile) return "NOT_FOUND";
+    if (profile.pickup_address === parsed.data.pickupAddress) return "UNCHANGED";
+
+    db.prepare(`
+      UPDATE seller_profiles
+      SET pickup_address = ?, approval_status = 'PENDING',
+          approved_by = NULL, approved_at = NULL, updated_at = datetime('now')
+      WHERE user_id = ?
+    `).run(parsed.data.pickupAddress, req.auth.userId);
+    db.prepare(
+      "UPDATE users SET is_active = 0, updated_at = datetime('now') WHERE id = ? AND role = 'SELLER'",
+    ).run(req.auth.userId);
+    db.prepare(
+      "INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details_json, ip_address) VALUES (?, 'SELLER_PICKUP_ADDRESS_CHANGED', 'SELLER', ?, ?, ?)",
+    ).run(
+      req.auth.userId,
+      String(req.auth.userId),
+      JSON.stringify({ approvalStatus: "PENDING" }),
+      req.ip,
+    );
+    return "PENDING";
+  })();
+
+  if (result === "NOT_FOUND") {
+    return res.status(HTTP_STATUS.NOT_FOUND).json({ success: false, message: "Seller profile not found." });
+  }
+  return res.status(HTTP_STATUS.OK).json({
+    success: true,
+    changed: result === "PENDING",
+    approvalStatus: result === "PENDING" ? "PENDING" : "APPROVED",
+    loginEnabled: result !== "PENDING",
+    message: result === "PENDING"
+      ? "Pickup पता बदल गया है। सुरक्षा के लिए Seller अकाउंट रोक दिया गया है; नए पते की Owner जाँच और मंजूरी के बाद ही लॉगिन फिर चालू होगा।"
+      : "Pickup पता पहले से यही है। कोई बदलाव नहीं किया गया।",
+  });
+});
+
 export default router;
