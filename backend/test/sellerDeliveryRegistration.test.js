@@ -103,6 +103,53 @@ test("Seller and Delivery registrations stay inactive until Owner approval", asy
   assert.equal((await login("9110000101", "SellerPass123")).status, 401);
 });
 
+
+test("Seller pickup address changes pause access until Owner re-approves the new address", async () => {
+  const sellerResponse = await post("/api/v1/auth/register-seller", {
+    fullName: "Pickup Change Seller", phone: "9110000181", password: "SellerPass123",
+    businessName: "Pickup Change Store", pickupAddress: "Ward 2, Kasba, Purnia, Bihar",
+    serviceArea: "KASBA",
+  });
+  assert.equal(sellerResponse.status, 201);
+  const seller = await sellerResponse.json();
+  const approval = await fetch(`${baseUrl}/api/v1/owner/sellers/${seller.userId}/approval`, {
+    method: "PATCH", headers: ownerHeaders, body: JSON.stringify({ status: "APPROVED" }),
+  });
+  assert.equal(approval.status, 200);
+
+  const sellerToken = jwt.sign({ role: "SELLER" }, process.env.JWT_SECRET, {
+    subject: String(seller.userId), issuer: "najakat-express",
+    audience: "najakat-express-apps", expiresIn: "5m", algorithm: "HS256",
+  });
+  const sellerHeaders = { Authorization: `Bearer ${sellerToken}`, "Content-Type": "application/json" };
+  const profile = await fetch(`${baseUrl}/api/v1/auth/seller/profile`, { headers: sellerHeaders });
+  assert.equal(profile.status, 200);
+  assert.equal((await profile.json()).profile.pickupAddress, "Ward 2, Kasba, Purnia, Bihar");
+
+  const changed = await fetch(`${baseUrl}/api/v1/auth/seller/pickup-address`, {
+    method: "PATCH", headers: sellerHeaders,
+    body: JSON.stringify({ pickupAddress: "House 8, Main Road, Kasba, Purnia, Bihar" }),
+  });
+  assert.equal(changed.status, 200);
+  const changedBody = await changed.json();
+  assert.equal(changedBody.approvalStatus, "PENDING");
+  assert.equal(changedBody.loginEnabled, false);
+  assert.equal(db.prepare("SELECT is_active FROM users WHERE id = ?").get(seller.userId).is_active, 0);
+  assert.equal(db.prepare("SELECT approval_status FROM seller_profiles WHERE user_id = ?").get(seller.userId).approval_status, "PENDING");
+  assert.equal((await login("9110000181", "SellerPass123")).status, 401);
+
+  const ownerReapproval = await fetch(`${baseUrl}/api/v1/owner/sellers/${seller.userId}/approval`, {
+    method: "PATCH", headers: ownerHeaders, body: JSON.stringify({ status: "APPROVED" }),
+  });
+  assert.equal(ownerReapproval.status, 200);
+  assert.equal((await login("9110000181", "SellerPass123")).status, 200);
+
+  const audit = db.prepare(
+    "SELECT action FROM audit_logs WHERE entity_type = 'SELLER' AND entity_id = ? AND action = 'SELLER_PICKUP_ADDRESS_CHANGED'",
+  ).get(String(seller.userId));
+  assert.ok(audit);
+});
+
 test.after(async () => {
   await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   closeDatabase();
