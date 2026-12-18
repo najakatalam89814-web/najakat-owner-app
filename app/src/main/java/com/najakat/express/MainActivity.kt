@@ -1128,7 +1128,7 @@ class MainActivity : Activity() {
                         } else {
                             lines.add("अभी कोई अतिरिक्त गतिविधि दर्ज नहीं है।")
                         }
-                        details.text = lines.joinToString("\\n")
+                        details.text = lines.joinToString("\n")
                     }
                 },
                 onFailure = { error ->
