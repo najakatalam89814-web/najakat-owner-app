@@ -247,9 +247,21 @@ router.get(
         "SELECT tracking_id, sender_name, receiver_name, item_category, weight_kg, status, payment_status, created_at FROM parcels WHERE customer_id = ? ORDER BY id DESC LIMIT ? OFFSET ?",
       ).all(req.auth.userId, limit, offset);
     } else if (req.auth.role === USER_ROLES.SELLER) {
-      rows = db.prepare(
-        "SELECT tracking_id, sender_name, receiver_name, item_category, weight_kg, status, payment_status, created_at FROM parcels WHERE seller_id = ? ORDER BY id DESC LIMIT ? OFFSET ?",
-      ).all(req.auth.userId, limit, offset);
+      rows = db.prepare(`
+        SELECT p.tracking_id, p.sender_name, p.receiver_name, p.item_category,
+               p.weight_kg, p.status, p.payment_status, p.final_amount_paise, p.created_at,
+               COALESCE((SELECT SUM(l.amount_paise) FROM payout_ledger l
+                         WHERE l.parcel_id = p.id AND l.user_id = ? AND l.entry_type = 'SELLER_EARNING'), 0)
+                 AS seller_earning_total_paise,
+               COALESCE((SELECT SUM(l.amount_paise) FROM payout_ledger l
+                         WHERE l.parcel_id = p.id AND l.user_id = ? AND l.entry_type = 'SELLER_EARNING'
+                           AND l.status = 'PAID'), 0)
+                 AS seller_earning_paid_paise
+        FROM parcels p
+        WHERE p.seller_id = ?
+        ORDER BY p.id DESC
+        LIMIT ? OFFSET ?
+      `).all(req.auth.userId, req.auth.userId, req.auth.userId, limit, offset);
     } else {
       rows = db.prepare(
         "SELECT tracking_id, sender_name, receiver_name, item_category, weight_kg, status, payment_status, created_at FROM parcels WHERE delivery_partner_id = ? ORDER BY id DESC LIMIT ? OFFSET ?",
