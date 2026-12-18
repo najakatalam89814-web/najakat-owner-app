@@ -36,6 +36,17 @@
 
 **वर्तमान निष्कर्ष:** Debug APK पैकेज परीक्षण के लिए उपलब्ध है। चारों production-ready, signed, live-connected और device-tested हैं—ऐसा अभी प्रमाणित नहीं है।
 
+## ऐप में अभी केवल जानकारी दिखाने वाले अधूरे मेनू
+
+नीचे दिए गए मेनू अभी वास्तविक API/सेवा से जुड़े पूर्ण कार्यप्रवाह नहीं हैं; इन्हें चालू सुविधा बताकर ग्राहक या पार्टनर को प्रस्तुत न करें:
+
+- Owner App: Owner AI Manager अभी केवल परिचय स्क्रीन है; AI संवाद, वॉइस कमांड और कार्रवाई निष्पादन एकीकृत नहीं हैं।
+- Seller App: Seller Tutor, Pickup Address और Packing & Weight अभी परिचयात्मक स्क्रीन हैं; प्रशिक्षण सामग्री/वॉइस और पूर्ण पता/पैकिंग कार्यप्रवाह जुड़े नहीं हैं।
+- Delivery App: Delivery History, My Earnings और Help & Support अभी पूर्ण API-आधारित स्क्रीन नहीं हैं।
+- Customer App: Pickup & Delivery, Payment और Help & Support अभी परिचयात्मक स्क्रीन हैं; लाइव UPI भुगतान/QR और शिकायत कार्यप्रवाह उपलब्ध नहीं हैं।
+
+इन सुविधाओं को तभी पूर्ण चिह्नित करें जब वास्तविक API, सुरक्षा जाँच, ऐप स्क्रीन और automated tests साथ में तैयार हों।
+
 ## नवीनतम CI प्रमाण (18 दिसंबर 2026)
 
 - Pull Request शाखा के नवीनतम head commit `67920fedac13ff5cd5dc890ce82580f5df3c9886` पर GitHub Actions run [50341162481](https://github.com/najakatalam89814-web/najakat-owner-app/actions/runs/50341162481) सफल रहा।
