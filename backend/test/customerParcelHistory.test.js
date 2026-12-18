@@ -74,6 +74,14 @@ test("Customer booking history and parcel detail are restricted to the authentic
   const ownDetail = await ownDetailResponse.json();
   assert.equal(ownDetail.parcel.tracking_id, "NRK-2026-000301");
   assert.equal(ownDetail.events.length, 1);
+  assert.equal(ownDetail.parcel.status, "BOOKED");
+  assert.equal(ownDetail.parcel.payment_status, "PAID");
+  for (const privateField of [
+    "sender_phone", "receiver_phone", "pickup_address", "delivery_address",
+    "item_description", "delivery_otp_hash", "customer_id",
+  ]) {
+    assert.equal(privateField in ownDetail.parcel, false, `Customer detail must not expose ${privateField}`);
+  }
 
   const otherDetailResponse = await fetch(`${baseUrl}/api/v1/parcels/NRK-2026-000302`, { headers });
   assert.equal(otherDetailResponse.status, 404);
