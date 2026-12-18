@@ -1,0 +1,87 @@
+name: Build signed NAJAKAT EXPRESS release APKs
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      NAJAKAT_API_BASE_URL: ${{ vars.NAJAKAT_API_BASE_URL }}
+
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@v4
+
+      - name: Validate protected release configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD NAJAKAT_API_BASE_URL; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Required GitHub secret/variable $name is not configured. No release APK was built."
+              exit 1
+            fi
+          done
+          case "$NAJAKAT_API_BASE_URL" in
+            https://*) ;;
+            *) echo "::error::NAJAKAT_API_BASE_URL must start with https://"; exit 1 ;;
+          esac
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Install Android SDK
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Prepare signing key
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/najakat-release.jks"
+          echo "NAJAKAT_RELEASE_STORE_FILE=$RUNNER_TEMP/najakat-release.jks" >> "$GITHUB_ENV"
+          echo "NAJAKAT_RELEASE_STORE_PASSWORD=$ANDROID_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "NAJAKAT_RELEASE_KEY_ALIAS=$ANDROID_KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "NAJAKAT_RELEASE_KEY_PASSWORD=$ANDROID_KEY_PASSWORD" >> "$GITHUB_ENV"
+
+      - name: Build four production-signed release APKs
+        run: |
+          gradle assembleOwnerRelease assembleSellerRelease assembleDeliveryRelease assembleCustomerRelease -PNAJAKAT_API_BASE_URL="$NAJAKAT_API_BASE_URL"
+
+      - name: Verify all four APKs exist
+        shell: bash
+        run: |
+          set -euo pipefail
+          for app in owner seller delivery customer; do
+            apk="app/build/outputs/apk/$app/release/app-$app-release.apk"
+            test -s "$apk" || { echo "::error::Missing release APK: $apk"; exit 1; }
+            "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$apk"
+          done
+
+      - name: Upload signed release APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: NAJAKAT-EXPRESS-SIGNED-RELEASE-APKs
+          path: app/build/outputs/apk/*/release/*.apk
+          if-no-files-found: error
+          retention-days: 30
