@@ -2643,7 +2643,7 @@ class MainActivity : Activity() {
                                 if (ownerMode && ticketStatus != "RESOLVED" && ticketStatus != "REJECTED") {
                                     val review = Button(this@MainActivity).apply {
                                         text = "जाँच में रखें"
-                                        setOnClickListener { updateSupportTicket(id, "IN_REVIEW", "शिकायत की जाँच की जा रही है।", status, ::loadComplaints) }
+                                        setOnClickListener { updateSupportTicket(id, "IN_REVIEW", "शिकायत की जाँच की जा रही है।", status) { loadComplaints() } }
                                     }
                                     val resolve = Button(this@MainActivity).apply {
                                         text = "समाधान दर्ज करें"
@@ -2662,7 +2662,7 @@ class MainActivity : Activity() {
                                                     if (note.length < 3) {
                                                         status.text = "कृपया समाधान का स्पष्ट विवरण लिखें।"
                                                     } else {
-                                                        updateSupportTicket(id, "RESOLVED", note, status, ::loadComplaints)
+                                                        updateSupportTicket(id, "RESOLVED", note, status) { loadComplaints() }
                                                     }
                                                 }.show()
                                         }
