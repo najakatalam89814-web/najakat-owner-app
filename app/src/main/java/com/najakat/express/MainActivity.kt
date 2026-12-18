@@ -344,6 +344,10 @@ class MainActivity : Activity() {
             showSellerParcelHistoryScreen()
             return
         }
+        if (BuildConfig.APP_ROLE == "customer" && item.title == "Booking History") {
+            showCustomerBookingHistoryScreen()
+            return
+        }
         if (BuildConfig.APP_ROLE == "delivery" && item.title == "My Delivery Tasks") {
             showDeliveryTasks()
             return
@@ -981,6 +985,85 @@ class MainActivity : Activity() {
         }
         setContentView(scroll)
     }
+    private fun showCustomerBookingHistoryScreen() {
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(backgroundColor)
+            isFillViewport = true
+        }
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(22), dp(20), dp(30))
+        }
+        scroll.addView(page)
+        addHeader(page, "Booking History")
+
+        val status = makeText("आपकी बुकिंग लोड हो रही हैं...", 14, muted, false).apply {
+            setPadding(0, dp(14), 0, dp(12))
+        }
+        page.addView(status)
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        page.addView(list, itemParams())
+
+        fun load() {
+            if (accessToken.isNullOrBlank() || !ApiClient.isConfigured()) {
+                status.text = "Customer लॉगिन और Backend HTTPS सर्वर जरूरी है।"
+                return
+            }
+            status.text = "आपकी बुकिंग लोड हो रही हैं..."
+            list.removeAllViews()
+            ApiClient.request("parcels?limit=100&page=1", accessToken = accessToken) { result ->
+                result.fold(
+                    onSuccess = { response ->
+                        val parcels = response.optJSONArray("parcels")
+                        list.removeAllViews()
+                        if (parcels == null || parcels.length() == 0) {
+                            status.text = "अभी आपकी कोई पार्सल बुकिंग उपलब्ध नहीं है।"
+                        } else {
+                            status.text = "आपकी कुल दिखाई गई बुकिंग: \${parcels.length()}"
+                            for (index in 0 until parcels.length()) {
+                                val parcel = parcels.optJSONObject(index) ?: continue
+                                val card = LinearLayout(this@MainActivity).apply {
+                                    orientation = LinearLayout.VERTICAL
+                                    setPadding(dp(14), dp(12), dp(14), dp(12))
+                                    background = rounded(white, 12)
+                                    elevation = dp(1).toFloat()
+                                }
+                                card.addView(makeText(parcel.optString("tracking_id", "—"), 16, navy, true))
+                                card.addView(makeText(
+                                    "स्थिति: \${parcel.optString("status", "—")}\\n" +
+                                        "भुगतान: \${parcel.optString("payment_status", "—")}\\n" +
+                                        "पार्सल श्रेणी: \${parcel.optString("item_category", "—")}\\n" +
+                                        "वजन: \${parcel.optString("weight_kg", "—")} kg\\n" +
+                                        "बुकिंग तारीख: \${parcel.optString("created_at", "—")}",
+                                    13, muted, false
+                                ).apply { setPadding(0, dp(7), 0, 0) })
+                                list.addView(card, itemParams())
+                            }
+                        }
+                    },
+                    onFailure = { error ->
+                        status.text = error.message ?: "बुकिंग की सूची लोड नहीं हुई।"
+                    }
+                )
+            }
+        }
+
+        val refresh = Button(this).apply {
+            text = "बुकिंग Refresh करें"
+            setOnClickListener { load() }
+        }
+        page.addView(refresh, itemParams())
+        val back = Button(this).apply {
+            text = "मुख्य पेज पर वापस जाएँ"
+            setTextColor(white)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
+            setOnClickListener { showHome() }
+        }
+        page.addView(back, itemParams())
+        setContentView(scroll)
+        load()
+    }
+
     private fun showSellerParcelHistoryScreen() {
         val scroll = ScrollView(this).apply {
             setBackgroundColor(backgroundColor)
