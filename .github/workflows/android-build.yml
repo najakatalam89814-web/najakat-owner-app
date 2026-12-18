@@ -44,6 +44,10 @@ jobs:
 
   build:
     runs-on: ubuntu-latest
+    env:
+      # Optional public HTTPS API URL from GitHub repository variable.
+      # Keep empty until the production backend is deployed and verified.
+      NAJAKAT_API_BASE_URL: ${{ vars.NAJAKAT_API_BASE_URL }}
 
     steps:
       - name: Checkout project
@@ -69,8 +73,19 @@ jobs:
           sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
       - name: Build four APKs
+        shell: bash
         run: |
-          gradle assembleOwnerDebug assembleSellerDebug assembleDeliveryDebug assembleCustomerDebug
+          set -euo pipefail
+          if [[ -n "${NAJAKAT_API_BASE_URL}" ]]; then
+            if [[ ! "${NAJAKAT_API_BASE_URL}" =~ ^https://[^[:space:]]+$ ]]; then
+              echo "::error::NAJAKAT_API_BASE_URL must be a valid HTTPS URL."
+              exit 1
+            fi
+            gradle assembleOwnerDebug assembleSellerDebug assembleDeliveryDebug assembleCustomerDebug \\
+              -PNAJAKAT_API_BASE_URL="${NAJAKAT_API_BASE_URL}"
+          else
+            gradle assembleOwnerDebug assembleSellerDebug assembleDeliveryDebug assembleCustomerDebug
+          fi
 
       - name: Verify all four APKs and their separate application IDs
         shell: bash
