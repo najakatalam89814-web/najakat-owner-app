@@ -40,7 +40,7 @@ test("restore creates a separate verified database and leaves the live database 
     assert.equal(response.integrity, "ok");
     assert.equal(response.liveDatabaseChanged, false);
     assert.equal(readFileSync(livePath).equals(liveBefore), true);
-    assert.equal((requireMode(outputPath)), 0o600);
+    assert.equal(statSync(outputPath).mode & 0o777, 0o600);
     const restored = new Database(outputPath, { readonly: true });
     try {
       assert.equal(restored.prepare("SELECT tracking_id FROM parcels WHERE id = 1").get().tracking_id, "NRK-2026-000001");
@@ -100,17 +100,3 @@ test("restore rejects an invalid backup without creating output", () => {
   }
 });
 
-function requireMode(filePath) {
-  const { mode } = (awaitStat(filePath));
-  return mode & 0o777;
-}
-
-function awaitStat(filePath) {
-  return (awaitImportStat(filePath));
-}
-
-function awaitImportStat(filePath) {
-  return statSyncCompat(filePath);
-}
-
-import { statSync as statSyncCompat } from "node:fs";
