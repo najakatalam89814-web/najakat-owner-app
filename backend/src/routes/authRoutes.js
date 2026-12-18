@@ -31,12 +31,14 @@ const registerSchema = z.object({
   password: z.string().min(8).max(72),
 }).strict();
 
-const PURNIA_BLOCK_CODES = [
-  "AMOUR", "BAISA", "BAISI", "BANMANKHI", "BARHARA_KOTHI", "BHAWANIPUR",
-  "DAGARUA", "DHAMDAHA", "JALALGARH", "KASBA", "KRITYANAND_NAGAR",
-  "PURNIA_EAST", "RUPAULI", "SRINAGAR",
+// Launch coverage is limited to Amour, Jalalgarh, Kasba and Purnia city.
+const PURNIA_LAUNCH_SERVICE_AREAS = [
+  "AMOUR",
+  "JALALGARH",
+  "KASBA",
+  "PURNIA_EAST",
 ];
-const serviceAreaSchema = z.enum(PURNIA_BLOCK_CODES);
+const serviceAreaSchema = z.enum(PURNIA_LAUNCH_SERVICE_AREAS);
 
 const sellerRegistrationSchema = registerSchema.extend({
   businessName: z.string().trim().min(2).max(120),
