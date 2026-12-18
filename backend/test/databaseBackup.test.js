@@ -41,6 +41,8 @@ test("database backup command creates and verifies a consistent SQLite backup", 
     const backupFiles = readdirSync(backupDirectory);
     assert.equal(backupFiles.length, 1);
     const backupPath = join(backupDirectory, backupFiles[0]);
+    const backupMode = (await import("node:fs")).statSync(backupPath).mode & 0o777;
+    assert.equal(backupMode, 0o600);
     const backup = new Database(backupPath, { readonly: true, fileMustExist: true });
     try {
       assert.equal(
