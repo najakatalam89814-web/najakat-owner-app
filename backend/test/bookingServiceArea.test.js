@@ -107,7 +107,7 @@ test("Owner-approved sellers can create bookings and see them in seller history"
   });
   const body = await response.json();
   assert.equal(response.status, 201);
-  assert.match(body.trackingId, /^NRK-\\d{4}-\\d{6}$/);
+  assert.match(body.trackingId, /^NRK-\d{4}-\d{6}$/);
 
   const saved = db.prepare(
     "SELECT customer_id, seller_id, status, quoted_amount_paise FROM parcels WHERE tracking_id = ?",
@@ -142,7 +142,8 @@ test("pending inactive sellers cannot create parcel bookings", async () => {
     headers: { Authorization: `Bearer ${sellerToken}`, "Content-Type": "application/json" },
     body: JSON.stringify(booking),
   });
-  assert.equal(response.status, 403);
+  // Inactive accounts are rejected by requireAuth before route authorization.
+  assert.equal(response.status, 401);
 });
 
 test.after(async () => {
