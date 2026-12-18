@@ -1028,15 +1028,18 @@ class MainActivity : Activity() {
                                     background = rounded(white, 12)
                                     elevation = dp(1).toFloat()
                                 }
-                                card.addView(makeText(parcel.optString("tracking_id", "—"), 16, navy, true))
+                                val trackingId = parcel.optString("tracking_id", "—")
+                                card.addView(makeText(trackingId, 16, navy, true))
                                 card.addView(makeText(
                                     "स्थिति: ${parcel.optString("status", "—")}\n" +
                                         "भुगतान: ${parcel.optString("payment_status", "—")}\n" +
                                         "पार्सल श्रेणी: ${parcel.optString("item_category", "—")}\n" +
                                         "वजन: ${parcel.optString("weight_kg", "—")} kg\n" +
-                                        "बुकिंग तारीख: ${parcel.optString("created_at", "—")}",
+                                        "बुकिंग तारीख: ${parcel.optString("created_at", "—")}\n" +
+                                        "गतिविधियाँ देखने के लिए इस कार्ड पर टैप करें।",
                                     13, muted, false
                                 ).apply { setPadding(0, dp(7), 0, 0) })
+                                card.setOnClickListener { showCustomerParcelTracking(trackingId) }
                                 list.addView(card, itemParams())
                             }
                         }
@@ -1062,6 +1065,77 @@ class MainActivity : Activity() {
         page.addView(back, itemParams())
         setContentView(scroll)
         load()
+    }
+
+    private fun showCustomerParcelTracking(trackingId: String) {
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(backgroundColor)
+            isFillViewport = true
+        }
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(22), dp(20), dp(30))
+        }
+        scroll.addView(page)
+        addHeader(page, "Parcel Tracking")
+        val status = makeText("पार्सल की जानकारी लोड हो रही है...", 14, muted, false).apply {
+            setPadding(0, dp(14), 0, dp(12))
+        }
+        val details = makeText("", 14, navy, false).apply {
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+            background = rounded(white, 12)
+        }
+        page.addView(status)
+        page.addView(details, itemParams())
+        val back = Button(this).apply {
+            text = "बुकिंग हिस्ट्री पर वापस जाएँ"
+            setTextColor(white)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
+            setOnClickListener { showCustomerBookingHistoryScreen() }
+        }
+        page.addView(back, itemParams())
+        setContentView(scroll)
+
+        if (accessToken.isNullOrBlank() || !ApiClient.isConfigured()) {
+            status.text = "Customer लॉगिन और Backend HTTPS सर्वर जरूरी है।"
+            return
+        }
+        ApiClient.request("parcels/$trackingId", accessToken = accessToken) { result ->
+            result.fold(
+                onSuccess = { response ->
+                    val parcel = response.optJSONObject("parcel")
+                    if (parcel == null) {
+                        status.text = "पार्सल की जानकारी उपलब्ध नहीं है।"
+                    } else {
+                        status.text = "Tracking ID: $trackingId"
+                        val lines = mutableListOf(
+                            "वर्तमान स्थिति: ${parcel.optString("status", "—")}",
+                            "भुगतान स्थिति: ${parcel.optString("payment_status", "—")}",
+                            "पार्सल श्रेणी: ${parcel.optString("item_category", "—")}",
+                            "वजन: ${parcel.optString("weight_kg", "—")} kg",
+                            "बुकिंग तारीख: ${parcel.optString("created_at", "—")}",
+                            "",
+                            "पार्सल गतिविधियाँ:"
+                        )
+                        val events = response.optJSONArray("events")
+                        if (events != null && events.length() > 0) {
+                            for (index in 0 until events.length()) {
+                                val event = events.optJSONObject(index) ?: continue
+                                lines.add("• ${event.optString("event_type", "—")} — ${event.optString("description", "—")}")
+                                val time = event.optString("created_at")
+                                if (time.isNotBlank()) lines.add("  $time")
+                            }
+                        } else {
+                            lines.add("अभी कोई अतिरिक्त गतिविधि दर्ज नहीं है।")
+                        }
+                        details.text = lines.joinToString("\\n")
+                    }
+                },
+                onFailure = { error ->
+                    status.text = error.message ?: "Tracking जानकारी लोड नहीं हुई।"
+                }
+            )
+        }
     }
 
     private fun showSellerParcelHistoryScreen() {
