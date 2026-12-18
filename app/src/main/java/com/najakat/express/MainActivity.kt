@@ -304,7 +304,8 @@ class MainActivity : Activity() {
             showTrackingPage()
             return
         }
-        if (BuildConfig.APP_ROLE == "customer" && item.title == "Book a Parcel") {
+        if (BuildConfig.APP_ROLE in setOf("customer", "seller") &&
+            item.title in setOf("Book a Parcel", "Parcel Booking")) {
             showBookingScreen()
             return
         }
