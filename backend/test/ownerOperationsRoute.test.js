@@ -260,3 +260,51 @@ test.after(async () => {
   closeDatabase();
   rmSync(testDirectory, { recursive: true, force: true });
 });
+
+
+test("quote confirmation and delivery assignment are single-use and reject duplicate requests", async () => {
+  const trackingId = "NRK-2026-000003";
+  const newParcelId = Number(db.prepare(`
+    INSERT INTO parcels (
+      tracking_id, customer_id, sender_name, sender_phone, pickup_address,
+      receiver_name, receiver_phone, delivery_address, item_category,
+      item_description, weight_kg, quoted_amount_paise, final_amount_paise,
+      payment_method, payment_status, status
+    ) VALUES (?, ?, 'Atomic Sender', '9100000021', 'Kasba',
+      'Atomic Receiver', '9100000022', 'Amour', 'STATIONERY',
+      'Test notebooks', 1.0, 0, NULL, 'CASH', 'PENDING', 'QUOTE_PENDING')
+  `).run(trackingId, customerId).lastInsertRowid);
+
+  db.prepare(`
+    INSERT INTO parcel_price_reviews (
+      parcel_id, ai_suggested_amount_paise, owner_proposed_amount_paise,
+      approved_amount_paise, ai_basis_json, owner_note, approved_by
+    ) VALUES (?, 12000, 13000, 13000, ?, 'Test review', ?)
+  `).run(newParcelId, JSON.stringify({ weightKg: 1, factors: ["test"] }), ownerId);
+
+  const quoteRequest = () => fetch(`${baseUrl}/api/v1/owner/parcels/${trackingId}/quote`, {
+    method: "PATCH",
+    headers: { ...auth(), "Content-Type": "application/json" },
+    body: JSON.stringify({ amountPaise: 13000, note: "Atomic quote test" }),
+  });
+  const firstQuote = await quoteRequest();
+  const duplicateQuote = await quoteRequest();
+  assert.equal(firstQuote.status, 200);
+  assert.equal(duplicateQuote.status, 409);
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM parcel_events WHERE parcel_id = ? AND event_type = 'BOOKED'").get(newParcelId).count, 1);
+
+  db.prepare("UPDATE parcels SET payment_status = 'PAID' WHERE id = ?").run(newParcelId);
+  const assignmentRequest = () => fetch(`${baseUrl}/api/v1/owner/parcels/${trackingId}/assign-delivery`, {
+    method: "PATCH",
+    headers: { ...auth(), "Content-Type": "application/json" },
+    body: JSON.stringify({ deliveryPartnerId: approvedPartnerId }),
+  });
+  const firstAssignment = await assignmentRequest();
+  const duplicateAssignment = await assignmentRequest();
+  assert.equal(firstAssignment.status, 200);
+  assert.equal(duplicateAssignment.status, 409);
+  const saved = db.prepare("SELECT delivery_partner_id, status FROM parcels WHERE id = ?").get(newParcelId);
+  assert.equal(saved.delivery_partner_id, approvedPartnerId);
+  assert.equal(saved.status, "PICKUP_ASSIGNED");
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM parcel_events WHERE parcel_id = ? AND event_type = 'PICKUP_ASSIGNED'").get(newParcelId).count, 1);
+});
