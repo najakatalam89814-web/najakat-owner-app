@@ -209,8 +209,8 @@ export function initializeDatabase() {
       ON audit_logs(actor_user_id, created_at DESC);
   `);
 
-  // Add nullable block columns for existing databases without rewriting historical parcels.
-  // The API validates block codes against the complete Purnia district list.
+  // Add nullable service-area columns for existing databases without rewriting historical parcels.
+  // Booking and registration APIs restrict new records to the four approved launch areas.
   const parcelColumns = new Set(
     db.prepare("PRAGMA table_info(parcels)").all().map((column) => column.name),
   );
