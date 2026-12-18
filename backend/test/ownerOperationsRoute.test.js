@@ -61,7 +61,7 @@ const parcelId = Number(db.prepare(`
 `).run(customerId, approvedPartnerId).lastInsertRowid);
 
 db.prepare(
-  "UPDATE parcels SET pickup_area = 'KASBA', pickup_pincode = '854301', delivery_area = 'AMOUR', delivery_pincode = '854315' WHERE id = ?",
+  "UPDATE parcels SET pickup_area = 'KASBA', pickup_pincode = '854330', delivery_area = 'AMOUR', delivery_pincode = '854315' WHERE id = ?",
 ).run(parcelId);
 
 db.prepare(
@@ -132,7 +132,7 @@ test("Owner parcel list includes full pickup and delivery details while customer
   assert.equal(ownerResponse.status, 200);
   assert.equal(ownerBody.parcels[0].sender_phone, "9100000011");
   assert.equal(ownerBody.parcels[0].pickup_area, "KASBA");
-  assert.equal(ownerBody.parcels[0].pickup_pincode, "854301");
+  assert.equal(ownerBody.parcels[0].pickup_pincode, "854330");
   assert.equal(ownerBody.parcels[0].delivery_area, "AMOUR");
   assert.equal(ownerBody.parcels[0].delivery_pincode, "854315");
 
