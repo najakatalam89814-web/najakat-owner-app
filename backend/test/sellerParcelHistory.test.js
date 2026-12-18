@@ -14,8 +14,8 @@ const { db, initializeDatabase, closeDatabase } = await import("../src/config/da
 const { default: app } = await import("../src/server.js");
 initializeDatabase();
 
-function createToken(userId) {
-  return jwt.sign({ role: "SELLER" }, process.env.JWT_SECRET, {
+function createToken(userId, role = "SELLER") {
+  return jwt.sign({ role }, process.env.JWT_SECRET, {
     subject: String(userId),
     issuer: "najakat-express",
     audience: "najakat-express-apps",
@@ -105,7 +105,7 @@ test("Delivery history exposes only assigned parcels and its own non-reversed ea
   ).run(deliveryId, ownParcelId);
 
   const response = await fetch(`${baseUrl}/api/v1/parcels?limit=100&page=1`, {
-    headers: { Authorization: `Bearer ${createToken(deliveryId).replace(/^/, "")}` },
+    headers: { Authorization: `Bearer ${createToken(deliveryId, "DELIVERY")}` },
   });
   assert.equal(response.status, 200);
   const body = await response.json();
