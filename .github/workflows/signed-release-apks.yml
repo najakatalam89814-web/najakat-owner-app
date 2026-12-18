@@ -30,10 +30,29 @@ jobs:
               exit 1
             fi
           done
-          case "$NAJAKAT_API_BASE_URL" in
-            https://*) ;;
-            *) echo "::error::NAJAKAT_API_BASE_URL must start with https://"; exit 1 ;;
-          esac
+          python3 - <<'PY'
+          import ipaddress
+          import os
+          from urllib.parse import urlsplit
+
+          value = os.environ["NAJAKAT_API_BASE_URL"]
+          parsed = urlsplit(value)
+          host = parsed.hostname
+          if parsed.scheme.lower() != "https" or not host:
+              raise SystemExit("NAJAKAT_API_BASE_URL must be an absolute HTTPS origin.")
+          if parsed.username or parsed.password or parsed.query or parsed.fragment:
+              raise SystemExit("API URL must not contain credentials, query parameters, or a fragment.")
+          if parsed.path not in ("", "/"):
+              raise SystemExit("API URL must be an origin only; do not include an API path.")
+          if host.lower() in {"localhost"} or host.lower().endswith(".local"):
+              raise SystemExit("A local hostname cannot be used for a production release.")
+          try:
+              address = ipaddress.ip_address(host)
+          except ValueError:
+              address = None
+          if address and (address.is_private or address.is_loopback or address.is_link_local or address.is_reserved):
+              raise SystemExit("A private, loopback, link-local, or reserved IP cannot be used for production.")
+          PY
 
       - name: Setup Java 17
         uses: actions/setup-java@v4
@@ -54,16 +73,19 @@ jobs:
           yes | sdkmanager --licenses
           sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Prepare signing key
+      - name: Prepare and validate signing key
         shell: bash
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
           set -euo pipefail
           umask 077
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/najakat-release.jks"
           test -s "$RUNNER_TEMP/najakat-release.jks"
           chmod 600 "$RUNNER_TEMP/najakat-release.jks"
+          keytool -list -keystore "$RUNNER_TEMP/najakat-release.jks" -storepass:env ANDROID_KEYSTORE_PASSWORD -alias "$ANDROID_KEY_ALIAS" >/dev/null
           echo "NAJAKAT_RELEASE_STORE_FILE=$RUNNER_TEMP/najakat-release.jks" >> "$GITHUB_ENV"
 
       - name: Build four production-signed release APKs
@@ -78,14 +100,26 @@ jobs:
           set -euo pipefail
           gradle assembleOwnerRelease assembleSellerRelease assembleDeliveryRelease assembleCustomerRelease -PNAJAKAT_API_BASE_URL="$NAJAKAT_API_BASE_URL"
 
-      - name: Verify all four APKs exist and are signed
+      - name: Verify all four APKs exist, are signed, and use the intended app IDs
         shell: bash
         run: |
           set -euo pipefail
+          declare -A expected_ids=(
+            [owner]="com.najakat.express.owner"
+            [seller]="com.najakat.express.seller"
+            [delivery]="com.najakat.express.delivery"
+            [customer]="com.najakat.express.customer"
+          )
+          apkanalyzer="$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"
           for app in owner seller delivery customer; do
             apk="app/build/outputs/apk/$app/release/app-$app-release.apk"
             test -s "$apk" || { echo "::error::Missing release APK: $apk"; exit 1; }
             "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$apk"
+            actual_id="$("$apkanalyzer" manifest application-id "$apk")"
+            test "$actual_id" = "${expected_ids[$app]}" || {
+              echo "::error::Unexpected applicationId in $apk: $actual_id"
+              exit 1
+            }
           done
 
       - name: Upload signed release APKs
