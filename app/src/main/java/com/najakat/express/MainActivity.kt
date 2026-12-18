@@ -82,6 +82,11 @@ class MainActivity : Activity() {
                     "यहाँ Cash और UPI भुगतान, कंपनी कमीशन, Seller भुगतान, Delivery Partner की कमाई और रिपोर्ट दिखाई जाएगी।"
                 ),
                 MenuItem(
+                    "Seller & Delivery Payouts",
+                    "Seller और Delivery Partner के भुगतान मंजूर करें।",
+                    "Pending payout जाँचें, मंजूर करें और वास्तविक बैंक/UPI भुगतान के बाद Reference दर्ज करें।"
+                ),
+                MenuItem(
                     "Pricing & Commission Settings",
                     "पार्सल की कीमत और कंपनी कमीशन की व्यवस्था।",
                     "यहाँ बेस चार्ज, दूरी, वजन, हैंडलिंग, पैकिंग और कमीशन की दरें Owner तय करेगा। AI की सुझाई कीमत और Owner की कीमत अलग दर्ज होंगी। अंतिम मंजूरी के बाद ही ग्राहक को कीमत दिखाई जाएगी। अभी सुरक्षित Backend API तैयार है; ऐप का लाइव सर्वर कनेक्शन अगला चरण है।"
@@ -340,6 +345,10 @@ class MainActivity : Activity() {
         }
         if (BuildConfig.APP_ROLE == "owner" && item.title == "Payments & Reports") {
             showOwnerDashboardScreen()
+            return
+        }
+        if (BuildConfig.APP_ROLE == "owner" && item.title == "Seller & Delivery Payouts") {
+            showOwnerPayoutScreen()
             return
         }
         if (BuildConfig.APP_ROLE == "owner" &&
@@ -1585,6 +1594,152 @@ class MainActivity : Activity() {
             status.text = "Owner लॉगिन और Backend HTTPS सर्वर जरूरी है।"
             refresh.isEnabled = false
         } else loadDashboard()
+    }
+
+    private fun showOwnerPayoutScreen() {
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(backgroundColor)
+            isFillViewport = true
+        }
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(22), dp(20), dp(30))
+        }
+        scroll.addView(page)
+        addHeader(page, "Seller & Delivery Payouts")
+        val status = makeText("भुगतान रिकॉर्ड लोड हो रहे हैं...", 14, muted, false).apply {
+            setPadding(0, dp(12), 0, dp(10))
+        }
+        page.addView(status)
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        page.addView(list, itemParams())
+
+        fun money(paise: Long): String = String.format("₹%.2f", paise / 100.0)
+
+        fun loadPayouts() {
+            if (accessToken.isNullOrBlank() || !ApiClient.isConfigured()) {
+                status.text = "Owner लॉगिन और Backend HTTPS सर्वर जरूरी है।"
+                return
+            }
+            status.text = "भुगतान रिकॉर्ड लोड हो रहे हैं..."
+            list.removeAllViews()
+            ApiClient.request("owner-operations/payout-ledger?limit=100&offset=0", accessToken = accessToken) { result ->
+                result.fold(
+                    onSuccess = { response ->
+                        val payouts = response.optJSONArray("payouts")
+                        list.removeAllViews()
+                        if (payouts == null || payouts.length() == 0) {
+                            status.text = "अभी कोई payout ledger entry उपलब्ध नहीं है।"
+                        } else {
+                            status.text = "कुल रिकॉर्ड: ${payouts.length()} (नवीनतम 100)"
+                            for (index in 0 until payouts.length()) {
+                                val payout = payouts.optJSONObject(index) ?: continue
+                                val payoutId = payout.optLong("id")
+                                val recipient = payout.optString("recipient_name", "—")
+                                val phone = payout.optString("recipient_phone", "—")
+                                val tracking = payout.optString("tracking_id", "पार्सल लिंक उपलब्ध नहीं")
+                                val type = payout.optString("entry_type", "—")
+                                val amount = money(payout.optLong("amount_paise"))
+                                val payoutStatus = payout.optString("status", "—")
+                                val reference = EditText(this@MainActivity).apply {
+                                    hint = "बैंक/UPI Reference Number (Paid के लिए जरूरी)"
+                                    isSingleLine = true
+                                    setPadding(dp(10), dp(10), dp(10), dp(10))
+                                    background = rounded(white, 8)
+                                }
+                                val card = LinearLayout(this@MainActivity).apply {
+                                    orientation = LinearLayout.VERTICAL
+                                    setPadding(dp(14), dp(12), dp(14), dp(12))
+                                    background = rounded(white, 12)
+                                    elevation = dp(1).toFloat()
+                                }
+                                card.addView(makeText("Payout #$payoutId • $recipient", 15, navy, true))
+                                card.addView(makeText(
+                                    "मोबाइल: $phone\nTracking: $tracking\nप्रकार: $type\nरकम: $amount\nस्थिति: $payoutStatus\nReference: ${payout.optString("reference_note", "—")}",
+                                    13, muted, false
+                                ).apply { setPadding(0, dp(6), 0, dp(8)) })
+                                card.addView(reference, itemParams())
+                                fun updatePayout(nextStatus: String, note: String? = null) {
+                                    val body = JSONObject().put("status", nextStatus)
+                                    if (!note.isNullOrBlank()) body.put("referenceNote", note.trim())
+                                    ApiClient.request(
+                                        "owner-operations/payout-ledger/$payoutId/status",
+                                        method = "POST",
+                                        accessToken = accessToken,
+                                        body = body
+                                    ) { updateResult ->
+                                        updateResult.fold(
+                                            onSuccess = {
+                                                status.text = "Payout #$payoutId अपडेट हुआ: $nextStatus"
+                                                loadPayouts()
+                                            },
+                                            onFailure = { error ->
+                                                status.text = error.message ?: "Payout अपडेट नहीं हुआ।"
+                                            }
+                                        )
+                                    }
+                                }
+                                when (payoutStatus) {
+                                    "PENDING" -> {
+                                        val approve = Button(this@MainActivity).apply {
+                                            text = "Approve करें"
+                                            setOnClickListener { updatePayout("APPROVED") }
+                                        }
+                                        card.addView(approve, itemParams())
+                                        val reverse = Button(this@MainActivity).apply {
+                                            text = "गलत Entry Reverse करें"
+                                            setOnClickListener { updatePayout("REVERSED", "Owner reversal: payout entry reviewed") }
+                                        }
+                                        card.addView(reverse, itemParams())
+                                    }
+                                    "APPROVED" -> {
+                                        val paid = Button(this@MainActivity).apply {
+                                            text = "भुगतान हो चुका है — Reference दर्ज करें"
+                                            setOnClickListener {
+                                                val note = reference.text.toString().trim()
+                                                if (note.length < 3) {
+                                                    status.text = "Paid दर्ज करने से पहले असली बैंक/UPI Reference Number भरें।"
+                                                } else updatePayout("PAID", note)
+                                            }
+                                        }
+                                        card.addView(paid, itemParams())
+                                        val reverse = Button(this@MainActivity).apply {
+                                            text = "गलत Entry Reverse करें"
+                                            setOnClickListener { updatePayout("REVERSED", "Owner reversal: payout entry reviewed") }
+                                        }
+                                        card.addView(reverse, itemParams())
+                                    }
+                                }
+                                list.addView(card, itemParams())
+                            }
+                        }
+                    },
+                    onFailure = { error ->
+                        status.text = error.message ?: "Payout रिकॉर्ड लोड नहीं हुए।"
+                    }
+                )
+            }
+        }
+
+        val refresh = Button(this).apply {
+            text = "Payout Refresh करें"
+            setOnClickListener { loadPayouts() }
+        }
+        page.addView(refresh, 0)
+        val note = makeText(
+            "महत्वपूर्ण: यह स्क्रीन बैंक या UPI से पैसा नहीं भेजती। पहले वास्तविक भुगतान अपने बैंक/UPI से करें, फिर सही Reference Number डालकर Paid दर्ज करें।",
+            13, muted, false
+        ).apply { setPadding(0, dp(8), 0, dp(12)) }
+        page.addView(note, 1)
+        val back = Button(this).apply {
+            text = "मुख्य पेज पर वापस जाएँ"
+            setTextColor(white)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
+            setOnClickListener { showHome() }
+        }
+        page.addView(back, itemParams())
+        setContentView(scroll)
+        loadPayouts()
     }
 
     private fun showOwnerAssignmentScreen() {
