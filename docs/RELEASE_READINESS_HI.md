@@ -35,3 +35,13 @@
 - किसी असफल/अनिश्चित जाँच को सफल न लिखें।
 
 **वर्तमान निष्कर्ष:** Debug APK पैकेज परीक्षण के लिए उपलब्ध है। चारों production-ready, signed, live-connected और device-tested हैं—ऐसा अभी प्रमाणित नहीं है।
+
+## नवीनतम CI प्रमाण (18 दिसंबर 2026)
+
+- Pull Request शाखा पर नवीनतम पूर्ण CI run: [50340775755](https://github.com/najakatalam89814-web/najakat-owner-app/actions/runs/50340775755)
+- संबंधित commit: `6bd8f0848023d8e15ce9f6ad05afc658d4bfaddc`
+- Backend automated tests: सफल।
+- Production Docker image build: सफल।
+- चारों Debug APK build, APK signature verification और अलग-अलग application ID verification: सफल।
+- Artifact: `Najakat-Express-APKs` (ID `17245668547`), लगभग 3.54 MB; समाप्ति 18 मार्च 2027।
+- यह CI प्रमाण फोन पर वास्तविक परीक्षण, production signing, live backend deployment या live payment integration का विकल्प नहीं है।
