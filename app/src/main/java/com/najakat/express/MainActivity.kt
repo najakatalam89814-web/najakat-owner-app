@@ -2550,17 +2550,24 @@ class MainActivity : Activity() {
                     result.text = "सही NRK Tracking ID दर्ज करें।"
                     return@setOnClickListener
                 }
-                this.isEnabled = false
-                result.text = "OTP जारी किया जा रहा है..."
-                ApiClient.request("parcels/$id/delivery-otp", method = "POST", accessToken = accessToken) { response ->
-                    this.isEnabled = true
-                    result.text = response.fold(
-                        onSuccess = { json ->
-                            "Tracking ID: $id\nOTP: ${json.optString("otp")}\nसमय सीमा: 10 मिनट\nइस OTP को केवल सही ग्राहक को सुरक्षित रूप से दें।"
-                        },
-                        onFailure = { error -> error.message ?: "OTP जारी नहीं हुआ।" }
-                    )
-                }
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle("Delivery OTP जारी करें?")
+                    .setMessage("क्या आपने Tracking ID और सही ग्राहक की पहचान जाँच ली है? OTP केवल ग्राहक को सुरक्षित तरीके से दें। यह 10 मिनट में समाप्त होगा।")
+                    .setNegativeButton("रद्द करें", null)
+                    .setPositiveButton("पुष्टि करें") { _, _ ->
+                        this.isEnabled = false
+                        result.text = "OTP जारी किया जा रहा है..."
+                        ApiClient.request("parcels/$id/delivery-otp", method = "POST", accessToken = accessToken) { response ->
+                            this.isEnabled = true
+                            result.text = response.fold(
+                                onSuccess = { json ->
+                                    "Tracking ID: $id\nOTP: ${json.optString("otp")}\nसमय सीमा: 10 मिनट\nइस OTP को केवल सही ग्राहक को सुरक्षित रूप से दें।"
+                                },
+                                onFailure = { error -> error.message ?: "OTP जारी नहीं हुआ।" }
+                            )
+                        }
+                    }
+                    .show()
             }
         }
         page.addView(issue, itemParams())
