@@ -374,13 +374,33 @@ router.post(
       : PARCEL_STATUSES.OUT_FOR_DELIVERY;
 
     const saveScan = db.transaction(() => {
+      // Re-check and claim the expected state inside the transaction. This
+      // prevents replayed or concurrent hub scans from creating duplicate events.
+      const expectedStatus = scanType === "HUB_RECEIVED"
+        ? PARCEL_STATUSES.PICKED_UP
+        : PARCEL_STATUSES.HUB_RECEIVED;
+      const currentParcel = db.prepare(
+        "SELECT status FROM parcels WHERE id = ?",
+      ).get(parcel.id);
+      if (!currentParcel || currentParcel.status !== expectedStatus) return false;
+
+      if (scanType === "HUB_DISPATCHED") {
+        const currentLatestScan = db.prepare(
+          "SELECT scan_type FROM hub_scans WHERE parcel_id = ? ORDER BY id DESC LIMIT 1",
+        ).get(parcel.id);
+        if (!currentLatestScan || currentLatestScan.scan_type !== "HUB_RECEIVED" || packageCondition !== "GOOD") {
+          return false;
+        }
+      }
+
+      const claimed = db.prepare(
+        "UPDATE parcels SET status = ?, updated_at = datetime('now') WHERE id = ? AND status = ?",
+      ).run(nextStatus, parcel.id, expectedStatus);
+      if (claimed.changes !== 1) return false;
+
       db.prepare(
         "INSERT INTO hub_scans (parcel_id, scan_type, hub_name, scanned_by, weight_kg, package_condition) VALUES (?, ?, ?, ?, ?, ?)",
       ).run(parcel.id, scanType, hubName, req.auth.userId, weightKg, packageCondition);
-
-      db.prepare(
-        "UPDATE parcels SET status = ?, updated_at = datetime('now') WHERE id = ?",
-      ).run(nextStatus, parcel.id);
 
       db.prepare(
         "INSERT INTO parcel_events (parcel_id, event_type, description, location, actor_user_id) VALUES (?, ?, ?, ?, ?)",
@@ -401,9 +421,15 @@ router.post(
         JSON.stringify({ trackingId: parcel.tracking_id, weightKg, packageCondition, hubName }),
         req.ip,
       );
+      return true;
     });
 
-    saveScan();
+    if (!saveScan()) {
+      return res.status(HTTP_STATUS.CONFLICT).json({
+        success: false,
+        message: "Parcel status changed or this hub scan was already recorded. Refresh the parcel before retrying.",
+      });
+    }
 
     return res.status(HTTP_STATUS.OK).json({
       success: true,
