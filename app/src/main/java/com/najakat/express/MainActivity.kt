@@ -112,6 +112,11 @@ class MainActivity : Activity() {
                     "यहाँ बेस चार्ज, दूरी, वजन, हैंडलिंग, पैकिंग और कमीशन की दरें Owner तय करेगा। AI की सुझाई कीमत और Owner की कीमत अलग दर्ज होंगी। अंतिम मंजूरी के बाद ही ग्राहक को कीमत दिखाई जाएगी। अभी सुरक्षित Backend API तैयार है; ऐप का लाइव सर्वर कनेक्शन अगला चरण है।"
                 ),
                 MenuItem(
+                    "Customer Support",
+                    "ग्राहकों और Partners की शिकायतें देखें।",
+                    "शिकायतों की सूची, जाँच और समाधान की स्थिति Owner यहाँ अपडेट करेगा।"
+                ),
+                MenuItem(
                     "Owner AI Manager",
                     "Owner के लिए अलग AI प्रबंधन सुविधा।",
                     "यह सुविधा केवल Owner के लिए होगी। महत्वपूर्ण कार्रवाई से पहले आपकी पुष्टि ली जाएगी और गतिविधियों का रिकॉर्ड रखा जाएगा।"
@@ -158,6 +163,11 @@ class MainActivity : Activity() {
                     "Seller Tutor",
                     "हिंदी और उर्दू प्रशिक्षण।",
                     "ऐप चलाने, बुकिंग, पैकिंग, Pickup, Tracking और भुगतान का प्रशिक्षण मिलेगा।"
+                ),
+                MenuItem(
+                    "Help & Support",
+                    "समस्या या शिकायत दर्ज करें।",
+                    "अपने पार्सल या भुगतान से जुड़ी शिकायत दर्ज करें और उसकी स्थिति देखें।"
                 )
             )
 
@@ -331,6 +341,14 @@ class MainActivity : Activity() {
     }
 
     private fun showDetail(item: MenuItem) {
+        if (BuildConfig.APP_ROLE == "owner" && item.title == "Customer Support") {
+            showSupportScreen(ownerMode = true)
+            return
+        }
+        if (item.title == "Help & Support") {
+            showSupportScreen(ownerMode = false)
+            return
+        }
         if (BuildConfig.APP_ROLE == "seller" && item.title == "Pickup Address") {
             showSellerPickupAddressScreen()
             return
@@ -2557,6 +2575,220 @@ class MainActivity : Activity() {
             result.text = "Owner लॉगिन और Backend HTTPS सर्वर जरूरी है।"
         }
         setContentView(scroll)
+    }
+
+    private fun showSupportScreen(ownerMode: Boolean) {
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(backgroundColor)
+            isFillViewport = true
+        }
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(22), dp(20), dp(30))
+        }
+        scroll.addView(page)
+        addHeader(page, if (ownerMode) "Customer Support" else "Help & Support")
+
+        val status = makeText(
+            if (ownerMode) "शिकायतें लोड की जा रही हैं..." else "अपनी शिकायत दर्ज करें या पुरानी शिकायत की स्थिति देखें।",
+            14, muted, false
+        ).apply { setPadding(dp(10), dp(12), dp(10), dp(12)); background = rounded(white, 10) }
+        page.addView(status, itemParams())
+
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        page.addView(list, itemParams())
+
+        fun loadComplaints() {
+            if (accessToken.isNullOrBlank() || !ApiClient.isConfigured()) {
+                status.text = "लॉगिन और Backend HTTPS सर्वर जरूरी है।"
+                return
+            }
+            status.text = "शिकायतों का रिकॉर्ड लोड हो रहा है..."
+            list.removeAllViews()
+            val endpoint = if (ownerMode) "support/owner/complaints" else "support/complaints"
+            ApiClient.request(endpoint, accessToken = accessToken) { result ->
+                result.fold(
+                    onSuccess = { response ->
+                        val tickets = response.optJSONArray("complaints")
+                        list.removeAllViews()
+                        if (tickets == null || tickets.length() == 0) {
+                            status.text = if (ownerMode) "अभी कोई शिकायत दर्ज नहीं है।" else "अभी आपकी कोई शिकायत दर्ज नहीं है।"
+                        } else {
+                            status.text = "कुल शिकायतें: " + tickets.length()
+                            for (index in 0 until tickets.length()) {
+                                val ticket = tickets.optJSONObject(index) ?: continue
+                                val id = ticket.optInt("id")
+                                val category = ticket.optString("category")
+                                val ticketStatus = ticket.optString("status")
+                                val tracking = ticket.optString("tracking_id", "")
+                                val card = LinearLayout(this@MainActivity).apply {
+                                    orientation = LinearLayout.VERTICAL
+                                    setPadding(dp(14), dp(12), dp(14), dp(12))
+                                    background = rounded(white, 12)
+                                    elevation = dp(1).toFloat()
+                                }
+                                val heading = if (ownerMode) {
+                                    "Ticket #" + id + " — " + ticket.optString("full_name") + " (" + ticket.optString("role") + ")"
+                                } else {
+                                    "Ticket #" + id
+                                }
+                                card.addView(makeText(heading, 15, navy, true))
+                                val details = "श्रेणी: " + category +
+                                    "\nस्थिति: " + ticketStatus +
+                                    (if (tracking.isNotBlank() && tracking != "null") "\nTracking ID: " + tracking else "") +
+                                    "\nशिकायत: " + ticket.optString("message") +
+                                    (if (ticket.optString("resolution_note").isNotBlank() && ticket.optString("resolution_note") != "null") "\nOwner का जवाब: " + ticket.optString("resolution_note") else "")
+                                card.addView(makeText(details, 13, muted, false).apply { setPadding(0, dp(7), 0, dp(8)) })
+
+                                if (ownerMode && ticketStatus != "RESOLVED" && ticketStatus != "REJECTED") {
+                                    val review = Button(this@MainActivity).apply {
+                                        text = "जाँच में रखें"
+                                        setOnClickListener { updateSupportTicket(id, "IN_REVIEW", "शिकायत की जाँच की जा रही है।", status, ::loadComplaints) }
+                                    }
+                                    val resolve = Button(this@MainActivity).apply {
+                                        text = "समाधान दर्ज करें"
+                                        setOnClickListener {
+                                            val noteInput = EditText(this@MainActivity).apply {
+                                                hint = "ग्राहक को दिया जाने वाला समाधान लिखें"
+                                                minLines = 2
+                                                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                                            }
+                                            AlertDialog.Builder(this@MainActivity)
+                                                .setTitle("शिकायत का समाधान")
+                                                .setView(noteInput)
+                                                .setNegativeButton("रद्द", null)
+                                                .setPositiveButton("समाधान सेव करें") { _, _ ->
+                                                    val note = noteInput.text.toString().trim()
+                                                    if (note.length < 3) {
+                                                        status.text = "कृपया समाधान का स्पष्ट विवरण लिखें।"
+                                                    } else {
+                                                        updateSupportTicket(id, "RESOLVED", note, status, ::loadComplaints)
+                                                    }
+                                                }.show()
+                                        }
+                                    }
+                                    card.addView(review)
+                                    card.addView(resolve)
+                                }
+                                list.addView(card, itemParams())
+                            }
+                        }
+                    },
+                    onFailure = { error -> status.text = error.message ?: "शिकायतें लोड नहीं हुईं।" }
+                )
+            }
+        }
+
+        if (!ownerMode) {
+            val trackingInput = EditText(this).apply {
+                hint = "NRK Tracking ID (वैकल्पिक)"
+                isSingleLine = true
+                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
+                setPadding(dp(12), dp(12), dp(12), dp(12))
+                background = rounded(white, 10)
+            }
+            page.addView(trackingInput, itemParams())
+
+            val categories = listOf("BOOKING", "PICKUP", "DELIVERY", "PAYMENT", "DAMAGED_PARCEL", "OTHER")
+            val categoryPicker = Spinner(this).apply {
+                adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, categories)
+            }
+            page.addView(categoryPicker, itemParams())
+
+            val messageInput = EditText(this).apply {
+                hint = "समस्या का पूरा विवरण लिखें (कम-से-कम 10 अक्षर)"
+                minLines = 4
+                maxLines = 7
+                gravity = Gravity.TOP
+                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                setPadding(dp(12), dp(12), dp(12), dp(12))
+                background = rounded(white, 10)
+            }
+            page.addView(messageInput, itemParams())
+
+            val submit = Button(this).apply {
+                text = "शिकायत दर्ज करें"
+                setTextColor(white)
+                backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
+                setOnClickListener {
+                    val message = messageInput.text.toString().trim()
+                    val tracking = trackingInput.text.toString().trim().uppercase()
+                    if (message.length < 10 || message.length > 1000) {
+                        status.text = "शिकायत का विवरण 10 से 1000 अक्षरों के बीच लिखें।"
+                        return@setOnClickListener
+                    }
+                    if (tracking.isNotBlank() && !tracking.matches(Regex("^NRK-\\d{4}-\\d{6}$"))) {
+                        status.text = "Tracking ID का प्रारूप सही नहीं है।"
+                        return@setOnClickListener
+                    }
+                    isEnabled = false
+                    status.text = "शिकायत दर्ज की जा रही है..."
+                    val body = JSONObject()
+                        .put("category", categories[categoryPicker.selectedItemPosition])
+                        .put("message", message)
+                    if (tracking.isNotBlank()) body.put("trackingId", tracking)
+                    ApiClient.request("support/complaints", method = "POST", accessToken = accessToken, body = body) { result ->
+                        isEnabled = true
+                        result.fold(
+                            onSuccess = { response ->
+                                status.text = "Ticket ID: " + response.optInt("ticketId") + " — शिकायत दर्ज हो गई।"
+                                messageInput.text.clear()
+                                trackingInput.text.clear()
+                                loadComplaints()
+                            },
+                            onFailure = { error -> status.text = error.message ?: "शिकायत दर्ज नहीं हुई।" }
+                        )
+                    }
+                }
+            }
+            page.addView(submit, itemParams())
+        }
+
+        val refresh = Button(this).apply {
+            text = "शिकायतें Refresh करें"
+            setOnClickListener { loadComplaints() }
+        }
+        page.addView(refresh, itemParams())
+        val back = Button(this).apply {
+            text = "मुख्य पेज पर वापस जाएँ"
+            setTextColor(white)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
+            setOnClickListener { showHome() }
+        }
+        page.addView(back, itemParams())
+        setContentView(scroll)
+        loadComplaints()
+    }
+
+    private fun updateSupportTicket(
+        ticketId: Int,
+        statusValue: String,
+        note: String,
+        statusView: TextView,
+        refresh: () -> Unit
+    ) {
+        if (accessToken.isNullOrBlank()) {
+            statusView.text = "Owner लॉगिन जरूरी है।"
+            return
+        }
+        statusView.text = "शिकायत अपडेट हो रही है..."
+        val body = JSONObject()
+            .put("status", statusValue)
+            .put("resolutionNote", note)
+        ApiClient.request(
+            "support/owner/complaints/" + ticketId,
+            method = "PATCH",
+            accessToken = accessToken,
+            body = body
+        ) { result ->
+            result.fold(
+                onSuccess = {
+                    statusView.text = "Ticket #" + ticketId + " अपडेट हो गया।"
+                    refresh()
+                },
+                onFailure = { error -> statusView.text = error.message ?: "शिकायत अपडेट नहीं हुई।" }
+            )
+        }
     }
 
     private fun showTrackingPage() {
