@@ -33,3 +33,14 @@ This guide is intentionally separate from the Render deployment guide. Do not co
 ## If the health check fails
 
 Do not add the URL as a GitHub variable yet. Check the Render deployment logs and environment settings against the free deployment guide. Keep secrets private.
+
+## Support complaint API
+
+The support screen uses the authenticated API and never exposes another customer's complaint:
+
+- `POST /api/v1/support/complaints` — Customer, Seller, or Delivery Partner submits a complaint. JSON fields: `category` (BOOKING, PICKUP, DELIVERY, PAYMENT, DAMAGED_PARCEL, OTHER), `message` (10–1000 characters), and optional `trackingId` in `NRK-YYYY-NNNNNN` format. If a tracking ID is supplied, the parcel must belong to the signed-in customer/seller or be assigned to the signed-in delivery partner.
+- `GET /api/v1/support/complaints` — lists only the signed-in user's complaints. Optional filters: `status`, `limit` (1–100), and `offset`.
+- `GET /api/v1/support/owner/complaints` — Owner-only complaint queue with the same pagination filters.
+- `PATCH /api/v1/support/owner/complaints/:ticketId` — Owner-only status update. Allowed statuses: OPEN, IN_REVIEW, RESOLVED, REJECTED. RESOLVED/REJECTED require a 3–500 character resolution note; closed complaints cannot be reopened. Every create/update action is written to the audit log.
+
+A complaint being recorded is not a promise of compensation or insurance. Parcel insurance is not part of the launch scope.
