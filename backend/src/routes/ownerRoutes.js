@@ -600,8 +600,8 @@ router.patch(
         parcelId: parcel.id,
         details: { trackingId: parcel.tracking_id, amountPaise: parsed.data.amountPaise },
         ip: req.ip,
-        return true;
-    });
+      });
+      return true;
     });
     if (!update()) {
       return res.status(HTTP_STATUS.CONFLICT).json({
@@ -700,8 +700,8 @@ router.patch(
         parcelId: parcel.id,
         details: { trackingId: parcel.tracking_id, deliveryPartnerId: partner.id },
         ip: req.ip,
-        return true;
-    });
+      });
+      return true;
     });
     if (!update()) {
       return res.status(HTTP_STATUS.CONFLICT).json({
