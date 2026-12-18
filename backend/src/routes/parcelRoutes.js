@@ -158,26 +158,42 @@ const hubScanSchema = z.object({
 }).strict();
 
 function getParcelForRole(trackingId, auth) {
+  // Owner is the only role allowed to inspect the complete operational record.
   if (auth.role === USER_ROLES.OWNER) {
     return db.prepare("SELECT * FROM parcels WHERE tracking_id = ?").get(trackingId);
   }
 
+  // Customers need progress and price/payment status, not private contact or street-address fields.
   if (auth.role === USER_ROLES.CUSTOMER) {
-    return db.prepare(
-      "SELECT * FROM parcels WHERE tracking_id = ? AND customer_id = ?",
-    ).get(trackingId, auth.userId);
+    return db.prepare(`
+      SELECT id, tracking_id, customer_id, item_category, weight_kg,
+             final_amount_paise, payment_status, status, created_at, updated_at, delivered_at
+      FROM parcels
+      WHERE tracking_id = ? AND customer_id = ?
+    `).get(trackingId, auth.userId);
   }
 
+  // Sellers see the parcel they are fulfilling, without either party's phone or address.
   if (auth.role === USER_ROLES.SELLER) {
-    return db.prepare(
-      "SELECT * FROM parcels WHERE tracking_id = ? AND seller_id = ?",
-    ).get(trackingId, auth.userId);
+    return db.prepare(`
+      SELECT id, tracking_id, seller_id, sender_name, receiver_name,
+             item_category, item_description, weight_kg, final_amount_paise,
+             payment_status, status, created_at, updated_at, delivered_at
+      FROM parcels
+      WHERE tracking_id = ? AND seller_id = ?
+    `).get(trackingId, auth.userId);
   }
 
+  // Assigned delivery partners receive only the operational contact/address details needed to complete delivery.
   if (auth.role === USER_ROLES.DELIVERY) {
-    return db.prepare(
-      "SELECT * FROM parcels WHERE tracking_id = ? AND delivery_partner_id = ?",
-    ).get(trackingId, auth.userId);
+    return db.prepare(`
+      SELECT id, tracking_id, delivery_partner_id, sender_name, sender_phone,
+             pickup_address, receiver_name, receiver_phone, delivery_address,
+             item_category, item_description, weight_kg, final_amount_paise,
+             payment_method, payment_status, status, created_at, updated_at, delivered_at
+      FROM parcels
+      WHERE tracking_id = ? AND delivery_partner_id = ?
+    `).get(trackingId, auth.userId);
   }
 
   return undefined;
