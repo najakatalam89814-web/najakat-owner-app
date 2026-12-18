@@ -1459,8 +1459,8 @@ class MainActivity : Activity() {
                                 paid += settled
                                 if (parcel.optString("status") == "DELIVERED") {
                                     deliveredCount++
-                                    if (showHistory) visible.add(parcel)
-                                } else if (!showHistory) {
+                                }
+                                if (!showHistory || parcel.optString("status") == "DELIVERED") {
                                     visible.add(parcel)
                                 }
                             }
