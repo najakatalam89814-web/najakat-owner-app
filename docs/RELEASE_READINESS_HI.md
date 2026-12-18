@@ -59,3 +59,15 @@ Support शिकायत workflow: Customer/Seller/Delivery अपनी श�
 - Android build: चारों अलग Debug APK सफल; signature और application ID validation सफल।
 - Artifact: `Najakat-Express-APKs`, लगभग 3.61 MB; Artifact ID `17247502759`; समाप्ति 18 मार्च 2027।
 - यह CI प्रमाण फोन पर वास्तविक परीक्षण, production signing, live backend deployment या live payment integration का विकल्प नहीं है।
+
+
+## नवीनतम सत्यापन — Owner OTP पुष्टि सुधार (18 दिसंबर 2026)
+
+- नवीनतम workflow run: [50346408727](https://github.com/najakatalam89814-web/najakat-owner-app/actions/runs/50346408727)
+- सत्यापित commit: `7dab6f6a0d7f7bc78b4c2fa8c66eaaa263470c06`.
+- Owner App में Delivery OTP जारी करने से पहले पुष्टि संवाद जोड़ा गया है। Owner को Tracking ID और सही ग्राहक की पहचान जाँचने की चेतावनी दी जाती है; OTP केवल पुष्टि के बाद जारी होता है।
+- Backend syntax checks, सभी backend tests और production Docker image build सफल।
+- चारों अलग Debug APK बने; चारों application IDs और APK signatures सत्यापित; Artifact अपलोड सफल।
+- Artifact: `Najakat-Express-APKs`, 3,618,394 bytes; ID `17249785396`; समाप्ति 18 मार्च 2027।
+- यह नवीनतम CI परिणाम है; ऊपर दिया गया पुराना CI प्रमाण ऐतिहासिक रिकॉर्ड है।
+- अभी भी Production signed release, live HTTPS backend, UPI gateway, SMS/WhatsApp, persistent database backups और वास्तविक फोन परीक्षण बाकी हैं।
