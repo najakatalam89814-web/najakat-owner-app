@@ -251,7 +251,7 @@ router.get(
         SELECT p.tracking_id, p.sender_name, p.receiver_name, p.item_category,
                p.weight_kg, p.status, p.payment_status, p.final_amount_paise, p.created_at,
                COALESCE((SELECT SUM(l.amount_paise) FROM payout_ledger l
-                         WHERE l.parcel_id = p.id AND l.user_id = ? AND l.entry_type = 'SELLER_EARNING'), 0)
+                         WHERE l.parcel_id = p.id AND l.user_id = ? AND l.entry_type = 'SELLER_EARNING' AND l.status IN ('PENDING', 'APPROVED', 'PAID')), 0)
                  AS seller_earning_total_paise,
                COALESCE((SELECT SUM(l.amount_paise) FROM payout_ledger l
                          WHERE l.parcel_id = p.id AND l.user_id = ? AND l.entry_type = 'SELLER_EARNING'
