@@ -352,6 +352,14 @@ class MainActivity : Activity() {
             showDeliveryTasks()
             return
         }
+        if (BuildConfig.APP_ROLE == "delivery" && item.title == "Delivery History") {
+            showDeliveryFinanceScreen(showHistory = true)
+            return
+        }
+        if (BuildConfig.APP_ROLE == "delivery" && item.title == "My Earnings") {
+            showDeliveryFinanceScreen(showHistory = false)
+            return
+        }
         if (BuildConfig.APP_ROLE == "owner" && item.title == "Assign Delivery Parcels") {
             showOwnerAssignmentScreen()
             return
@@ -1398,6 +1406,127 @@ class MainActivity : Activity() {
         else loadTasks()
     }
 
+
+
+    private fun showDeliveryFinanceScreen(showHistory: Boolean) {
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(backgroundColor)
+            isFillViewport = true
+        }
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(22), dp(20), dp(30))
+        }
+        scroll.addView(page)
+        addHeader(page, if (showHistory) "Delivery History" else "My Earnings")
+        val status = makeText("आपका रिकॉर्ड लोड हो रहा है...", 14, muted, false).apply {
+            setPadding(0, dp(14), 0, dp(12))
+        }
+        page.addView(status)
+        val summary = makeText("", 15, navy, true).apply {
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+            background = rounded(white, 12)
+        }
+        page.addView(summary, itemParams())
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        page.addView(list, itemParams())
+
+        fun money(paise: Long): String = String.format("₹%.2f", paise / 100.0)
+
+        fun load() {
+            if (accessToken.isNullOrBlank() || !ApiClient.isConfigured()) {
+                status.text = "Delivery Partner लॉगिन और Backend HTTPS सर्वर जरूरी है।"
+                summary.text = ""
+                return
+            }
+            status.text = "आपका रिकॉर्ड लोड हो रहा है..."
+            summary.text = ""
+            list.removeAllViews()
+            ApiClient.request("parcels?limit=100&page=1", accessToken = accessToken) { result ->
+                result.fold(
+                    onSuccess = { response ->
+                        val parcels = response.optJSONArray("parcels")
+                        var total = 0L
+                        var paid = 0L
+                        var deliveredCount = 0
+                        val visible = mutableListOf<JSONObject>()
+                        if (parcels != null) {
+                            for (index in 0 until parcels.length()) {
+                                val parcel = parcels.optJSONObject(index) ?: continue
+                                val earned = parcel.optLong("delivery_earning_total_paise")
+                                val settled = parcel.optLong("delivery_earning_paid_paise")
+                                total += earned
+                                paid += settled
+                                if (parcel.optString("status") == "DELIVERED") {
+                                    deliveredCount++
+                                    if (showHistory) visible.add(parcel)
+                                } else if (!showHistory) {
+                                    visible.add(parcel)
+                                }
+                            }
+                        }
+                        val pending = (total - paid).coerceAtLeast(0)
+                        status.text = if (showHistory) {
+                            "आपकी पूरी हुई डिलीवरी: $deliveredCount"
+                        } else {
+                            "दिखाए गए अधिकतम 100 सौंपे गए पार्सल का हिसाब"
+                        }
+                        summary.text = if (showHistory) {
+                            "पूरी डिलीवरी: $deliveredCount"
+                        } else {
+                            "कुल दर्ज कमाई: \${money(total)}\nभुगतान हो चुका: \${money(paid)}\nबाकी दर्ज payout: \${money(pending)}"
+                        }
+                        if (visible.isEmpty()) {
+                            list.addView(makeText(
+                                if (showHistory) "अभी कोई पूरी हुई डिलीवरी उपलब्ध नहीं है।" else "अभी कोई कमाई या सौंपा गया पार्सल उपलब्ध नहीं है।",
+                                14, muted, false
+                            ).apply { setPadding(0, dp(12), 0, dp(12)) })
+                        } else {
+                            for (parcel in visible) {
+                                val card = LinearLayout(this@MainActivity).apply {
+                                    orientation = LinearLayout.VERTICAL
+                                    setPadding(dp(14), dp(12), dp(14), dp(12))
+                                    background = rounded(white, 12)
+                                    elevation = dp(1).toFloat()
+                                }
+                                val tracking = parcel.optString("tracking_id", "—")
+                                val earned = parcel.optLong("delivery_earning_total_paise")
+                                val settled = parcel.optLong("delivery_earning_paid_paise")
+                                card.addView(makeText(tracking, 16, navy, true))
+                                val details = if (showHistory) {
+                                    "स्थिति: DELIVERED\nतारीख: \${parcel.optString("created_at", "—")}"
+                                } else {
+                                    "स्थिति: \${parcel.optString("status", "—")}\nदर्ज कमाई: \${money(earned)}\nभुगतान हो चुका: \${money(settled)}\nबाकी payout: \${money((earned - settled).coerceAtLeast(0))}"
+                                }
+                                card.addView(makeText(details, 13, muted, false).apply {
+                                    setPadding(0, dp(7), 0, 0)
+                                })
+                                list.addView(card, itemParams())
+                            }
+                        }
+                    },
+                    onFailure = { error ->
+                        status.text = error.message ?: "रिकॉर्ड लोड नहीं हुआ।"
+                    }
+                )
+            }
+        }
+
+        val refresh = Button(this).apply {
+            text = "रिकॉर्ड Refresh करें"
+            setOnClickListener { load() }
+        }
+        page.addView(refresh, itemParams())
+        val back = Button(this).apply {
+            text = "मुख्य पेज पर वापस जाएँ"
+            setTextColor(white)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
+            setOnClickListener { showHome() }
+        }
+        page.addView(back, itemParams())
+        setContentView(scroll)
+        load()
+    }
 
     private fun showOwnerPricingScreen() {
         val scroll = ScrollView(this).apply { setBackgroundColor(backgroundColor); isFillViewport = true }
