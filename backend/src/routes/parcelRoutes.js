@@ -166,7 +166,7 @@ function getParcelForRole(trackingId, auth) {
   // Customers need progress and price/payment status, not private contact or street-address fields.
   if (auth.role === USER_ROLES.CUSTOMER) {
     return db.prepare(`
-      SELECT id, tracking_id, customer_id, item_category, weight_kg,
+      SELECT id, tracking_id, item_category, weight_kg,
              final_amount_paise, payment_status, status, created_at, updated_at, delivered_at
       FROM parcels
       WHERE tracking_id = ? AND customer_id = ?
