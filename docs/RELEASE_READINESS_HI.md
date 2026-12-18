@@ -40,16 +40,16 @@
 
 **वर्तमान निष्कर्ष:** Debug APK पैकेज परीक्षण के लिए उपलब्ध है। चारों production-ready, signed, live-connected और device-tested हैं—ऐसा अभी प्रमाणित नहीं है।
 
-## ऐप में अभी केवल जानकारी दिखाने वाले अधूरे मेनू
-
-नीचे दिए गए मेनू अभी वास्तविक API/सेवा से जुड़े पूर्ण कार्यप्रवाह नहीं हैं; इन्हें चालू सुविधा बताकर ग्राहक या पार्टनर को प्रस्तुत न करें:
+## ऐप में अभी अधूरे कार्यप्रवाह
 
 - Owner App: Owner AI Manager अभी केवल परिचय स्क्रीन है; AI संवाद, वॉइस कमांड और कार्रवाई निष्पादन एकीकृत नहीं हैं।
-- Seller App: Seller Tutor, Pickup Address और Packing & Weight अभी परिचयात्मक स्क्रीन हैं; प्रशिक्षण सामग्री/वॉइस और पूर्ण पता/पैकिंग कार्यप्रवाह जुड़े नहीं हैं।
-- Delivery App: Delivery History, My Earnings और Help & Support अभी पूर्ण API-आधारित स्क्रीन नहीं हैं।
-- Customer App: Pickup & Delivery, Payment और Help & Support अभी परिचयात्मक स्क्रीन हैं; लाइव UPI भुगतान/QR और शिकायत कार्यप्रवाह उपलब्ध नहीं हैं।
+- Seller App: Seller Tutor का टेक्स्ट प्रशिक्षण/वॉइस प्रशिक्षण और Packing & Weight का पूरा backend workflow बाकी है। Pickup Address API और Owner reapproval flow जुड़े हैं।
+- Delivery App: Delivery History और My Earnings API से जुड़े हैं; Help & Support शिकायत दर्ज/स्थिति देखने के लिए जुड़ा है। Pickup Verification, Hub Scanning और Delivery Verification के पूर्ण फोन-आधारित कार्यप्रवाह का परीक्षण बाकी है।
+- Customer App: Booking History/Tracking और Help & Support शिकायत कार्यप्रवाह जुड़े हैं। Pickup & Delivery अभी परिचयात्मक है; Payment स्क्रीन/UPI QR और वास्तविक भुगतान gateway/webhook उपलब्ध नहीं हैं।
 
-इन सुविधाओं को तभी पूर्ण चिह्नित करें जब वास्तविक API, सुरक्षा जाँच, ऐप स्क्रीन और automated tests साथ में तैयार हों।
+Support शिकायत workflow: Customer/Seller/Delivery अपनी शिकायत दर्ज और देख सकते हैं; Owner सूची, जाँच, समाधान या अस्वीकार कर सकता है। शिकायतों पर दूसरे उपयोगकर्ता के पार्सल की पहुँच रोकी गई है, अंतिम स्थिति के लिए कारण जरूरी है और बंद शिकायत दोबारा नहीं खोली जा सकती। नवीनतम कड़े नियमों के automated tests अभी चल रहे हैं।
+
+इन सुविधाओं को तभी पूर्ण चिह्नित करें जब वास्तविक API, सुरक्षा जाँच, ऐप स्क्रीन, automated tests और आवश्यक फोन परीक्षण साथ में तैयार हों।
 
 ## नवीनतम CI प्रमाण (18 दिसंबर 2026)
 
