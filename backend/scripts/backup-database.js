@@ -1,7 +1,7 @@
 import "dotenv/config";
 
 import Database from "better-sqlite3";
-import { chmodSync, mkdirSync, statSync } from "node:fs";
+import { chmodSync, mkdirSync, statSync, unlinkSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -22,6 +22,8 @@ function timestampForFilename(date = new Date()) {
 
 async function main() {
   mkdirSync(backupDirectory, { recursive: true, mode: 0o700 });
+  // mkdir mode is ignored when the directory already exists; enforce it every time.
+  chmodSync(backupDirectory, 0o700);
 
   const source = new Database(sourcePath, {
     readonly: true,
@@ -35,6 +37,9 @@ async function main() {
 
   try {
     await source.backup(destinationPath);
+  } catch (error) {
+    try { unlinkSync(destinationPath); } catch {}
+    throw error;
   } finally {
     source.close();
   }
