@@ -229,6 +229,22 @@ test("Owner can approve and record a payout only with transfer reference", async
   assert.equal(duplicate.status, 409);
 });
 
+test("Owner dashboard separates Seller, Delivery and company commission ledger totals", async () => {
+  const response = await fetch(`${baseUrl}/api/v1/owner/dashboard`, { headers: auth() });
+  const body = await response.json();
+
+  assert.equal(response.status, 200);
+  assert.equal(body.success, true);
+  assert.equal(body.dashboard.payouts.pendingPaise, 3000);
+  assert.equal(body.dashboard.payouts.approvedPaise, 2000);
+  assert.equal(body.dashboard.payouts.paidPaise, 4500);
+
+  const rows = body.dashboard.payouts.byEntryType;
+  assert.equal(rows.some((row) => row.entryType === "SELLER_EARNING" && row.status === "PAID" && row.amountPaise === 4500), true);
+  assert.equal(rows.some((row) => row.entryType === "DELIVERY_EARNING" && row.status === "PENDING" && row.amountPaise === 3000), true);
+  assert.equal(rows.some((row) => row.entryType === "COMPANY_COMMISSION" && row.status === "APPROVED" && row.amountPaise === 2000), true);
+});
+
 test("non-Owner cannot review or change payout ledger", async () => {
   const list = await fetch(`${baseUrl}/api/v1/owner-operations/payout-ledger`, { headers: auth(customerId, "CUSTOMER") });
   assert.equal(list.status, 403);
