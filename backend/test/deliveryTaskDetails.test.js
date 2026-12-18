@@ -59,7 +59,7 @@ await new Promise((resolve) => server.once("listening", resolve));
 const baseUrl = `http://127.0.0.1:${server.address().port}`;
 
 test("Delivery task list includes operational contact/address details only for parcels assigned to that partner", async () => {
-  const response = await fetch(`${baseUrl}/api/v1/parcels?limit=100&page=1`, {
+  const response = await fetch(`${baseUrl}/api/v1/parcels/delivery-tasks?limit=100&page=1`, {
     headers: { Authorization: `Bearer ${tokenFor(ownPartnerId)}` },
   });
   assert.equal(response.status, 200);
