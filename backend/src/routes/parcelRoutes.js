@@ -426,4 +426,45 @@ router.get(
   },
 );
 
+
+router.get(
+  "/seller-payments",
+  requireAuth,
+  allowRoles(USER_ROLES.SELLER),
+  (req, res) => {
+    const totals = db.prepare(`
+      SELECT
+        COALESCE(SUM(CASE WHEN status = 'PENDING' THEN amount_paise ELSE 0 END), 0) AS pending_paise,
+        COALESCE(SUM(CASE WHEN status = 'APPROVED' THEN amount_paise ELSE 0 END), 0) AS approved_paise,
+        COALESCE(SUM(CASE WHEN status = 'PAID' THEN amount_paise ELSE 0 END), 0) AS paid_paise
+      FROM payout_ledger
+      WHERE user_id = ? AND entry_type = 'SELLER_EARNING'
+    `).get(req.auth.userId);
+
+    const entries = db.prepare(`
+      SELECT l.id, l.parcel_id, p.tracking_id, l.entry_type, l.amount_paise,
+        l.status, l.reference_note, l.created_at, l.settled_at
+      FROM payout_ledger l
+      LEFT JOIN parcels p ON p.id = l.parcel_id
+      WHERE l.user_id = ? AND l.entry_type = 'SELLER_EARNING'
+      ORDER BY l.id DESC
+      LIMIT 100
+    `).all(req.auth.userId);
+
+    return res.status(HTTP_STATUS.OK).json({
+      success: true,
+      currency: "INR",
+      totals: {
+        pendingPaise: Number(totals.pending_paise || 0),
+        approvedPaise: Number(totals.approved_paise || 0),
+        paidPaise: Number(totals.paid_paise || 0),
+      },
+      entries,
+      message: entries.length
+        ? "Seller ledger entries recorded in NAJAKAT EXPRESS."
+        : "अभी Seller कमाई की कोई सत्यापित ledger entry दर्ज नहीं है।",
+    });
+  },
+);
+
 export default router;
