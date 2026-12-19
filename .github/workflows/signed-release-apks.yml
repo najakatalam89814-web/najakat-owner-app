@@ -54,6 +54,24 @@ jobs:
               raise SystemExit("A private, loopback, link-local, or reserved IP cannot be used for production.")
           PY
 
+      - name: Verify live NAJAKAT EXPRESS API health before release
+        shell: bash
+        env:
+          NAJAKAT_API_BASE_URL: ${{ vars.NAJAKAT_API_BASE_URL }}
+        run: |
+          set -euo pipefail
+          health_url="${NAJAKAT_API_BASE_URL%/}/api/v1/health"
+          curl --fail --silent --show-error --max-time 20 "$health_url" -o "$RUNNER_TEMP/najakat-health.json"
+          python3 - "$RUNNER_TEMP/najakat-health.json" <<'PY'
+          import json
+          import sys
+          with open(sys.argv[1], encoding="utf-8") as response_file:
+              payload = json.load(response_file)
+          if payload.get("success") is not True or payload.get("app") != "NAJAKAT EXPRESS" or payload.get("status") != "OK":
+              raise SystemExit("Live API health response is not a verified NAJAKAT EXPRESS OK response.")
+          print("Verified live NAJAKAT EXPRESS API health endpoint.")
+          PY
+
       - name: Setup Java 17
         uses: actions/setup-java@v4
         with:
