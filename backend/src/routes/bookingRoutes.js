@@ -35,7 +35,7 @@ const bookingSchema = z.object({
 router.post(
   "/",
   requireAuth,
-  allowRoles(USER_ROLES.CUSTOMER),
+  allowRoles(USER_ROLES.CUSTOMER, USER_ROLES.SELLER),
   (req, res) => {
     const parsed = bookingSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -49,13 +49,13 @@ router.post(
       });
     }
 
-    const customer = db.prepare(
-      "SELECT id, is_active FROM users WHERE id = ? AND role = 'CUSTOMER'",
-    ).get(req.auth.userId);
-    if (!customer || customer.is_active !== 1) {
+    const bookingUser = db.prepare(
+      "SELECT id, is_active, role FROM users WHERE id = ? AND role = ?",
+    ).get(req.auth.userId, req.auth.role);
+    if (!bookingUser || bookingUser.is_active !== 1) {
       return res.status(HTTP_STATUS.FORBIDDEN).json({
         success: false,
-        message: "An active customer account is required.",
+        message: "An active Customer or Owner-approved Seller account is required.",
       });
     }
 
@@ -71,13 +71,14 @@ router.post(
       const trackingId = `NRK-${year}-${String(sequence).padStart(6, "0")}`;
       const insert = db.prepare(`
         INSERT INTO parcels (
-          tracking_id, customer_id, sender_name, sender_phone, pickup_address,
+          tracking_id, customer_id, seller_id, sender_name, sender_phone, pickup_address,
           receiver_name, receiver_phone, delivery_address, item_category,
           item_description, weight_kg, quoted_amount_paise, payment_method, status
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
       `).run(
         trackingId,
-        customer.id,
+        bookingUser.id,
+        req.auth.role === USER_ROLES.SELLER ? bookingUser.id : null,
         data.senderName,
         data.senderPhone,
         data.pickupAddress,
@@ -98,13 +99,13 @@ router.post(
         PARCEL_STATUSES.QUOTE_PENDING,
         "Booking request received. Delivery price is awaiting Owner confirmation.",
         null,
-        customer.id,
+        bookingUser.id,
       );
 
       db.prepare(
         "INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details_json, ip_address) VALUES (?, 'PARCEL_BOOKING_REQUESTED', 'PARCEL', ?, ?, ?)",
       ).run(
-        customer.id,
+        bookingUser.id,
         String(insert.lastInsertRowid),
         JSON.stringify({ trackingId, itemCategory: data.itemCategory, weightKg: data.weightKg }),
         req.ip,
@@ -116,7 +117,9 @@ router.post(
     const trackingId = createBooking(parsed.data);
     return res.status(HTTP_STATUS.CREATED).json({
       success: true,
-      message: "Parcel request created. Final price must be confirmed by NAJAKAT EXPRESS before payment or pickup.",
+      message: req.auth.role === USER_ROLES.SELLER
+        ? "Seller parcel request created. Final price must be confirmed by NAJAKAT EXPRESS before payment or pickup."
+        : "Parcel request created. Final price must be confirmed by NAJAKAT EXPRESS before payment or pickup.",
       trackingId,
       status: PARCEL_STATUSES.QUOTE_PENDING,
       quotedAmountPaise: 0,
