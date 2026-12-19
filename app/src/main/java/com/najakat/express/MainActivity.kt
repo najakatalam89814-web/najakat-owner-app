@@ -611,7 +611,7 @@ class MainActivity : Activity() {
         fun loadApplications() {
             status.text = "लंबित आवेदन लोड हो रहे हैं..."
             ApiClient.request("owner/approvals?status=PENDING&limit=100&offset=0", accessToken = accessToken) { result ->
-                page.removeViews(3, (page.childCount - 3).coerceAtLeast(0))
+                page.removeViews(4, (page.childCount - 4).coerceAtLeast(0))
                 result.fold(
                     onSuccess = { response ->
                         val key = if (showSellers) "sellers" else "deliveryPartners"
