@@ -47,6 +47,27 @@ android {
         }
     }
 
+    signingConfigs {
+        create("release") {
+            val releaseStoreFile = System.getenv("NAJAKAT_RELEASE_STORE_FILE")
+            if (!releaseStoreFile.isNullOrBlank()) {
+                storeFile = file(releaseStoreFile)
+            }
+            storePassword = System.getenv("NAJAKAT_RELEASE_STORE_PASSWORD")
+            keyAlias = System.getenv("NAJAKAT_RELEASE_KEY_ALIAS")
+            keyPassword = System.getenv("NAJAKAT_RELEASE_KEY_PASSWORD")
+        }
+    }
+
+    buildTypes {
+        getByName("release") {
+            // Release signing is provided only by the protected release workflow.
+            // Never use the debug key or a fallback key for production artifacts.
+            signingConfig = signingConfigs.getByName("release")
+            isMinifyEnabled = false
+        }
+    }
+
     buildFeatures {
         buildConfig = true
     }
