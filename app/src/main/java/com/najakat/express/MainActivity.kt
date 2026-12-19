@@ -297,7 +297,8 @@ class MainActivity : Activity() {
             showTrackingPage()
             return
         }
-        if (BuildConfig.APP_ROLE == "customer" && item.title == "Book a Parcel") {
+        if ((BuildConfig.APP_ROLE == "customer" && item.title == "Book a Parcel") ||
+            (BuildConfig.APP_ROLE == "seller" && item.title == "Parcel Booking")) {
             showBookingScreen()
             return
         }
@@ -701,8 +702,13 @@ class MainActivity : Activity() {
             setPadding(dp(20), dp(22), dp(20), dp(30))
         }
         scroll.addView(page)
-        addHeader(page, "Book a Parcel")
-        page.addView(makeText("सभी जानकारी सही भरें। कीमत Owner की पुष्टि के बाद बताई जाएगी।", 14, muted, false).apply {
+        val isSellerBooking = BuildConfig.APP_ROLE == "seller"
+        addHeader(page, if (isSellerBooking) "Seller Parcel Booking" else "Book a Parcel")
+        page.addView(makeText(
+            if (isSellerBooking) "ग्राहक और पार्सल की सही जानकारी भरें। यह बुकिंग आपके Seller खाते से जुड़ेगी। कीमत Owner की पुष्टि के बाद बताई जाएगी।"
+            else "सभी जानकारी सही भरें। कीमत Owner की पुष्टि के बाद बताई जाएगी。",
+            14, muted, false
+        ).apply {
             setPadding(0, dp(16), 0, dp(12))
         })
 
