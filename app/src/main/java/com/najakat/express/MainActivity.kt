@@ -344,10 +344,6 @@ class MainActivity : Activity() {
             showOwnerParcelsScreen()
             return
         }
-        if (BuildConfig.APP_ROLE == "owner" && item.title == "Payments & Reports") {
-            showOwnerDashboardScreen()
-            return
-        }
         if (BuildConfig.APP_ROLE == "owner" &&
             (item.title == "Seller Management" || item.title == "Delivery Management")) {
             showApprovalScreen(item.title == "Seller Management")
@@ -1855,7 +1851,7 @@ class MainActivity : Activity() {
         fun loadEntries(filter: String = selectedStatus) {
             selectedStatus = filter
             status.text = "${statusLabel(filter)} भुगतान रिकॉर्ड लोड हो रहे हैं..."
-            page.removeViews(7, (page.childCount - 7).coerceAtLeast(0))
+            page.removeViews(8, (page.childCount - 8).coerceAtLeast(0))
             ApiClient.request("owner/payout-ledger?status=$filter&limit=100&offset=0", accessToken = accessToken) { result ->
                 result.fold(
                     onSuccess = { response ->
@@ -1937,6 +1933,11 @@ class MainActivity : Activity() {
             }
             page.addView(button, itemParams())
         }
+        val dashboard = Button(this).apply {
+            text = "Owner Dashboard और Reports देखें"
+            setOnClickListener { showOwnerDashboardScreen() }
+        }
+        page.addView(dashboard, itemParams())
         if (accessToken.isNullOrBlank()) status.text = "पहले Owner लॉगिन करें।" else loadEntries()
     }
 
