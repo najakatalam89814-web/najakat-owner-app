@@ -811,7 +811,8 @@ router.get(
           FROM payout_ledger l
           JOIN users u ON u.id = l.user_id
           LEFT JOIN parcels p ON p.id = l.parcel_id
-          WHERE l.status = ?
+          WHERE l.status = ? AND l.entry_type IN ('SELLER_EARNING', 'DELIVERY_EARNING')
+          WHERE l.entry_type IN ('SELLER_EARNING', 'DELIVERY_EARNING')
           ORDER BY l.id DESC LIMIT ? OFFSET ?
         `).all(status, limit, offset)
       : db.prepare(`
@@ -837,6 +838,12 @@ router.patch(
       "SELECT id, user_id, entry_type, amount_paise, status FROM payout_ledger WHERE id = ?",
     ).get(id.data);
     if (!entry) return res.status(HTTP_STATUS.NOT_FOUND).json({ success: false, message: "Payout ledger entry not found." });
+    if (!["SELLER_EARNING", "DELIVERY_EARNING"].includes(entry.entry_type)) {
+      return res.status(HTTP_STATUS.CONFLICT).json({
+        success: false,
+        message: "Only Seller and Delivery Partner earning entries can be approved here.",
+      });
+    }
     if (entry.status !== "PENDING") {
       return res.status(HTTP_STATUS.CONFLICT).json({ success: false, message: "Only pending ledger entries can be approved.", currentStatus: entry.status });
     }
