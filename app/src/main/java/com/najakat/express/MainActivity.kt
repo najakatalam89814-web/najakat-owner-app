@@ -702,13 +702,17 @@ class MainActivity : Activity() {
             page.addView(input, itemParams())
         }
 
-        // Initial launch coverage: Amour, Jalalgarh, Kasba and Purnia city only.
+        // District-wide launch coverage: all 14 administrative blocks of Purnia.
         val serviceAreaCodes = listOf(
-            "AMOUR", "JALALGARH", "KASBA", "PURNIA_EAST"
+            "AMOUR", "BAISA", "BAISI", "BANMANKHI", "BARHARA", "BHAWANIPUR", "DAGARUA",
+            "DHAMDAHA", "JALALGARH", "KASBA", "KRITYANAND_NAGAR", "PURNIA_EAST", "RUPAULI", "SRINAGAR"
         )
         val serviceAreaLabels = listOf(
-            "अमौर (Amour)", "जलालगढ़ (Jalalgarh)", "कसबा (Kasba)",
-            "पूर्णिया पूर्व (Purnia East)"
+            "अमौर (Amour)", "बैसा (Baisa)", "बैसी (Baisi)", "बनमनखी (Banmankhi)",
+            "बरहरा कोठी (Barhara Kothi)", "भवानीपुर (Bhawanipur)", "डगरुआ (Dagarua)",
+            "धमदाहा (Dhamdaha)", "जलालगढ़ (Jalalgarh)", "कसबा (Kasba)",
+            "कृत्यानंद नगर (Krityanand Nagar)", "पूर्णिया पूर्व (Purnia East)",
+            "रूपौली (Rupauli)", "श्रीनगर (Srinagar)"
         )
         fun addServiceAreaPicker() {
             addField("serviceArea", "पिकअप / कार्य क्षेत्र का प्रखंड चुनें")
@@ -1010,12 +1014,12 @@ class MainActivity : Activity() {
         }
         scroll.addView(page)
         addHeader(page, "Book a Parcel")
-        page.addView(makeText("शुरुआती सेवा क्षेत्र: अमौर, जलालगढ़, कसबा और पूर्णिया शहर। Pickup और Delivery दोनों क्षेत्र चुनें और पूरा गाँव/मोहल्ला व पता लिखें। कीमत Owner की पुष्टि के बाद बताई जाएगी।", 14, muted, false).apply {
+        page.addView(makeText("सेवा क्षेत्र: पूरे पूर्णिया जिले के 14 प्रखंड। Pickup और Delivery दोनों प्रखंड चुनें और पूरा गाँव/मोहल्ला व पता लिखें। कीमत Owner की पुष्टि के बाद बताई जाएगी।", 14, muted, false).apply {
             setPadding(0, dp(16), 0, dp(12))
         })
 
-        val serviceAreaKeys = listOf("AMOUR", "JALALGARH", "KASBA", "PURNIA_EAST")
-        val serviceAreaLabels = listOf("क्षेत्र चुनें", "Amour", "Jalalgarh", "Kasba", "Purnia city")
+        val serviceAreaKeys = listOf("AMOUR", "BAISA", "BAISI", "BANMANKHI", "BARHARA", "BHAWANIPUR", "DAGARUA", "DHAMDAHA", "JALALGARH", "KASBA", "KRITYANAND_NAGAR", "PURNIA_EAST", "RUPAULI", "SRINAGAR")
+        val serviceAreaLabels = listOf("क्षेत्र चुनें", "Amour", "Baisa", "Baisi", "Banmankhi", "Barhara Kothi", "Bhawanipur", "Dagarua", "Dhamdaha", "Jalalgarh", "Kasba", "Krityanand Nagar", "Purnia East", "Rupauli", "Srinagar")
         fun areaSpinner(label: String): Spinner {
             page.addView(makeText(label, 14, navy, true).apply { setPadding(0, dp(8), 0, dp(5)) })
             val spinner = Spinner(this)
@@ -1114,7 +1118,7 @@ class MainActivity : Activity() {
                 !values["receiverPhone"].orEmpty().matches(validPhone) ||
                 !values["pickupPincode"].orEmpty().matches(Regex("^\\d{6}$")) ||
                 !values["deliveryPincode"].orEmpty().matches(Regex("^\\d{6}$")) ||
-                pickupPosition !in 1..4 || deliveryPosition !in 1..4 ||
+                pickupPosition !in 1..serviceAreaKeys.size || deliveryPosition !in 1..serviceAreaKeys.size ||
                 weight == null || weight <= 0.0 ||
                 category.isBlank() || payment.isBlank()) {
                 status.text = "सभी जानकारी भरें और Pickup तथा Delivery क्षेत्र चुनें। श्रेणी और भुगतान विकल्प दिए गए नामों में से चुनें।"

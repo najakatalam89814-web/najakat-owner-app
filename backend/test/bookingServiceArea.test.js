@@ -44,14 +44,14 @@ const booking = {
   paymentMethod: "CASH",
 };
 
-test("parcel booking accepts only the four initial launch areas and rejects other blocks", async () => {
+test("parcel booking accepts all 14 Purnia blocks and rejects areas outside the district", async () => {
   const request = (body) => fetch(`${baseUrl}/api/v1/bookings`, {
     method: "POST",
     headers: { Authorization: `Bearer ${customerToken}`, "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
 
-  const blocks = ["AMOUR", "JALALGARH", "KASBA", "PURNIA_EAST"];
+  const blocks = ["AMOUR", "BAISA", "BAISI", "BANMANKHI", "BARHARA", "BHAWANIPUR", "DAGARUA", "DHAMDAHA", "JALALGARH", "KASBA", "KRITYANAND_NAGAR", "PURNIA_EAST", "RUPAULI", "SRINAGAR"];
 
   for (const block of blocks) {
     const response = await request({ ...booking, pickupArea: block, deliveryArea: block });
@@ -64,8 +64,8 @@ test("parcel booking accepts only the four initial launch areas and rejects othe
 
   const invalidResponse = await request({ ...booking, pickupArea: "BHAGALPUR" });
   assert.equal(invalidResponse.status, 400);
-  const outsideLaunchAreaResponse = await request({ ...booking, pickupArea: "BAISA" });
-  assert.equal(outsideLaunchAreaResponse.status, 400);
+  const invalidDeliveryAreaResponse = await request({ ...booking, deliveryArea: "BHAGALPUR" });
+  assert.equal(invalidDeliveryAreaResponse.status, 400);
   const invalidPinResponse = await request({ ...booking, pickupPincode: "85430" });
   assert.equal(invalidPinResponse.status, 400);
 
@@ -78,7 +78,7 @@ test("parcel booking accepts only the four initial launch areas and rejects othe
   const invalidPayment = await request({ ...booking, paymentMethod: "CARD" });
   assert.equal(invalidPayment.status, 400);
 
-  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM parcels").get().count, 4);
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM parcels").get().count, 14);
 
   const { pickupArea, ...missingAreaBooking } = booking;
   const missingResponse = await request(missingAreaBooking);
