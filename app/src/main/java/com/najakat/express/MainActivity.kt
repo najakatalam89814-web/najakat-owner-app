@@ -108,6 +108,11 @@ class MainActivity : Activity() {
                     "पार्सल को सुरक्षित पैक करें। हब पर वजन और पैकेज की जाँच होगी।"
                 ),
                 MenuItem(
+                    "My Parcel Bookings",
+                    "आपकी बुक की गई सभी पार्सल सूची।",
+                    "आपके Seller खाते से बुक किए गए पार्सल और उनकी मौजूदा स्थिति यहाँ दिखाई जाएगी।"
+                ),
+                MenuItem(
                     "Parcel Tracking",
                     "NRK Tracking ID से स्थिति देखें।",
                     "हर पार्सल की स्थिति Tracking ID से देखी जा सकेगी।"
@@ -300,6 +305,10 @@ class MainActivity : Activity() {
         if ((BuildConfig.APP_ROLE == "customer" && item.title == "Book a Parcel") ||
             (BuildConfig.APP_ROLE == "seller" && item.title == "Parcel Booking")) {
             showBookingScreen()
+            return
+        }
+        if (BuildConfig.APP_ROLE == "seller" && item.title == "My Parcel Bookings") {
+            showSellerParcelsScreen()
             return
         }
         if (BuildConfig.APP_ROLE == "delivery" && item.title == "My Delivery Tasks") {
@@ -789,13 +798,70 @@ class MainActivity : Activity() {
         }
         page.addView(backButton, itemParams())
         if (accessToken.isNullOrBlank()) {
-            status.text = "पहले Customer लॉगिन करें।"
+            status.text = if (isSellerBooking) "पहले Owner-approved Seller लॉगिन करें।" else "पहले Customer लॉगिन करें।"
             submit.isEnabled = false
         } else if (!ApiClient.isConfigured()) {
             status.text = "Backend HTTPS सर्वर सेट होने के बाद बुकिंग शुरू होगी।"
             submit.isEnabled = false
         }
         setContentView(scroll)
+    }
+
+    private fun showSellerParcelsScreen() {
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(backgroundColor)
+            isFillViewport = true
+        }
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(22), dp(20), dp(30))
+        }
+        scroll.addView(page)
+        addHeader(page, "My Parcel Bookings")
+        val status = makeText("आपकी बुकिंग लोड हो रही हैं...", 14, muted, false).apply {
+            setPadding(0, dp(16), 0, dp(12))
+        }
+        page.addView(status)
+        val back = Button(this).apply {
+            text = "मुख्य पेज पर वापस जाएँ"
+            setTextColor(white)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
+            setOnClickListener { showHome() }
+        }
+        page.addView(back, itemParams())
+        setContentView(scroll)
+        if (accessToken.isNullOrBlank()) {
+            status.text = "पहले Owner-approved Seller लॉगिन करें।"
+            return
+        }
+        ApiClient.request("parcels?limit=100&page=1", accessToken = accessToken) { result ->
+            result.fold(
+                onSuccess = { response ->
+                    val parcels = response.optJSONArray("parcels")
+                    if (parcels == null || parcels.length() == 0) {
+                        status.text = "अभी आपके Seller खाते से कोई पार्सल बुक नहीं हुआ है।"
+                    } else {
+                        status.text = "कुल बुकिंग: ${parcels.length()}"
+                        for (i in 0 until parcels.length()) {
+                            val parcel = parcels.optJSONObject(i) ?: continue
+                            val card = LinearLayout(this).apply {
+                                orientation = LinearLayout.VERTICAL
+                                setPadding(dp(14), dp(14), dp(14), dp(14))
+                                background = rounded(white, 12)
+                                elevation = dp(1).toFloat()
+                            }
+                            card.addView(makeText(parcel.optString("tracking_id"), 16, navy, true))
+                            card.addView(makeText(
+                                "स्थिति: ${parcel.optString("status")}\nप्राप्तकर्ता: ${parcel.optString("receiver_name")}\nवजन: ${parcel.optDouble("weight_kg", 0.0)} kg",
+                                14, muted, false
+                            ).apply { setPadding(0, dp(7), 0, dp(4)) })
+                            page.addView(card, itemParams())
+                        }
+                    }
+                },
+                onFailure = { error -> status.text = error.message ?: "बुकिंग लोड नहीं हो सकीं।" }
+            )
+        }
     }
 
     private fun showDeliveryTasks() {
