@@ -4,6 +4,7 @@
 package com.najakat.express
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -1279,6 +1280,27 @@ class MainActivity : Activity() {
                     card.addView(reviewButton, itemParams())
                     card.addView(confirmButton, itemParams())
                 }
+                if (p.optString("status") == "BOOKED" &&
+                    p.optString("payment_status") == "PAID") {
+                    val assignmentStatus = makeText(
+                        "भुगतान सत्यापित है। अब मंजूर Delivery Partner को Pickup सौंप सकते हैं।",
+                        13, muted, false
+                    ).apply { setPadding(0, dp(6), 0, dp(6)) }
+                    card.addView(assignmentStatus)
+                    val assignButton = Button(this).apply {
+                        text = "Delivery Partner को Pickup सौंपें"
+                        setOnClickListener {
+                            showAssignDeliveryDialog(p.optString("tracking_id"), assignmentStatus)
+                        }
+                    }
+                    card.addView(assignButton, itemParams())
+                } else if (p.optString("status") == "BOOKED" &&
+                    p.optString("payment_status") != "PAID") {
+                    card.addView(makeText(
+                        "Pickup सौंपने से पहले भुगतान की पुष्टि जरूरी है।",
+                        13, muted, false
+                    ).apply { setPadding(0, dp(6), 0, dp(4)) })
+                }
                 page.addView(card, itemParams())
             }
         }
@@ -1298,6 +1320,76 @@ class MainActivity : Activity() {
         } else load()
     }
 
+
+    private fun showAssignDeliveryDialog(trackingId: String, statusView: TextView) {
+        if (trackingId.isBlank() || accessToken.isNullOrBlank()) {
+            statusView.text = "Owner लॉगिन या Tracking ID उपलब्ध नहीं है।"
+            return
+        }
+        statusView.text = "मंजूर Delivery Partner की सूची लोड हो रही है..."
+        ApiClient.request(
+            "owner/approvals?status=APPROVED&limit=100&offset=0",
+            accessToken = accessToken
+        ) { result ->
+            result.fold(
+                onSuccess = { response ->
+                    val partners = response.optJSONArray("deliveryPartners")
+                    if (partners == null || partners.length() == 0) {
+                        statusView.text = "कोई सक्रिय मंजूर Delivery Partner उपलब्ध नहीं है।"
+                        return@fold
+                    }
+                    val eligible = mutableListOf<Pair<Int, String>>()
+                    for (index in 0 until partners.length()) {
+                        val partner = partners.optJSONObject(index) ?: continue
+                        if (!partner.optBoolean("is_active", false)) continue
+                        val id = partner.optInt("user_id")
+                        if (id <= 0) continue
+                        val name = partner.optString("full_name", "Delivery Partner")
+                        val phone = partner.optString("phone")
+                        eligible.add(id to "$name  •  $phone")
+                    }
+                    if (eligible.isEmpty()) {
+                        statusView.text = "कोई सक्रिय मंजूर Delivery Partner उपलब्ध नहीं है।"
+                        return@fold
+                    }
+                    val labels = eligible.map { it.second }.toTypedArray()
+                    AlertDialog.Builder(this)
+                        .setTitle("Delivery Partner चुनें")
+                        .setItems(labels) { _, selected ->
+                            val chosen = eligible[selected]
+                            AlertDialog.Builder(this)
+                                .setTitle("Pickup सौंपने की पुष्टि")
+                                .setMessage("क्या यह पार्सल \${chosen.second} को सौंपना है?\nTracking ID: $trackingId")
+                                .setNegativeButton("वापस") { dialog, _ -> dialog.dismiss() }
+                                .setPositiveButton("हाँ, सौंपें") { _, _ ->
+                                    statusView.text = "Pickup सौंपा जा रहा है..."
+                                    ApiClient.request(
+                                        "owner/parcels/$trackingId/assign-delivery",
+                                        method = "PATCH",
+                                        accessToken = accessToken,
+                                        body = JSONObject().put("deliveryPartnerId", chosen.first)
+                                    ) { assignment ->
+                                        assignment.fold(
+                                            onSuccess = {
+                                                statusView.text = "Pickup मंजूर Delivery Partner को सौंप दिया गया। सूची Refresh करें।"
+                                            },
+                                            onFailure = { error ->
+                                                statusView.text = error.message ?: "Pickup नहीं सौंपा जा सका।"
+                                            }
+                                        )
+                                    }
+                                }
+                                .show()
+                        }
+                        .setNegativeButton("रद्द करें", null)
+                        .show()
+                },
+                onFailure = { error ->
+                    statusView.text = error.message ?: "Delivery Partner की सूची नहीं मिली।"
+                }
+            )
+        }
+    }
 
     private fun showOwnerDashboardScreen() {
         val scroll = ScrollView(this).apply {
