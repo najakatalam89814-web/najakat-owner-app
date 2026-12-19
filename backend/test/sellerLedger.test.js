@@ -26,6 +26,9 @@ const customerId = Number(db.prepare(
 const deliveryId = Number(db.prepare(
   "INSERT INTO users (full_name, phone, role) VALUES ('Ledger Delivery', '9110000304', 'DELIVERY')",
 ).run().lastInsertRowid);
+const ownerId = Number(db.prepare(
+  "INSERT INTO users (full_name, phone, role) VALUES ('Ledger Owner', '9110000305', 'OWNER')",
+).run().lastInsertRowid);
 
 const server = app.listen(0);
 await new Promise((resolve) => server.once("listening", resolve));
@@ -108,6 +111,49 @@ test("Delivery earnings endpoint denies other roles and anonymous requests", asy
 
   const anonymousResponse = await fetch(`${baseUrl}/api/v1/parcels/delivery-earnings`);
   assert.equal(anonymousResponse.status, 401);
+});
+
+
+test("Owner can review and approve a pending payout ledger entry with audit trail", async () => {
+  const inserted = db.prepare(
+    "INSERT INTO payout_ledger (user_id, entry_type, amount_paise, status, reference_note) VALUES (?, 'DELIVERY_EARNING', 7650, 'PENDING', 'Owner review test')",
+  ).run(deliveryId);
+  const entryId = Number(inserted.lastInsertRowid);
+  const headers = { Authorization: `Bearer ${tokenFor(ownerId, "OWNER")}` };
+
+  const listResponse = await fetch(`${baseUrl}/api/v1/owner/payout-ledger?status=PENDING`, { headers });
+  const listBody = await listResponse.json();
+  assert.equal(listResponse.status, 200);
+  assert.ok(listBody.entries.some((entry) => entry.id === entryId && entry.amount_paise === 7650));
+
+  const approveResponse = await fetch(`${baseUrl}/api/v1/owner/payout-ledger/${entryId}/approval`, {
+    method: "PATCH",
+    headers: { ...headers, "Content-Type": "application/json" },
+    body: JSON.stringify({}),
+  });
+  const approveBody = await approveResponse.json();
+  assert.equal(approveResponse.status, 200);
+  assert.equal(approveBody.status, "APPROVED");
+  assert.match(approveBody.message, /does not mean money has been transferred/);
+
+  const audit = db.prepare(
+    "SELECT action FROM audit_logs WHERE entity_type = 'PAYOUT_LEDGER' AND entity_id = ?",
+  ).get(String(entryId));
+  assert.equal(audit.action, "PAYOUT_LEDGER_APPROVED");
+
+  const repeatResponse = await fetch(`${baseUrl}/api/v1/owner/payout-ledger/${entryId}/approval`, {
+    method: "PATCH",
+    headers: { ...headers, "Content-Type": "application/json" },
+    body: JSON.stringify({}),
+  });
+  assert.equal(repeatResponse.status, 409);
+});
+
+test("Only Owner can access payout ledger review", async () => {
+  const response = await fetch(`${baseUrl}/api/v1/owner/payout-ledger`, {
+    headers: { Authorization: `Bearer ${tokenFor(deliveryId, "DELIVERY")}` },
+  });
+  assert.equal(response.status, 403);
 });
 
 test.after(async () => {
