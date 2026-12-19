@@ -1118,7 +1118,7 @@ class MainActivity : Activity() {
                 !values["receiverPhone"].orEmpty().matches(validPhone) ||
                 !values["pickupPincode"].orEmpty().matches(Regex("^\\d{6}$")) ||
                 !values["deliveryPincode"].orEmpty().matches(Regex("^\\d{6}$")) ||
-                pickupPosition !in 1..4 || deliveryPosition !in 1..4 ||
+                pickupPosition !in 1..serviceAreaKeys.size || deliveryPosition !in 1..serviceAreaKeys.size ||
                 weight == null || weight <= 0.0 ||
                 category.isBlank() || payment.isBlank()) {
                 status.text = "सभी जानकारी भरें और Pickup तथा Delivery क्षेत्र चुनें। श्रेणी और भुगतान विकल्प दिए गए नामों में से चुनें।"
