@@ -27,6 +27,8 @@ test("launch is limited to non-perishable parcel delivery", () => {
     "RUPAULI",
     "SRINAGAR",
   ]);
+  assert.equal(LAUNCH_SCOPE.SERVICE_AREAS.length, 14);
+  assert.equal(new Set(LAUNCH_SCOPE.SERVICE_AREAS).size, 14);
   assert.equal(LAUNCH_SCOPE.SERVICE_TYPE, "PARCEL_DELIVERY");
   assert.equal(LAUNCH_SCOPE.NON_PERISHABLE_ONLY, true);
   assert.equal(PARCEL.INSURANCE_ENABLED, false);
