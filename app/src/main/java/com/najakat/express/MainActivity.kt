@@ -795,7 +795,11 @@ class MainActivity : Activity() {
                 submit.isEnabled = true
                 result.fold(
                     onSuccess = { response ->
-                        status.text = "बुकिंग अनुरोध प्राप्त हुआ।\nTracking ID: ${response.optString("trackingId")}\nस्थिति: Owner की कीमत की पुष्टि बाकी है।"
+                        status.text = if (payment == "UPI") {
+                            "बुकिंग अनुरोध प्राप्त हुआ।\nTracking ID: ${response.optString("trackingId")}\nस्थिति: Owner की कीमत की पुष्टि बाकी है।\nध्यान दें: UPI payment gateway अभी जुड़ा नहीं है। इस बुकिंग का UPI भुगतान pending रहेगा; भुगतान पूरा होने का दावा न करें।"
+                        } else {
+                            "बुकिंग अनुरोध प्राप्त हुआ।\nTracking ID: ${response.optString("trackingId")}\nस्थिति: Owner की कीमत की पुष्टि बाकी है।"
+                        }
                     },
                     onFailure = { error -> status.text = error.message ?: "बुकिंग नहीं हो सकी।" }
                 )
