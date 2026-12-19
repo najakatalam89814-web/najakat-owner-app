@@ -38,7 +38,7 @@ async function login(phone, password) {
   return post("/api/v1/auth/login", { phone, password });
 }
 
-test("Seller and Delivery registration reject areas outside the four-area launch", async () => {
+test("Seller and Delivery registration reject areas outside Purnia district and accept newly added blocks", async () => {
   const sellerResponse = await post("/api/v1/auth/register-seller", {
     fullName: "Outside Seller", phone: "9110000191", password: "SellerPass123",
     businessName: "Outside Store", pickupAddress: "Ward 1, Bhagalpur, Bihar",
