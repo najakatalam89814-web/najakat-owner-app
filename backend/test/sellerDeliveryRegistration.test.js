@@ -104,8 +104,18 @@ test("Seller and Delivery registrations stay inactive until Owner approval", asy
   const deliverySession = await deliveryLogin.json();
 
   db.prepare(
-    "UPDATE parcels SET delivery_partner_id = ?, status = 'PICKUP_ASSIGNED', payment_status = 'PAID', final_amount_paise = 12500 WHERE tracking_id = ?",
-  ).run(delivery.userId, sellerBookingBody.trackingId);
+    "UPDATE parcels SET status = 'BOOKED', payment_status = 'PAID', final_amount_paise = 12500 WHERE tracking_id = ?",
+  ).run(sellerBookingBody.trackingId);
+
+  const assignment = await fetch(`${baseUrl}/api/v1/owner/parcels/${sellerBookingBody.trackingId}/assign-delivery`, {
+    method: "PATCH",
+    headers: ownerHeaders,
+    body: JSON.stringify({ deliveryPartnerId: delivery.userId }),
+  });
+  assert.equal(assignment.status, 200);
+  const assignmentBody = await assignment.json();
+  assert.equal(assignmentBody.status, "PICKUP_ASSIGNED");
+  assert.equal(assignmentBody.deliveryPartner.id, delivery.userId);
 
   const deliveryTasks = await fetch(baseUrl + "/api/v1/parcels", {
     headers: { Authorization: `Bearer ${deliverySession.accessToken}` },
