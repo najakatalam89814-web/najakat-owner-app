@@ -64,8 +64,8 @@ test("parcel booking accepts all 14 Purnia blocks and rejects areas outside the 
 
   const invalidResponse = await request({ ...booking, pickupArea: "BHAGALPUR" });
   assert.equal(invalidResponse.status, 400);
-  const outsideLaunchAreaResponse = await request({ ...booking, pickupArea: "BAISA" });
-  assert.equal(outsideLaunchAreaResponse.status, 400);
+  const invalidDeliveryAreaResponse = await request({ ...booking, deliveryArea: "BHAGALPUR" });
+  assert.equal(invalidDeliveryAreaResponse.status, 400);
   const invalidPinResponse = await request({ ...booking, pickupPincode: "85430" });
   assert.equal(invalidPinResponse.status, 400);
 
