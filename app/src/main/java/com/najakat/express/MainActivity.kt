@@ -1164,9 +1164,50 @@ class MainActivity : Activity() {
                 }
                 card.addView(makeText(p.optString("tracking_id"), 16, navy, true))
                 card.addView(makeText(
-                    "स्थिति: ${p.optString("status")}\nभुगतान: ${p.optString("payment_status")}\nश्रेणी: ${p.optString("item_category")}\nवजन: ${p.optDouble("weight_kg")} kg",
+                    "स्थिति: ${p.optString("status")}\nभुगतान: ${p.optString("payment_status")} (${p.optString("payment_method")})\nअंतिम कीमत: ₹${p.optLong("final_amount_paise") / 100.0}\nश्रेणी: ${p.optString("item_category")}\nवजन: ${p.optDouble("weight_kg")} kg",
                     14, muted, false
                 ).apply { setPadding(0, dp(7), 0, dp(8)) })
+                if (p.optString("payment_status") == "PENDING" &&
+                    p.optString("payment_method") == "CASH" &&
+                    p.optLong("final_amount_paise") > 0 &&
+                    p.optString("status") !in setOf("CANCELLED", "RETURNED")) {
+                    val cashStatus = makeText(
+                        "Cash मिलने के बाद ही पुष्टि करें।",
+                        13, muted, false
+                    ).apply { setPadding(0, dp(4), 0, dp(4)) }
+                    card.addView(cashStatus)
+                    val cashButton = Button(this).apply {
+                        text = "Cash प्राप्ति की पुष्टि करें"
+                        setOnClickListener {
+                            AlertDialog.Builder(this@MainActivity)
+                                .setTitle("Cash भुगतान की पुष्टि")
+                                .setMessage("क्या इस पार्सल की पूरी Cash राशि वास्तव में प्राप्त हो चुकी है?")
+                                .setNegativeButton("नहीं") { dialog, _ -> dialog.dismiss() }
+                                .setPositiveButton("हाँ, प्राप्त हुई") { _, _ ->
+                                    this.isEnabled = false
+                                    cashStatus.text = "Cash भुगतान दर्ज हो रहा है..."
+                                    ApiClient.request(
+                                        "owner/parcels/${p.optString("tracking_id")}/cash-payment-confirmation",
+                                        method = "PATCH",
+                                        accessToken = accessToken
+                                    ) { payment ->
+                                        payment.fold(
+                                            onSuccess = {
+                                                cashStatus.text = "Cash भुगतान प्राप्त दर्ज हुआ।"
+                                                reloadParcels?.invoke()
+                                            },
+                                            onFailure = { error ->
+                                                cashStatus.text = error.message ?: "Cash भुगतान दर्ज नहीं हुआ।"
+                                                this.isEnabled = true
+                                            }
+                                        )
+                                    }
+                                }
+                                .show()
+                        }
+                    }
+                    card.addView(cashButton, itemParams())
+                }
                 if (p.optString("status") == "QUOTE_PENDING") {
                     val trackingId = p.optString("tracking_id")
                     val weightKg = p.optDouble("weight_kg")
