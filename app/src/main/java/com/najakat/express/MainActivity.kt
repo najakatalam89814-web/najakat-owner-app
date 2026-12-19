@@ -1845,7 +1845,7 @@ class MainActivity : Activity() {
 
         fun loadEntries() {
             status.text = "लंबित भुगतान रिकॉर्ड लोड हो रहे हैं..."
-            page.removeViews(2, (page.childCount - 2).coerceAtLeast(0))
+            page.removeViews(4, (page.childCount - 4).coerceAtLeast(0))
             ApiClient.request("owner/payout-ledger?status=PENDING&limit=100&offset=0", accessToken = accessToken) { result ->
                 result.fold(
                     onSuccess = { response ->
