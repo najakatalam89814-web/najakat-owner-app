@@ -66,7 +66,34 @@ test("Seller and Delivery registrations stay inactive until Owner approval", asy
   assert.equal(sellerApproval.status, 200);
   const sellerLogin = await login("9110000101", "SellerPass123");
   assert.equal(sellerLogin.status, 200);
-  assert.equal((await sellerLogin.json()).user.role, "SELLER");
+  const sellerSession = await sellerLogin.json();
+  assert.equal(sellerSession.user.role, "SELLER");
+
+  const sellerBooking = await fetch(`${baseUrl}/api/v1/bookings`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${sellerSession.accessToken}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      senderName: "Home Seller", senderPhone: "9110000101",
+      pickupAddress: "Ward 4, Kasba, Purnia, Bihar",
+      receiverName: "Parcel Receiver", receiverPhone: "9110000103",
+      deliveryAddress: "Main Road, Amour, Purnia, Bihar",
+      itemCategory: "STATIONERY", itemDescription: "Packed notebooks and pens",
+      weightKg: 2.5, paymentMethod: "CASH",
+    }),
+  });
+  assert.equal(sellerBooking.status, 201);
+  const sellerBookingBody = await sellerBooking.json();
+  const storedSellerParcel = db.prepare(
+    "SELECT customer_id, seller_id FROM parcels WHERE tracking_id = ?",
+  ).get(sellerBookingBody.trackingId);
+  assert.equal(storedSellerParcel.customer_id, seller.userId);
+  assert.equal(storedSellerParcel.seller_id, seller.userId);
+
+  const sellerParcels = await fetch(`${baseUrl}/api/v1/parcels`, {
+    headers: { Authorization: `Bearer ${sellerSession.accessToken}` },
+  });
+  assert.equal(sellerParcels.status, 200);
+  assert.equal((await sellerParcels.json()).parcels[0].tracking_id, sellerBookingBody.trackingId);
 
   const deliveryApproval = await fetch(`${baseUrl}/api/v1/owner/delivery-partners/${delivery.userId}/approval`, {
     method: "PATCH", headers: ownerHeaders, body: JSON.stringify({ status: "APPROVED" }),
