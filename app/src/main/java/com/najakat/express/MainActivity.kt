@@ -1661,10 +1661,10 @@ class MainActivity : Activity() {
                                 else -> status.replace("_", " ")
                             }
                             val lines = mutableListOf(
-                                "Tracking ID: \${parcel.optString("tracking_id")}",
+                                "Tracking ID: ${parcel.optString("tracking_id")}",
                                 "पार्सल की स्थिति: $statusHindi",
-                                "सामान: \${parcel.optString("item_category", "जानकारी उपलब्ध नहीं")}",
-                                "बुकिंग तारीख: \${parcel.optString("created_at")}"
+                                "सामान: ${parcel.optString("item_category", "जानकारी उपलब्ध नहीं")}",
+                                "बुकिंग तारीख: ${parcel.optString("created_at")}"
                             )
                             val deliveredAt = parcel.optString("delivered_at")
                             if (deliveredAt.isNotBlank() && deliveredAt != "null") {
