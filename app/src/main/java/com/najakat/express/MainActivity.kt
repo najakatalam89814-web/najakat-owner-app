@@ -308,6 +308,10 @@ class MainActivity : Activity() {
             showBookingScreen()
             return
         }
+        if (BuildConfig.APP_ROLE == "customer" && item.title == "Booking History") {
+            showCustomerBookingsScreen()
+            return
+        }
         if (BuildConfig.APP_ROLE == "seller" && item.title == "My Parcel Bookings") {
             showSellerParcelsScreen()
             return
@@ -806,6 +810,71 @@ class MainActivity : Activity() {
             submit.isEnabled = false
         }
         setContentView(scroll)
+    }
+
+    private fun showCustomerBookingsScreen() {
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(backgroundColor)
+            isFillViewport = true
+        }
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(22), dp(20), dp(30))
+        }
+        scroll.addView(page)
+        addHeader(page, "Booking History")
+        val status = makeText("आपकी बुकिंग लोड हो रही हैं...", 14, muted, false).apply {
+            setPadding(0, dp(16), 0, dp(12))
+        }
+        page.addView(status)
+        val back = Button(this).apply {
+            text = "मुख्य पेज पर वापस जाएँ"
+            setTextColor(white)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
+            setOnClickListener { showHome() }
+        }
+        page.addView(back, itemParams())
+        setContentView(scroll)
+        if (accessToken.isNullOrBlank()) {
+            status.text = "पहले Customer लॉगिन करें।"
+            return
+        }
+        ApiClient.request("parcels?limit=100&page=1", accessToken = accessToken) { result ->
+            result.fold(
+                onSuccess = { response ->
+                    val parcels = response.optJSONArray("parcels")
+                    if (parcels == null || parcels.length() == 0) {
+                        status.text = "अभी आपके खाते में कोई पार्सल बुकिंग नहीं है।"
+                    } else {
+                        status.text = "कुल बुकिंग: ${parcels.length()}"
+                        for (i in 0 until parcels.length()) {
+                            val parcel = parcels.optJSONObject(i) ?: continue
+                            val card = LinearLayout(this).apply {
+                                orientation = LinearLayout.VERTICAL
+                                setPadding(dp(14), dp(14), dp(14), dp(14))
+                                background = rounded(white, 12)
+                                elevation = dp(1).toFloat()
+                            }
+                            val tracking = parcel.optString("tracking_id")
+                            card.addView(makeText(tracking, 16, navy, true))
+                            card.addView(makeText(
+                                "स्थिति: ${parcel.optString("status")}\nप्राप्तकर्ता: ${parcel.optString("receiver_name")}\nवजन: ${parcel.optDouble("weight_kg", 0.0)} kg",
+                                14, muted, false
+                            ).apply { setPadding(0, dp(7), 0, dp(8)) })
+                            val track = Button(this).apply {
+                                text = "इस पार्सल को Track करें"
+                                setOnClickListener {
+                                    showTrackingPage()
+                                }
+                            }
+                            card.addView(track)
+                            page.addView(card, itemParams())
+                        }
+                    }
+                },
+                onFailure = { error -> status.text = error.message ?: "बुकिंग लोड नहीं हो सकीं।" }
+            )
+        }
     }
 
     private fun showSellerParcelsScreen() {
