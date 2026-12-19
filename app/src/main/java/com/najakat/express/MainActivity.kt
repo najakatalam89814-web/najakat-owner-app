@@ -1668,7 +1668,7 @@ class MainActivity : Activity() {
         setContentView(scroll)
     }
 
-    private fun showTrackingPage() {
+    private fun showTrackingPage(initialTrackingId: String? = null) {
         val scroll = ScrollView(this).apply {
             setBackgroundColor(backgroundColor)
             isFillViewport = true
@@ -1690,7 +1690,7 @@ class MainActivity : Activity() {
             setPadding(dp(12), dp(12), dp(12), dp(12))
             background = rounded(white, 10)
         }
-        page.addView(trackingInput, itemParams())
+        if (!initialTrackingId.isNullOrBlank()) trackingInput.setText(initialTrackingId)\n        page.addView(trackingInput, itemParams())
         val resultText = makeText("Tracking जानकारी देखने के लिए Tracking ID दर्ज करें।", 14, muted, false).apply {
             setPadding(dp(12), dp(16), dp(12), dp(16))
             background = rounded(white, 10)
