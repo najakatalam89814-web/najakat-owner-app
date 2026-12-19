@@ -4,7 +4,7 @@ import jwt from "jsonwebtoken";
 import { z } from "zod";
 
 import { db } from "../config/database.js";
-import { HTTP_STATUS } from "../config/constants.js";
+import { HTTP_STATUS, LAUNCH_SCOPE } from "../config/constants.js";
 import { requireAuth } from "../middleware/auth.js";
 import { hashPassword, verifyPassword } from "../services/passwordService.js";
 
@@ -31,14 +31,8 @@ const registerSchema = z.object({
   password: z.string().min(8).max(72),
 }).strict();
 
-// Launch coverage is limited to Amour, Jalalgarh, Kasba and Purnia East.
-const PURNIA_LAUNCH_SERVICE_AREAS = [
-  "AMOUR",
-  "JALALGARH",
-  "KASBA",
-  "PURNIA_EAST",
-];
-const serviceAreaSchema = z.enum(PURNIA_LAUNCH_SERVICE_AREAS);
+// Seller and Delivery registration use the same configured Purnia district blocks as parcel booking.
+const serviceAreaSchema = z.enum(LAUNCH_SCOPE.SERVICE_AREAS);
 
 const sellerRegistrationSchema = registerSchema.extend({
   businessName: z.string().trim().min(2).max(120),
