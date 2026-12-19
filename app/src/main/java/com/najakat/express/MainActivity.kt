@@ -328,6 +328,10 @@ class MainActivity : Activity() {
             showDeliveryEarningsScreen()
             return
         }
+        if (BuildConfig.APP_ROLE == "owner" && item.title == "Payments & Reports") {
+            showOwnerPayoutReviewScreen()
+            return
+        }
         if (BuildConfig.APP_ROLE == "owner" && item.title == "Issue Delivery OTP") {
             showOwnerOtpScreen()
             return
@@ -1825,6 +1829,92 @@ class MainActivity : Activity() {
             status.text = "Owner लॉगिन और Backend HTTPS सर्वर जरूरी है।"
             refresh.isEnabled = false
         } else loadDashboard()
+    }
+
+    private fun showOwnerPayoutReviewScreen() {
+        val scroll = ScrollView(this).apply { setBackgroundColor(backgroundColor); isFillViewport = true }
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(22), dp(20), dp(30))
+        }
+        scroll.addView(page)
+        addHeader(page, "Owner Payout Review")
+        val status = makeText("भुगतान रिकॉर्ड लोड हो रहा है...", 14, muted, false)
+        page.addView(status)
+        setContentView(scroll)
+
+        fun loadEntries() {
+            status.text = "लंबित भुगतान रिकॉर्ड लोड हो रहे हैं..."
+            page.removeViews(2, (page.childCount - 2).coerceAtLeast(0))
+            ApiClient.request("owner/payout-ledger?status=PENDING&limit=100&offset=0", accessToken = accessToken) { result ->
+                result.fold(
+                    onSuccess = { response ->
+                        val entries = response.optJSONArray("entries")
+                        status.text = if (entries == null || entries.length() == 0) {
+                            "अभी कोई लंबित payout ledger entry नहीं है।"
+                        } else "लंबित रिकॉर्ड: ${entries.length()}"
+                        if (entries != null) {
+                            for (index in 0 until entries.length()) {
+                                val entry = entries.optJSONObject(index) ?: continue
+                                val id = entry.optInt("id")
+                                val role = entry.optString("role")
+                                val kind = if (role == "DELIVERY") "Delivery Partner" else "Seller"
+                                val card = LinearLayout(this).apply {
+                                    orientation = LinearLayout.VERTICAL
+                                    setPadding(dp(14), dp(12), dp(14), dp(12))
+                                    background = rounded(white, 12)
+                                    elevation = dp(1).toFloat()
+                                }
+                                card.addView(makeText("${entry.optString("full_name")} — $kind", 15, navy, true))
+                                card.addView(makeText(
+                                    "Tracking: ${entry.optString("tracking_id", "—")}\nरकम: ₹${String.format("%.2f", entry.optLong("amount_paise") / 100.0)}\nस्थिति: लंबित\nनोट: ${entry.optString("reference_note", "—")}",
+                                    14, muted, false
+                                ))
+                                val approve = Button(this).apply {
+                                    text = "इस रिकॉर्ड को मंजूर करें"
+                                    setOnClickListener {
+                                        android.app.AlertDialog.Builder(this@MainActivity)
+                                            .setTitle("भुगतान रिकॉर्ड मंजूर करें?")
+                                            .setMessage("यह केवल ledger entry को मंजूर करेगा। बैंक/UPI से पैसा ट्रांसफर नहीं होगा।")
+                                            .setNegativeButton("रद्द करें", null)
+                                            .setPositiveButton("मंजूर करें") { _, _ ->
+                                                ApiClient.request(
+                                                    "owner/payout-ledger/$id/approval",
+                                                    method = "PATCH",
+                                                    accessToken = accessToken,
+                                                    body = JSONObject()
+                                                ) { approval ->
+                                                    approval.fold(
+                                                        onSuccess = { loadEntries() },
+                                                        onFailure = { error -> status.text = error.message ?: "मंजूरी नहीं हो सकी।" }
+                                                    )
+                                                }
+                                            }.show()
+                                    }
+                                }
+                                card.addView(approve)
+                                page.addView(card, itemParams())
+                            }
+                        }
+                    },
+                    onFailure = { error -> status.text = error.message ?: "भुगतान रिकॉर्ड लोड नहीं हुए।" }
+                )
+            }
+        }
+
+        val refresh = Button(this).apply {
+            text = "रिकॉर्ड Refresh करें"
+            setOnClickListener { loadEntries() }
+        }
+        page.addView(refresh, itemParams())
+        val back = Button(this).apply {
+            text = "मुख्य पेज पर वापस जाएँ"
+            setTextColor(white)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
+            setOnClickListener { showHome() }
+        }
+        page.addView(back, itemParams())
+        if (accessToken.isNullOrBlank()) status.text = "पहले Owner लॉगिन करें।" else loadEntries()
     }
 
     private fun showOwnerOtpScreen() {
