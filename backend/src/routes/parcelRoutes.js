@@ -220,7 +220,7 @@ router.get(
       ).all(req.auth.userId, limit, offset);
     } else {
       rows = db.prepare(
-        "SELECT tracking_id, sender_name, receiver_name, item_category, weight_kg, status, payment_status, created_at FROM parcels WHERE delivery_partner_id = ? ORDER BY id DESC LIMIT ? OFFSET ?",
+        "SELECT tracking_id, sender_name, sender_phone, pickup_address, receiver_name, receiver_phone, delivery_address, item_category, weight_kg, status, payment_status, created_at FROM parcels WHERE delivery_partner_id = ? ORDER BY id DESC LIMIT ? OFFSET ?",
       ).all(req.auth.userId, limit, offset);
     }
 
