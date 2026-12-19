@@ -1690,7 +1690,7 @@ class MainActivity : Activity() {
             setPadding(dp(12), dp(12), dp(12), dp(12))
             background = rounded(white, 10)
         }
-        if (!initialTrackingId.isNullOrBlank()) trackingInput.setText(initialTrackingId)
+        initialTrackingId?.takeIf { it.isNotBlank() }?.let { trackingInput.setText(it) }
         page.addView(trackingInput, itemParams())
         val resultText = makeText("Tracking जानकारी देखने के लिए Tracking ID दर्ज करें।", 14, muted, false).apply {
             setPadding(dp(12), dp(16), dp(12), dp(16))
