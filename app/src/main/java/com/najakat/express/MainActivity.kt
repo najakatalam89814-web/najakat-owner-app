@@ -316,6 +316,10 @@ class MainActivity : Activity() {
             showSellerParcelsScreen()
             return
         }
+        if (BuildConfig.APP_ROLE == "seller" && item.title == "Payments") {
+            showSellerPaymentsScreen()
+            return
+        }
         if (BuildConfig.APP_ROLE == "delivery" && item.title == "My Delivery Tasks") {
             showDeliveryTasks()
             return
@@ -931,6 +935,114 @@ class MainActivity : Activity() {
                 },
                 onFailure = { error -> status.text = error.message ?: "बुकिंग लोड नहीं हो सकीं।" }
             )
+        }
+    }
+
+
+    private fun showSellerPaymentsScreen() {
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(backgroundColor)
+            isFillViewport = true
+        }
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(22), dp(20), dp(30))
+        }
+        scroll.addView(page)
+        addHeader(page, "Seller Payments")
+        val status = makeText("आपका भुगतान हिसाब लोड हो रहा है...", 14, muted, false).apply {
+            setPadding(0, dp(14), 0, dp(12))
+        }
+        page.addView(status)
+        val refresh = Button(this).apply {
+            text = "हिसाब Refresh करें"
+            setOnClickListener { loadLedger() }
+        }
+        page.addView(refresh, itemParams())
+        val back = Button(this).apply {
+            text = "मुख्य पेज पर वापस जाएँ"
+            setTextColor(white)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
+            setOnClickListener { showHome() }
+        }
+        page.addView(back, itemParams())
+        setContentView(scroll)
+
+        fun money(paise: Long): String = String.format("₹%.2f", paise / 100.0)
+        fun addMetric(label: String, value: String) {
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(14), dp(12), dp(14), dp(12))
+                background = rounded(white, 12)
+                elevation = dp(1).toFloat()
+            }
+            card.addView(makeText(label, 13, muted, false))
+            card.addView(makeText(value, 20, navy, true).apply {
+                setPadding(0, dp(5), 0, 0)
+            })
+            page.addView(card, itemParams())
+        }
+
+        fun render(response: JSONObject) {
+            val totals = response.optJSONObject("totals") ?: JSONObject()
+            val entries = response.optJSONArray("entries")
+            page.removeViews(3, (page.childCount - 3).coerceAtLeast(0))
+            addMetric("लंबित Seller कमाई", money(totals.optLong("pendingPaise")))
+            addMetric("मंजूर भुगतान", money(totals.optLong("approvedPaise")))
+            addMetric("भुगतान हो चुका", money(totals.optLong("paidPaise")))
+            page.addView(makeText("कमाई का रिकॉर्ड", 17, navy, true).apply {
+                setPadding(0, dp(16), 0, dp(8))
+            })
+            if (entries == null || entries.length() == 0) {
+                page.addView(makeText(
+                    "अभी आपके खाते में कोई सत्यापित Seller कमाई दर्ज नहीं है। कमाई की रकम अपने-आप अनुमान से नहीं जोड़ी जाएगी।",
+                    14, muted, false
+                ))
+                return
+            }
+            for (index in 0 until entries.length()) {
+                val entry = entries.optJSONObject(index) ?: continue
+                val tracking = entry.optString("tracking_id").ifBlank { "Parcel ledger entry" }
+                val state = when (entry.optString("status")) {
+                    "PENDING" -> "लंबित"
+                    "APPROVED" -> "भुगतान मंजूर"
+                    "PAID" -> "भुगतान हो चुका"
+                    "REVERSED" -> "वापस समायोजित"
+                    else -> entry.optString("status")
+                }
+                val card = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(14), dp(12), dp(14), dp(12))
+                    background = rounded(white, 12)
+                    elevation = dp(1).toFloat()
+                }
+                card.addView(makeText(tracking, 15, navy, true))
+                card.addView(makeText(
+                    "रकम: ${money(entry.optLong("amount_paise"))}\nस्थिति: $state\nनोट: ${entry.optString("reference_note", "—")}",
+                    14, muted, false
+                ).apply { setPadding(0, dp(6), 0, 0) })
+                page.addView(card, itemParams())
+            }
+        }
+
+        fun loadLedger() {
+            status.text = "आपका भुगतान हिसाब लोड हो रहा है..."
+            ApiClient.request("parcels/seller-payments", accessToken = accessToken) { result ->
+                result.fold(
+                    onSuccess = { response ->
+                        status.text = "आपके Seller खाते का रिकॉर्ड"
+                        render(response)
+                    },
+                    onFailure = { error ->
+                        status.text = error.message ?: "भुगतान हिसाब लोड नहीं हुआ।"
+                    }
+                )
+            }
+        }
+        if (accessToken.isNullOrBlank()) {
+            status.text = "पहले Owner-approved Seller लॉगिन करें।"
+        } else {
+            loadLedger()
         }
     }
 
