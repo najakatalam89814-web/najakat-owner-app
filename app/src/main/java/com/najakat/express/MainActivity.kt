@@ -430,7 +430,7 @@ class MainActivity : Activity() {
         addHeader(page, if (register) "नया रजिस्ट्रेशन" else roleTitle)
         if (!register && (role == "seller" || role == "delivery")) {
             page.addView(makeText(
-                "इस भूमिका का अकाउंट NAJAKAT EXPRESS Owner द्वारा जाँच और मंजूरी के बाद बनाया जाएगा। अभी इस ऐप से सार्वजनिक रजिस्ट्रेशन उपलब्ध नहीं है।",
+                "नया आवेदन जमा करें। आपका अकाउंट Owner की जाँच और मंजूरी के बाद सक्रिय होगा।",
                 14, muted, false
             ).apply { setPadding(0, dp(14), 0, dp(12)) })
         }
@@ -555,9 +555,9 @@ class MainActivity : Activity() {
         page.addView(submit, itemParams())
         page.addView(status, itemParams())
 
-        if (role == "customer") {
+        if (role == "customer" || role == "seller" || role == "delivery") {
             val switchButton = Button(this).apply {
-                text = if (register) "पहले से अकाउंट है? लॉगिन करें" else "नया अकाउंट बनाएँ"
+                text = if (register) "पहले से अकाउंट है? लॉगिन करें" else "नया रजिस्ट्रेशन / आवेदन करें"
                 setTextColor(navy)
                 setOnClickListener { showAuthScreen(!register) }
             }
