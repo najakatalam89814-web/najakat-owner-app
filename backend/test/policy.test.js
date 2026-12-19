@@ -11,7 +11,22 @@ import {
 
 test("launch is limited to non-perishable parcel delivery", () => {
   assert.equal(LAUNCH_SCOPE.SERVICE_AREA, "FULL_PURNEA_DISTRICT");
-  assert.deepEqual([...LAUNCH_SCOPE.SERVICE_AREAS], [\n    "AMOUR", "BAISA", "BAISI", "BANMANKHI", "BARHARA", "BHAWANIPUR", "DAGARUA",\n    "DHAMDAHA", "JALALGARH", "KASBA", "KRITYANAND_NAGAR", "PURNIA_EAST", "RUPAULI", "SRINAGAR",\n  ]);
+  assert.deepEqual([...LAUNCH_SCOPE.SERVICE_AREAS], [
+    "AMOUR",
+    "BAISA",
+    "BAISI",
+    "BANMANKHI",
+    "BARHARA",
+    "BHAWANIPUR",
+    "DAGARUA",
+    "DHAMDAHA",
+    "JALALGARH",
+    "KASBA",
+    "KRITYANAND_NAGAR",
+    "PURNIA_EAST",
+    "RUPAULI",
+    "SRINAGAR",
+  ]);
   assert.equal(LAUNCH_SCOPE.SERVICE_TYPE, "PARCEL_DELIVERY");
   assert.equal(LAUNCH_SCOPE.NON_PERISHABLE_ONLY, true);
   assert.equal(PARCEL.INSURANCE_ENABLED, false);
