@@ -954,18 +954,6 @@ class MainActivity : Activity() {
             setPadding(0, dp(14), 0, dp(12))
         }
         page.addView(status)
-        val refresh = Button(this).apply {
-            text = "हिसाब Refresh करें"
-            setOnClickListener { loadLedger() }
-        }
-        page.addView(refresh, itemParams())
-        val back = Button(this).apply {
-            text = "मुख्य पेज पर वापस जाएँ"
-            setTextColor(white)
-            backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
-            setOnClickListener { showHome() }
-        }
-        page.addView(back, itemParams())
         setContentView(scroll)
 
         fun money(paise: Long): String = String.format("₹%.2f", paise / 100.0)
@@ -986,7 +974,7 @@ class MainActivity : Activity() {
         fun render(response: JSONObject) {
             val totals = response.optJSONObject("totals") ?: JSONObject()
             val entries = response.optJSONArray("entries")
-            page.removeViews(3, (page.childCount - 3).coerceAtLeast(0))
+            page.removeViews(4, (page.childCount - 4).coerceAtLeast(0))
             addMetric("लंबित Seller कमाई", money(totals.optLong("pendingPaise")))
             addMetric("मंजूर भुगतान", money(totals.optLong("approvedPaise")))
             addMetric("भुगतान हो चुका", money(totals.optLong("paidPaise")))
@@ -1039,6 +1027,19 @@ class MainActivity : Activity() {
                 )
             }
         }
+        val refresh = Button(this).apply {
+            text = "हिसाब Refresh करें"
+            setOnClickListener { loadLedger() }
+        }
+        page.addView(refresh, itemParams())
+        val back = Button(this).apply {
+            text = "मुख्य पेज पर वापस जाएँ"
+            setTextColor(white)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
+            setOnClickListener { showHome() }
+        }
+        page.addView(back, itemParams())
+
         if (accessToken.isNullOrBlank()) {
             status.text = "पहले Owner-approved Seller लॉगिन करें।"
         } else {
