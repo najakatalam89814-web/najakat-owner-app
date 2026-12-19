@@ -789,4 +789,75 @@ router.patch(
   },
 );
 
+
+router.get(
+  "/payout-ledger",
+  requireAuth,
+  allowRoles(USER_ROLES.OWNER),
+  (req, res) => {
+    const parsed = z.object({
+      status: z.enum(["PENDING", "APPROVED", "PAID", "REVERSED"]).optional(),
+      limit: z.coerce.number().int().min(1).max(100).default(50),
+      offset: z.coerce.number().int().min(0).max(100000).default(0),
+    }).strict().safeParse(req.query);
+    if (!parsed.success) {
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({ success: false, message: "Invalid payout ledger filters." });
+    }
+    const { status, limit, offset } = parsed.data;
+    const rows = status
+      ? db.prepare(`
+          SELECT l.id, l.user_id, u.full_name, u.role, l.parcel_id, p.tracking_id,
+            l.entry_type, l.amount_paise, l.status, l.reference_note, l.created_at, l.settled_at
+          FROM payout_ledger l
+          JOIN users u ON u.id = l.user_id
+          LEFT JOIN parcels p ON p.id = l.parcel_id
+          WHERE l.status = ?
+          ORDER BY l.id DESC LIMIT ? OFFSET ?
+        `).all(status, limit, offset)
+      : db.prepare(`
+          SELECT l.id, l.user_id, u.full_name, u.role, l.parcel_id, p.tracking_id,
+            l.entry_type, l.amount_paise, l.status, l.reference_note, l.created_at, l.settled_at
+          FROM payout_ledger l
+          JOIN users u ON u.id = l.user_id
+          LEFT JOIN parcels p ON p.id = l.parcel_id
+          ORDER BY l.id DESC LIMIT ? OFFSET ?
+        `).all(limit, offset);
+    return res.status(HTTP_STATUS.OK).json({ success: true, entries: rows });
+  },
+);
+
+router.patch(
+  "/payout-ledger/:id/approval",
+  requireAuth,
+  allowRoles(USER_ROLES.OWNER),
+  (req, res) => {
+    const id = z.coerce.number().int().positive().safeParse(req.params.id);
+    if (!id.success) return res.status(HTTP_STATUS.BAD_REQUEST).json({ success: false, message: "Invalid payout ledger ID." });
+    const entry = db.prepare(
+      "SELECT id, user_id, entry_type, amount_paise, status FROM payout_ledger WHERE id = ?",
+    ).get(id.data);
+    if (!entry) return res.status(HTTP_STATUS.NOT_FOUND).json({ success: false, message: "Payout ledger entry not found." });
+    if (entry.status !== "PENDING") {
+      return res.status(HTTP_STATUS.CONFLICT).json({ success: false, message: "Only pending ledger entries can be approved.", currentStatus: entry.status });
+    }
+    const approve = db.transaction(() => {
+      const changed = db.prepare(
+        "UPDATE payout_ledger SET status = 'APPROVED' WHERE id = ? AND status = 'PENDING'",
+      ).run(id.data);
+      if (changed.changes !== 1) return false;
+      db.prepare(
+        "INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details_json, ip_address) VALUES (?, 'PAYOUT_LEDGER_APPROVED', 'PAYOUT_LEDGER', ?, ?, ?)",
+      ).run(req.auth.userId, String(entry.id), JSON.stringify({
+        userId: entry.user_id, entryType: entry.entry_type, amountPaise: entry.amount_paise,
+      }), req.ip);
+      return true;
+    });
+    if (!approve()) return res.status(HTTP_STATUS.CONFLICT).json({ success: false, message: "Payout ledger entry was changed. Refresh and try again." });
+    return res.status(HTTP_STATUS.OK).json({
+      success: true, entryId: entry.id, status: "APPROVED",
+      message: "Ledger entry approved. This does not mean money has been transferred.",
+    });
+  },
+);
+
 export default router;
