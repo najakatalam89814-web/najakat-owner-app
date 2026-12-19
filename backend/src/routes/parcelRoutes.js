@@ -208,7 +208,7 @@ router.get(
     let rows;
     if (req.auth.role === USER_ROLES.OWNER) {
       rows = db.prepare(
-        "SELECT tracking_id, sender_name, receiver_name, item_category, weight_kg, status, payment_status, created_at FROM parcels ORDER BY id DESC LIMIT ? OFFSET ?",
+        "SELECT tracking_id, sender_name, receiver_name, item_category, weight_kg, status, payment_method, payment_status, final_amount_paise, created_at FROM parcels ORDER BY id DESC LIMIT ? OFFSET ?",
       ).all(limit, offset);
     } else if (req.auth.role === USER_ROLES.CUSTOMER) {
       rows = db.prepare(
