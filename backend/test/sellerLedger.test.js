@@ -23,6 +23,9 @@ const otherSellerId = Number(db.prepare(
 const customerId = Number(db.prepare(
   "INSERT INTO users (full_name, phone, role) VALUES ('Ledger Customer', '9110000303', 'CUSTOMER')",
 ).run().lastInsertRowid);
+const deliveryId = Number(db.prepare(
+  "INSERT INTO users (full_name, phone, role) VALUES ('Ledger Delivery', '9110000304', 'DELIVERY')",
+).run().lastInsertRowid);
 
 const server = app.listen(0);
 await new Promise((resolve) => server.once("listening", resolve));
@@ -68,6 +71,42 @@ test("Seller ledger denies Customer and unauthenticated requests", async () => {
   assert.equal(customerResponse.status, 403);
 
   const anonymousResponse = await fetch(`${baseUrl}/api/v1/parcels/seller-payments`);
+  assert.equal(anonymousResponse.status, 401);
+});
+
+
+test("Delivery Partner earnings endpoint shows only recorded delivery ledger entries", async () => {
+  db.prepare(
+    "INSERT INTO payout_ledger (user_id, entry_type, amount_paise, status, reference_note) VALUES (?, 'DELIVERY_EARNING', 8400, 'PENDING', 'Completed delivery earning test')",
+  ).run(deliveryId);
+  db.prepare(
+    "INSERT INTO payout_ledger (user_id, entry_type, amount_paise, status) VALUES (?, 'DELIVERY_EARNING', 3200, 'PAID')",
+  ).run(deliveryId);
+  db.prepare(
+    "INSERT INTO payout_ledger (user_id, entry_type, amount_paise, status) VALUES (?, 'SELLER_EARNING', 99000, 'PAID')",
+  ).run(deliveryId);
+
+  const response = await fetch(`${baseUrl}/api/v1/parcels/delivery-earnings`, {
+    headers: { Authorization: `Bearer ${tokenFor(deliveryId, "DELIVERY")}` },
+  });
+  const body = await response.json();
+
+  assert.equal(response.status, 200);
+  assert.equal(body.success, true);
+  assert.equal(body.totals.pendingPaise, 8400);
+  assert.equal(body.totals.approvedPaise, 0);
+  assert.equal(body.totals.paidPaise, 3200);
+  assert.equal(body.entries.length, 2);
+  assert.ok(body.entries.every((entry) => entry.entry_type === "DELIVERY_EARNING"));
+});
+
+test("Delivery earnings endpoint denies other roles and anonymous requests", async () => {
+  const sellerResponse = await fetch(`${baseUrl}/api/v1/parcels/delivery-earnings`, {
+    headers: { Authorization: `Bearer ${tokenFor(sellerId, "SELLER")}` },
+  });
+  assert.equal(sellerResponse.status, 403);
+
+  const anonymousResponse = await fetch(`${baseUrl}/api/v1/parcels/delivery-earnings`);
   assert.equal(anonymousResponse.status, 401);
 });
 
