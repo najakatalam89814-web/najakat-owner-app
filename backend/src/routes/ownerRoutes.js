@@ -811,8 +811,8 @@ router.get(
           FROM payout_ledger l
           JOIN users u ON u.id = l.user_id
           LEFT JOIN parcels p ON p.id = l.parcel_id
-          WHERE l.status = ? AND l.entry_type IN ('SELLER_EARNING', 'DELIVERY_EARNING')
-          WHERE l.entry_type IN ('SELLER_EARNING', 'DELIVERY_EARNING')
+          WHERE l.status = ?
+            AND l.entry_type IN ('SELLER_EARNING', 'DELIVERY_EARNING')
           ORDER BY l.id DESC LIMIT ? OFFSET ?
         `).all(status, limit, offset)
       : db.prepare(`
@@ -821,6 +821,7 @@ router.get(
           FROM payout_ledger l
           JOIN users u ON u.id = l.user_id
           LEFT JOIN parcels p ON p.id = l.parcel_id
+          WHERE l.entry_type IN ('SELLER_EARNING', 'DELIVERY_EARNING')
           ORDER BY l.id DESC LIMIT ? OFFSET ?
         `).all(limit, offset);
     return res.status(HTTP_STATUS.OK).json({ success: true, entries: rows });
