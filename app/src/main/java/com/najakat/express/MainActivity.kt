@@ -1610,12 +1610,9 @@ class MainActivity : Activity() {
         }
         scroll.addView(page)
         addHeader(page, "Parcel Tracking")
-        page.addView(
-            makeText("अपना NRK Tracking ID दर्ज करें", 17, navy, true).apply {
-                setPadding(0, dp(22), 0, dp(10))
-            }
-        )
-
+        page.addView(makeText("अपना NRK Tracking ID दर्ज करें", 17, navy, true).apply {
+            setPadding(0, dp(22), 0, dp(10))
+        })
         val trackingInput = EditText(this).apply {
             hint = "NRK-2026-000001"
             isSingleLine = true
@@ -1625,11 +1622,7 @@ class MainActivity : Activity() {
             background = rounded(white, 10)
         }
         page.addView(trackingInput, itemParams())
-
-        val resultText = makeText(
-            "Tracking जानकारी देखने के लिए Tracking ID दर्ज करें।",
-            14, muted, false
-        ).apply {
+        val resultText = makeText("Tracking जानकारी देखने के लिए Tracking ID दर्ज करें।", 14, muted, false).apply {
             setPadding(dp(12), dp(16), dp(12), dp(16))
             background = rounded(white, 10)
         }
@@ -1654,34 +1647,63 @@ class MainActivity : Activity() {
                         if (parcel == null) {
                             "Tracking जानकारी उपलब्ध नहीं है।"
                         } else {
+                            val status = parcel.optString("status")
+                            val statusHindi = when (status) {
+                                "BOOKED" -> "बुकिंग दर्ज हो गई है"
+                                "PICKUP_ASSIGNED" -> "Delivery Partner को Pickup सौंपा गया है"
+                                "PICKED_UP" -> "पार्सल Pickup हो चुका है"
+                                "HUB_RECEIVED" -> "पार्सल हब पर पहुँच गया है"
+                                "OUT_FOR_DELIVERY" -> "पार्सल डिलीवरी के लिए निकल चुका है"
+                                "DELIVERED" -> "पार्सल सफलतापूर्वक डिलीवर हो गया है"
+                                "CANCELLED" -> "बुकिंग रद्द कर दी गई है"
+                                "RETURNED" -> "पार्सल वापस किया जा रहा है"
+                                "QUOTE_PENDING" -> "अंतिम कीमत की पुष्टि बाकी है"
+                                else -> status.replace("_", " ")
+                            }
                             val lines = mutableListOf(
-                                "Tracking ID: ${parcel.optString("tracking_id")}",
-                                "वर्तमान स्थिति: ${parcel.optString("status")}",
-                                "बुकिंग तारीख: ${parcel.optString("created_at")}",
-                                "",
-                                "पार्सल की गतिविधियाँ:"
+                                "Tracking ID: \${parcel.optString("tracking_id")}",
+                                "पार्सल की स्थिति: $statusHindi",
+                                "सामान: \${parcel.optString("item_category", "जानकारी उपलब्ध नहीं")}",
+                                "बुकिंग तारीख: \${parcel.optString("created_at")}"
                             )
+                            val deliveredAt = parcel.optString("delivered_at")
+                            if (deliveredAt.isNotBlank() && deliveredAt != "null") {
+                                lines.add("डिलीवरी तारीख: $deliveredAt")
+                            }
+                            lines.add("")
+                            lines.add("पार्सल की गतिविधियाँ:")
                             val events = json.optJSONArray("events")
+                            var eventCount = 0
                             if (events != null) {
                                 for (index in 0 until events.length()) {
                                     val event = events.optJSONObject(index) ?: continue
-                                    lines.add("• ${event.optString("event_type")} — ${event.optString("description")}")
+                                    eventCount++
+                                    val eventHindi = when (event.optString("event_type")) {
+                                        "PICKED_UP" -> "Pickup पूरा हुआ"
+                                        "HUB_RECEIVED" -> "हब पर प्राप्त हुआ"
+                                        "OUT_FOR_DELIVERY" -> "डिलीवरी के लिए रवाना"
+                                        "DELIVERED" -> "डिलीवरी पूरी हुई"
+                                        else -> event.optString("event_type").replace("_", " ")
+                                    }
+                                    lines.add("• $eventHindi")
+                                    val description = event.optString("description")
+                                    if (description.isNotBlank()) lines.add("  $description")
+                                    val location = event.optString("location")
+                                    if (location.isNotBlank() && location != "null") lines.add("  स्थान: $location")
                                     val time = event.optString("created_at")
-                                    if (time.isNotBlank()) lines.add("  $time")
+                                    if (time.isNotBlank()) lines.add("  समय: $time")
                                 }
                             }
+                            if (eventCount == 0) lines.add("अभी तक कोई नई गतिविधि दर्ज नहीं हुई है।")
                             lines.joinToString("\n")
                         }
                     },
-                    onFailure = { error ->
-                        error.message ?: "अभी Tracking जानकारी नहीं मिल सकी।"
-                    }
+                    onFailure = { error -> error.message ?: "अभी Tracking जानकारी नहीं मिल सकी।" }
                 )
             }
         }
         page.addView(trackButton, itemParams())
         page.addView(resultText, itemParams())
-
         val backButton = Button(this).apply {
             text = "मुख्य पेज पर वापस जाएँ"
             setTextColor(white)
