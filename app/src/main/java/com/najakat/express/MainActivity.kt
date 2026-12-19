@@ -51,6 +51,11 @@ class MainActivity : Activity() {
                     "यहाँ पार्सल की सूची, NRK Tracking ID, बुकिंग स्थिति, रद्दीकरण और शिकायतों का प्रबंधन होगा।"
                 ),
                 MenuItem(
+                    "Owner Dashboard",
+                    "आज की बुकिंग, भुगतान और काम की स्थिति।",
+                    "कंपनी के पार्सल, भुगतान, लंबित मंजूरियाँ और रिपोर्ट का सारांश।"
+                ),
+                MenuItem(
                     "Hub Management",
                     "पार्सल प्राप्ति, स्कैनिंग, वजन और छँटाई।",
                     "हब पर हर पार्सल का QR स्कैन, वजन, पैकेज जाँच और आगे भेजने से पहले रिकॉर्ड रखा जाएगा।"
@@ -338,6 +343,10 @@ class MainActivity : Activity() {
         }
         if (BuildConfig.APP_ROLE == "owner" && item.title == "Pricing & Commission Settings") {
             showOwnerPricingScreen()
+            return
+        }
+        if (BuildConfig.APP_ROLE == "owner" && item.title == "Owner Dashboard") {
+            showOwnerDashboardScreen()
             return
         }
         if (BuildConfig.APP_ROLE == "owner" && item.title == "Parcel Management") {
