@@ -491,10 +491,6 @@ class MainActivity : Activity() {
             backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
         }
         submit.setOnClickListener {
-            if (register && role != "customer") {
-                status.text = "Seller और Delivery Partner का रजिस्ट्रेशन Owner की जाँच और मंजूरी से होगा। इस फॉर्म से आवेदन जमा नहीं किया जा सकता।"
-                return@setOnClickListener
-            }
             val phone = fields["phone"]?.text?.toString()?.trim().orEmpty()
             val password = fields["password"]?.text?.toString().orEmpty()
             if (!phone.matches(Regex("^[6-9]\\d{9}$")) || password.length < 8) {
