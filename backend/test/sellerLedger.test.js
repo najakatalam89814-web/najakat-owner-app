@@ -119,12 +119,17 @@ test("Owner can review and approve a pending payout ledger entry with audit trai
     "INSERT INTO payout_ledger (user_id, entry_type, amount_paise, status, reference_note) VALUES (?, 'DELIVERY_EARNING', 7650, 'PENDING', 'Owner review test')",
   ).run(deliveryId);
   const entryId = Number(inserted.lastInsertRowid);
+  const commission = db.prepare(
+    "INSERT INTO payout_ledger (user_id, entry_type, amount_paise, status, reference_note) VALUES (?, 'COMPANY_COMMISSION', 1200, 'PENDING', 'Company revenue test')",
+  ).run(ownerId);
+  const commissionId = Number(commission.lastInsertRowid);
   const headers = { Authorization: `Bearer ${tokenFor(ownerId, "OWNER")}` };
 
   const listResponse = await fetch(`${baseUrl}/api/v1/owner/payout-ledger?status=PENDING`, { headers });
   const listBody = await listResponse.json();
   assert.equal(listResponse.status, 200);
   assert.ok(listBody.entries.some((entry) => entry.id === entryId && entry.amount_paise === 7650));
+  assert.ok(!listBody.entries.some((entry) => entry.id === commissionId));
 
   const approveResponse = await fetch(`${baseUrl}/api/v1/owner/payout-ledger/${entryId}/approval`, {
     method: "PATCH",
@@ -147,6 +152,13 @@ test("Owner can review and approve a pending payout ledger entry with audit trai
     body: JSON.stringify({}),
   });
   assert.equal(repeatResponse.status, 409);
+
+  const commissionApproval = await fetch(`${baseUrl}/api/v1/owner/payout-ledger/${commissionId}/approval`, {
+    method: "PATCH",
+    headers: { ...headers, "Content-Type": "application/json" },
+    body: JSON.stringify({}),
+  });
+  assert.equal(commissionApproval.status, 409);
 });
 
 test("Only Owner can access payout ledger review", async () => {
