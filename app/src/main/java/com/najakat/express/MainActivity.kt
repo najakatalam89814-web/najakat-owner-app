@@ -1843,16 +1843,26 @@ class MainActivity : Activity() {
         page.addView(status)
         setContentView(scroll)
 
-        fun loadEntries() {
-            status.text = "लंबित भुगतान रिकॉर्ड लोड हो रहे हैं..."
-            page.removeViews(4, (page.childCount - 4).coerceAtLeast(0))
-            ApiClient.request("owner/payout-ledger?status=PENDING&limit=100&offset=0", accessToken = accessToken) { result ->
+        var selectedStatus = "PENDING"
+        fun statusLabel(value: String): String = when (value) {
+            "PENDING" -> "लंबित"
+            "APPROVED" -> "मंजूर"
+            "PAID" -> "भुगतान हो चुका"
+            "REVERSED" -> "वापस समायोजित"
+            else -> value
+        }
+
+        fun loadEntries(filter: String = selectedStatus) {
+            selectedStatus = filter
+            status.text = "${statusLabel(filter)} भुगतान रिकॉर्ड लोड हो रहे हैं..."
+            page.removeViews(7, (page.childCount - 7).coerceAtLeast(0))
+            ApiClient.request("owner/payout-ledger?status=$filter&limit=100&offset=0", accessToken = accessToken) { result ->
                 result.fold(
                     onSuccess = { response ->
                         val entries = response.optJSONArray("entries")
                         status.text = if (entries == null || entries.length() == 0) {
-                            "अभी कोई लंबित payout ledger entry नहीं है।"
-                        } else "लंबित रिकॉर्ड: ${entries.length()}"
+                            "इस श्रेणी में कोई भुगतान रिकॉर्ड नहीं है।"
+                        } else "${statusLabel(filter)} रिकॉर्ड: ${entries.length()}"
                         if (entries != null) {
                             for (index in 0 until entries.length()) {
                                 val entry = entries.optJSONObject(index) ?: continue
@@ -1867,32 +1877,34 @@ class MainActivity : Activity() {
                                 }
                                 card.addView(makeText("${entry.optString("full_name")} — $kind", 15, navy, true))
                                 card.addView(makeText(
-                                    "Tracking: ${entry.optString("tracking_id", "—")}\nरकम: ₹${String.format("%.2f", entry.optLong("amount_paise") / 100.0)}\nस्थिति: लंबित\nनोट: ${entry.optString("reference_note", "—")}",
+                                    "Tracking: ${entry.optString("tracking_id", "—")}\nरकम: ₹${String.format("%.2f", entry.optLong("amount_paise") / 100.0)}\nस्थिति: ${statusLabel(entry.optString("status"))}\nनोट: ${entry.optString("reference_note", "—")}",
                                     14, muted, false
                                 ))
-                                val approve = Button(this).apply {
-                                    text = "इस रिकॉर्ड को मंजूर करें"
-                                    setOnClickListener {
-                                        android.app.AlertDialog.Builder(this@MainActivity)
-                                            .setTitle("भुगतान रिकॉर्ड मंजूर करें?")
-                                            .setMessage("यह केवल ledger entry को मंजूर करेगा। बैंक/UPI से पैसा ट्रांसफर नहीं होगा।")
-                                            .setNegativeButton("रद्द करें", null)
-                                            .setPositiveButton("मंजूर करें") { _, _ ->
-                                                ApiClient.request(
-                                                    "owner/payout-ledger/$id/approval",
-                                                    method = "PATCH",
-                                                    accessToken = accessToken,
-                                                    body = JSONObject()
-                                                ) { approval ->
-                                                    approval.fold(
-                                                        onSuccess = { loadEntries() },
-                                                        onFailure = { error -> status.text = error.message ?: "मंजूरी नहीं हो सकी।" }
-                                                    )
-                                                }
-                                            }.show()
+                                if (filter == "PENDING") {
+                                    val approve = Button(this).apply {
+                                        text = "इस रिकॉर्ड को मंजूर करें"
+                                        setOnClickListener {
+                                            android.app.AlertDialog.Builder(this@MainActivity)
+                                                .setTitle("भुगतान रिकॉर्ड मंजूर करें?")
+                                                .setMessage("यह केवल ledger entry को मंजूर करेगा। बैंक/UPI से पैसा ट्रांसफर नहीं होगा।")
+                                                .setNegativeButton("रद्द करें", null)
+                                                .setPositiveButton("मंजूर करें") { _, _ ->
+                                                    ApiClient.request(
+                                                        "owner/payout-ledger/$id/approval",
+                                                        method = "PATCH",
+                                                        accessToken = accessToken,
+                                                        body = JSONObject()
+                                                    ) { approval ->
+                                                        approval.fold(
+                                                            onSuccess = { loadEntries(filter) },
+                                                            onFailure = { error -> status.text = error.message ?: "मंजूरी नहीं हो सकी।" }
+                                                        )
+                                                    }
+                                                }.show()
+                                        }
                                     }
+                                    card.addView(approve)
                                 }
-                                card.addView(approve)
                                 page.addView(card, itemParams())
                             }
                         }
@@ -1914,6 +1926,17 @@ class MainActivity : Activity() {
             setOnClickListener { showHome() }
         }
         page.addView(back, itemParams())
+        listOf("PENDING", "APPROVED", "PAID").forEach { filter ->
+            val button = Button(this).apply {
+                text = when (filter) {
+                    "PENDING" -> "लंबित रिकॉर्ड"
+                    "APPROVED" -> "मंजूर रिकॉर्ड"
+                    else -> "भुगतान हो चुका"
+                }
+                setOnClickListener { loadEntries(filter) }
+            }
+            page.addView(button, itemParams())
+        }
         if (accessToken.isNullOrBlank()) status.text = "पहले Owner लॉगिन करें।" else loadEntries()
     }
 
