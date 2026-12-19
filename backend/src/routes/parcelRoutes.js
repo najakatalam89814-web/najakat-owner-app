@@ -394,40 +394,6 @@ router.post(
 );
 
 router.get(
-  "/:trackingId",
-  requireAuth,
-  allowRoles(USER_ROLES.OWNER, USER_ROLES.CUSTOMER, USER_ROLES.SELLER, USER_ROLES.DELIVERY),
-  (req, res) => {
-    const parsed = trackingSchema.safeParse(req.params.trackingId);
-    if (!parsed.success) {
-      return res.status(HTTP_STATUS.BAD_REQUEST).json({
-        success: false,
-        message: "Invalid tracking ID format.",
-      });
-    }
-
-    const parcel = getParcelForRole(parsed.data, req.auth);
-    if (!parcel) {
-      return res.status(HTTP_STATUS.NOT_FOUND).json({
-        success: false,
-        message: "Parcel not found.",
-      });
-    }
-
-    const events = db.prepare(
-      "SELECT event_type, description, location, created_at FROM parcel_events WHERE parcel_id = ? ORDER BY id ASC",
-    ).all(parcel.id);
-
-    return res.status(HTTP_STATUS.OK).json({
-      success: true,
-      parcel,
-      events,
-    });
-  },
-);
-
-
-router.get(
   "/seller-payments",
   requireAuth,
   allowRoles(USER_ROLES.SELLER),
@@ -466,5 +432,40 @@ router.get(
     });
   },
 );
+
+router.get(
+  "/:trackingId",
+  requireAuth,
+  allowRoles(USER_ROLES.OWNER, USER_ROLES.CUSTOMER, USER_ROLES.SELLER, USER_ROLES.DELIVERY),
+  (req, res) => {
+    const parsed = trackingSchema.safeParse(req.params.trackingId);
+    if (!parsed.success) {
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({
+        success: false,
+        message: "Invalid tracking ID format.",
+      });
+    }
+
+    const parcel = getParcelForRole(parsed.data, req.auth);
+    if (!parcel) {
+      return res.status(HTTP_STATUS.NOT_FOUND).json({
+        success: false,
+        message: "Parcel not found.",
+      });
+    }
+
+    const events = db.prepare(
+      "SELECT event_type, description, location, created_at FROM parcel_events WHERE parcel_id = ? ORDER BY id ASC",
+    ).all(parcel.id);
+
+    return res.status(HTTP_STATUS.OK).json({
+      success: true,
+      parcel,
+      events,
+    });
+  },
+);
+
+
 
 export default router;
