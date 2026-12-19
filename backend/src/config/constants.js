@@ -55,8 +55,23 @@ export const PAYMENT_STATUSES = Object.freeze({
 });
 
 export const LAUNCH_SCOPE = Object.freeze({
-  SERVICE_AREA: "FOUR_INITIAL_AREAS_IN_PURNIA_DISTRICT",
-  SERVICE_AREAS: Object.freeze(["AMOUR", "JALALGARH", "KASBA", "PURNIA_EAST"]),
+  SERVICE_AREA: "FULL_PURNEA_DISTRICT",
+  SERVICE_AREAS: Object.freeze([
+    "AMOUR",
+    "BAISA",
+    "BAISI",
+    "BANMANKHI",
+    "BARHARA",
+    "BHAWANIPUR",
+    "DAGARUA",
+    "DHAMDAHA",
+    "JALALGARH",
+    "KASBA",
+    "KRITYANAND_NAGAR",
+    "PURNIA_EAST",
+    "RUPAULI",
+    "SRINAGAR",
+  ]),
   STATE: "BIHAR",
   SERVICE_TYPE: "PARCEL_DELIVERY",
   NON_PERISHABLE_ONLY: true,
