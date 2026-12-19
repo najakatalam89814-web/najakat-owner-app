@@ -229,7 +229,7 @@ export function initializeDatabase() {
   `);
 
   // Add nullable service-area columns for existing databases without rewriting historical parcels.
-  // Booking and registration APIs restrict new records to the four approved launch areas.
+  // New bookings and registrations are restricted to all 14 configured Purnia district blocks.
   const parcelColumns = new Set(
     db.prepare("PRAGMA table_info(parcels)").all().map((column) => column.name),
   );
