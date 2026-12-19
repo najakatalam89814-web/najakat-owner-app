@@ -2,7 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 
 import { db } from "../config/database.js";
-import { HTTP_STATUS, PARCEL_STATUSES, PAYMENT_METHODS, USER_ROLES } from "../config/constants.js";
+import { HTTP_STATUS, LAUNCH_SCOPE, PARCEL_STATUSES, PAYMENT_METHODS, USER_ROLES } from "../config/constants.js";
 import { requireAuth, allowRoles } from "../middleware/auth.js";
 
 const router = Router();
@@ -19,13 +19,8 @@ const allowedCategories = [
 ];
 
 const phoneSchema = z.string().regex(/^[6-9]\d{9}$/);
-// Only the four initial launch areas are eligible for parcel bookings.
-const serviceAreaSchema = z.enum([
-  "AMOUR",
-  "JALALGARH",
-  "KASBA",
-  "PURNIA_EAST",
-]);
+// Parcel bookings are limited to the configured Purnia district launch blocks.
+const serviceAreaSchema = z.enum(LAUNCH_SCOPE.SERVICE_AREAS);
 const bookingSchema = z.object({
   senderName: z.string().trim().min(2).max(100),
   senderPhone: phoneSchema,
