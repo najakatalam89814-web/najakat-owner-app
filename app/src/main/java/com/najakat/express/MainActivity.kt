@@ -1359,7 +1359,7 @@ class MainActivity : Activity() {
                             val chosen = eligible[selected]
                             AlertDialog.Builder(this)
                                 .setTitle("Pickup सौंपने की पुष्टि")
-                                .setMessage("क्या यह पार्सल \${chosen.second} को सौंपना है?\nTracking ID: $trackingId")
+                                .setMessage("क्या यह पार्सल ${chosen.second} को सौंपना है?\nTracking ID: $trackingId")
                                 .setNegativeButton("वापस") { dialog, _ -> dialog.dismiss() }
                                 .setPositiveButton("हाँ, सौंपें") { _, _ ->
                                     statusView.text = "Pickup सौंपा जा रहा है..."
