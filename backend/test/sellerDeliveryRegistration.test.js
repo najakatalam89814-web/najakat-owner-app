@@ -99,7 +99,23 @@ test("Seller and Delivery registrations stay inactive until Owner approval", asy
     method: "PATCH", headers: ownerHeaders, body: JSON.stringify({ status: "APPROVED" }),
   });
   assert.equal(deliveryApproval.status, 200);
-  assert.equal((await login("9110000102", "DeliveryPass123")).status, 200);
+  const deliveryLogin = await login("9110000102", "DeliveryPass123");
+  assert.equal(deliveryLogin.status, 200);
+  const deliverySession = await deliveryLogin.json();
+
+  db.prepare(
+    "UPDATE parcels SET delivery_partner_id = ?, status = 'PICKUP_ASSIGNED', payment_status = 'PAID', final_amount_paise = 12500 WHERE tracking_id = ?",
+  ).run(delivery.userId, sellerBookingBody.trackingId);
+
+  const deliveryTasks = await fetch(baseUrl + "/api/v1/parcels", {
+    headers: { Authorization: `Bearer ${deliverySession.accessToken}` },
+  });
+  assert.equal(deliveryTasks.status, 200);
+  const deliveryTaskBody = await deliveryTasks.json();
+  assert.equal(deliveryTaskBody.parcels.length, 1);
+  assert.equal(deliveryTaskBody.parcels[0].tracking_id, sellerBookingBody.trackingId);
+  assert.equal(deliveryTaskBody.parcels[0].receiver_phone, "9110000103");
+  assert.equal(deliveryTaskBody.parcels[0].delivery_address, "Main Road, Amour, Purnia, Bihar");
 
   const suspend = await fetch(`${baseUrl}/api/v1/owner/sellers/${seller.userId}/approval`, {
     method: "PATCH", headers: ownerHeaders, body: JSON.stringify({ status: "SUSPENDED" }),
