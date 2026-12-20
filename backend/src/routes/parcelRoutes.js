@@ -343,7 +343,7 @@ router.post(
       if (latestScan.package_condition !== "GOOD" || packageCondition !== "GOOD") {
         return res.status(HTTP_STATUS.CONFLICT).json({
           success: false,
-          message: "A parcel recorded as damaged or repack-required at hub receipt cannot be dispatched until it is inspected and its condition is updated through an approved workflow.",
+          message: "A parcel recorded as damaged or repack-required at hub receipt is on hold and cannot be dispatched. Escalate it to the Owner for inspection; dispatch remains blocked until an approved repair and reinspection workflow is implemented.",
         });
       }
     }
