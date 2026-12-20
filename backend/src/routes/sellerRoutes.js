@@ -72,7 +72,7 @@ const packingSchema = z.object({
 
 router.put("/parcels/:trackingId/packing", requireAuth, allowRoles(USER_ROLES.SELLER), (req, res) => {
   const trackingId = req.params.trackingId;
-  if (!/^NRK-\\d{4}-\\d{6}$/.test(trackingId)) {
+  if (!/^NRK-\d{4}-\d{6}$/.test(trackingId)) {
     return res.status(HTTP_STATUS.BAD_REQUEST).json({ success: false, message: "Enter a valid NRK tracking ID." });
   }
   const parsed = packingSchema.safeParse(req.body);
