@@ -869,7 +869,8 @@ class MainActivity : Activity() {
                                 val phone = applicant.optString("phone")
                                 val serviceArea = applicant.optString("service_area")
                                 val details = if (showSellers) {
-                                    "व्यवसाय: ${applicant.optString("business_name")}\nPickup पता: ${applicant.optString("pickup_address")}"
+                                    val loginStatus = if (applicant.optBoolean("is_active")) "लॉगिन: सक्रिय" else "लॉगिन: Owner की मंजूरी तक बंद"
+                                    "व्यवसाय: ${applicant.optString("business_name")}\nPickup पता: ${applicant.optString("pickup_address")}\n$loginStatus"
                                 } else {
                                     "वाहन: ${applicant.optString("vehicle_type")}\nनंबर: ${applicant.optString("vehicle_number")}"
                                 }
