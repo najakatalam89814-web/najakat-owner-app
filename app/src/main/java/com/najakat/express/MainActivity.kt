@@ -932,7 +932,7 @@ class MainActivity : Activity() {
                             val track = Button(this).apply {
                                 text = "इस पार्सल को Track करें"
                                 setOnClickListener {
-                                    showTrackingPage()
+                                    showTrackingPage(tracking)
                                 }
                             }
                             card.addView(track)
