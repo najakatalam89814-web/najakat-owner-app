@@ -315,7 +315,10 @@ class MainActivity : Activity() {
             showBookingScreen()
             return
         }
-        if (BuildConfig.APP_ROLE == "customer" && item.title == "Booking History") {
+        if (BuildConfig.APP_ROLE == "customer" &&
+            item.title in setOf("Booking History", "Pickup & Delivery", "Payment")) {
+            // These customer views share the authenticated parcel record so the
+            // customer sees the server-confirmed delivery and payment status.
             showCustomerBookingsScreen()
             return
         }
@@ -923,7 +926,7 @@ class MainActivity : Activity() {
                             val tracking = parcel.optString("tracking_id")
                             card.addView(makeText(tracking, 16, navy, true))
                             card.addView(makeText(
-                                "स्थिति: ${parcel.optString("status")}\nप्राप्तकर्ता: ${parcel.optString("receiver_name")}\nवजन: ${parcel.optDouble("weight_kg", 0.0)} kg",
+                                "स्थिति: ${parcel.optString("status")}\nप्राप्तकर्ता: ${parcel.optString("receiver_name")}\nवजन: ${parcel.optDouble("weight_kg", 0.0)} kg\nभुगतान: ${parcel.optString("payment_status", "—")} (${parcel.optString("payment_method", "—")})\nकुल राशि: ₹${String.format("%.2f", parcel.optLong("final_amount_paise") / 100.0)}",
                                 14, muted, false
                             ).apply { setPadding(0, dp(7), 0, dp(8)) })
                             val track = Button(this).apply {
