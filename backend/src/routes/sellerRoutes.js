@@ -31,9 +31,9 @@ router.patch("/profile/pickup-address", requireAuth, allowRoles(USER_ROLES.SELLE
   const profile = db.prepare("SELECT pickup_address, service_area, approval_status FROM seller_profiles WHERE user_id = ?").get(req.auth.userId);
   if (!profile) return res.status(HTTP_STATUS.NOT_FOUND).json({ success: false, message: "Seller profile not found." });
   const areaKey = parsed.data.serviceArea.toUpperCase().replace(/\s+/g, " ");
-  const areas = { KASBA: "Kasba, Purnia", "KASBA, PURNIA": "Kasba, Purnia", AMOUR: "Amour, Purnia", "AMOUR, PURNIA": "Amour, Purnia", JALALGARH: "Jalalgarh, Purnia", "JALALGARH, PURNIA": "Jalalgarh, Purnia" };
+  const areas = { KASBA: "Kasba, Purnia", "KASBA, PURNIA": "Kasba, Purnia", AMOUR: "Amour, Purnia", "AMOUR, PURNIA": "Amour, Purnia", JALALGARH: "Jalalgarh, Purnia", "JALALGARH, PURNIA": "Jalalgarh, Purnia", PURNIA: "Purnia", "PURNIA, PURNIA": "Purnia" };
   const serviceArea = areas[areaKey];
-  if (!serviceArea) return res.status(HTTP_STATUS.BAD_REQUEST).json({ success: false, message: "Service area must be Kasba, Amour or Jalalgarh in Purnia." });
+  if (!serviceArea) return res.status(HTTP_STATUS.BAD_REQUEST).json({ success: false, message: "Service area must be Kasba, Amour, Jalalgarh or Purnia." });
   const changed = profile.pickup_address !== parsed.data.pickupAddress || profile.service_area !== serviceArea;
   if (!changed) return res.status(HTTP_STATUS.OK).json({ success: true, changed: false, approvalStatus: profile.approval_status, message: "Pickup address is unchanged." });
 
