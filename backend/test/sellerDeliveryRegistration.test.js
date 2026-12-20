@@ -69,6 +69,38 @@ test("Seller and Delivery registrations stay inactive until Owner approval", asy
   const sellerSession = await sellerLogin.json();
   assert.equal(sellerSession.user.role, "SELLER");
 
+  const invalidAreaBooking = await fetch(`${baseUrl}/api/v1/bookings`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${sellerSession.accessToken}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      senderName: "Home Seller", senderPhone: "9110000101",
+      pickupAddress: "Ward 4, Kasba, Purnia, Bihar",
+      pickupArea: "OUTSIDE", pickupPincode: "854304",
+      receiverName: "Parcel Receiver", receiverPhone: "9110000103",
+      deliveryAddress: "Main Road, Amour, Purnia, Bihar",
+      deliveryArea: "AMOUR", deliveryPincode: "854315",
+      itemCategory: "STATIONERY", itemDescription: "Packed notebooks and pens",
+      weightKg: 2.5, paymentMethod: "CASH",
+    }),
+  });
+  assert.equal(invalidAreaBooking.status, 400);
+
+  const invalidPinBooking = await fetch(`${baseUrl}/api/v1/bookings`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${sellerSession.accessToken}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      senderName: "Home Seller", senderPhone: "9110000101",
+      pickupAddress: "Ward 4, Kasba, Purnia, Bihar",
+      pickupArea: "KASBA", pickupPincode: "85430",
+      receiverName: "Parcel Receiver", receiverPhone: "9110000103",
+      deliveryAddress: "Main Road, Amour, Purnia, Bihar",
+      deliveryArea: "AMOUR", deliveryPincode: "854315",
+      itemCategory: "STATIONERY", itemDescription: "Packed notebooks and pens",
+      weightKg: 2.5, paymentMethod: "CASH",
+    }),
+  });
+  assert.equal(invalidPinBooking.status, 400);
+
   const sellerBooking = await fetch(`${baseUrl}/api/v1/bookings`, {
     method: "POST",
     headers: { Authorization: `Bearer ${sellerSession.accessToken}`, "Content-Type": "application/json" },
