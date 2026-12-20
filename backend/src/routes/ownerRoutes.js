@@ -310,6 +310,110 @@ router.patch(
 );
 
 router.get(
+  "/packing-reviews",
+  requireAuth,
+  allowRoles(USER_ROLES.OWNER),
+  (req, res) => {
+    const parsed = z.object({
+      status: z.enum(["PENDING", "REVIEWED", "RECHECK_REQUIRED"]).default("PENDING"),
+      limit: z.coerce.number().int().min(1).max(100).default(50),
+      offset: z.coerce.number().int().min(0).max(100000).default(0),
+    }).strict().safeParse(req.query);
+    if (!parsed.success) {
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({ success: false, message: "Invalid packing review filters." });
+    }
+    const { status, limit, offset } = parsed.data;
+    const rows = db.prepare(`
+      SELECT p.tracking_id, p.weight_kg AS booked_weight_kg, p.status AS parcel_status,
+        r.actual_weight_kg, r.length_cm, r.width_cm, r.height_cm,
+        r.review_status, r.review_note, r.created_at, r.updated_at,
+        u.id AS seller_id, u.full_name AS seller_name
+      FROM seller_packing_records r
+      JOIN parcels p ON p.id = r.parcel_id
+      JOIN users u ON u.id = r.seller_id
+      WHERE r.review_status = ?
+        AND ABS(r.actual_weight_kg - p.weight_kg) > 0.01
+      ORDER BY r.updated_at ASC
+      LIMIT ? OFFSET ?
+    `).all(status, limit, offset);
+    const total = db.prepare(`
+      SELECT COUNT(*) AS count
+      FROM seller_packing_records r JOIN parcels p ON p.id = r.parcel_id
+      WHERE r.review_status = ? AND ABS(r.actual_weight_kg - p.weight_kg) > 0.01
+    `).get(status).count;
+    return res.status(HTTP_STATUS.OK).json({
+      success: true,
+      packingReviews: rows,
+      pagination: { limit, offset, total, hasMore: offset + rows.length < total },
+      pricingChanged: false,
+    });
+  },
+);
+
+router.patch(
+  "/parcels/:trackingId/packing-review",
+  requireAuth,
+  allowRoles(USER_ROLES.OWNER),
+  (req, res) => {
+    const tracking = trackingSchema.safeParse(req.params.trackingId);
+    const parsed = z.object({
+      status: z.enum(["REVIEWED", "RECHECK_REQUIRED"]),
+      note: z.string().trim().min(5).max(300),
+    }).strict().safeParse(req.body);
+    if (!tracking.success || !parsed.success) {
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({
+        success: false,
+        message: "Valid NRK tracking ID, review decision and a note of at least 5 characters are required.",
+      });
+    }
+    const record = db.prepare(`
+      SELECT r.id, r.parcel_id, r.actual_weight_kg, r.review_status,
+        p.tracking_id, p.weight_kg AS booked_weight_kg
+      FROM seller_packing_records r JOIN parcels p ON p.id = r.parcel_id
+      WHERE p.tracking_id = ?
+    `).get(tracking.data);
+    if (!record) return res.status(HTTP_STATUS.NOT_FOUND).json({ success: false, message: "Packing record not found." });
+    if (Math.abs(record.actual_weight_kg - record.booked_weight_kg) <= 0.01) {
+      return res.status(HTTP_STATUS.CONFLICT).json({ success: false, message: "There is no weight difference to review." });
+    }
+    if (record.review_status !== "PENDING") {
+      return res.status(HTTP_STATUS.CONFLICT).json({ success: false, message: "Packing record has already been reviewed. Refresh the list." });
+    }
+    const review = db.transaction(() => {
+      const changed = db.prepare(`
+        UPDATE seller_packing_records
+        SET review_status = ?, reviewed_by = ?, reviewed_at = datetime('now'),
+            review_note = ?, updated_at = datetime('now')
+        WHERE id = ? AND review_status = 'PENDING'
+      `).run(parsed.data.status, req.auth.userId, parsed.data.note, record.id);
+      if (changed.changes !== 1) return false;
+      db.prepare(
+        "INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details_json, ip_address) VALUES (?, 'OWNER_SELLER_PACKING_REVIEWED', 'PARCEL', ?, ?, ?)",
+      ).run(req.auth.userId, String(record.parcel_id), JSON.stringify({
+        trackingId: record.tracking_id,
+        bookedWeightKg: record.booked_weight_kg,
+        actualWeightKg: record.actual_weight_kg,
+        decision: parsed.data.status,
+        note: parsed.data.note,
+        pricingChanged: false,
+      }), req.ip);
+      return true;
+    });
+    if (!review()) return res.status(HTTP_STATUS.CONFLICT).json({ success: false, message: "Packing review was updated by another request. Refresh and try again." });
+    return res.status(HTTP_STATUS.OK).json({
+      success: true,
+      trackingId: record.tracking_id,
+      reviewStatus: parsed.data.status,
+      pricingChanged: false,
+      bookedWeightChanged: false,
+      message: parsed.data.status === "REVIEWED"
+        ? "Packing discrepancy marked as reviewed. Price and booked weight remain unchanged."
+        : "Seller re-check requested. Price and booked weight remain unchanged.",
+    });
+  },
+);
+
+router.get(
   "/pricing-tariff",
   requireAuth,
   allowRoles(USER_ROLES.OWNER),
