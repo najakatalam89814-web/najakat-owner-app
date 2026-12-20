@@ -205,6 +205,9 @@ export function initializeDatabase() {
       ON payments(parcel_id, created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_payout_ledger_user_status
       ON payout_ledger(user_id, status);
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_payout_ledger_parcel_earning_unique
+      ON payout_ledger(parcel_id, entry_type)
+      WHERE parcel_id IS NOT NULL AND entry_type IN ('SELLER_EARNING', 'DELIVERY_EARNING');
     CREATE INDEX IF NOT EXISTS idx_audit_logs_actor_created
       ON audit_logs(actor_user_id, created_at DESC);
   `);
