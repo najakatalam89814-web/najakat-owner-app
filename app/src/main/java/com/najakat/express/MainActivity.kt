@@ -616,14 +616,14 @@ class MainActivity : Activity() {
             "ग्राहक और pickup जानकारी सही रखें।",
             "प्रतिबंधित या जल्दी खराब होने वाला सामान न भेजें।"
         )
-        checks.forEach { label ->
-            val check = android.widget.CheckBox(this).apply {
+        val checklist = checks.map { label ->
+            android.widget.CheckBox(this).apply {
                 text = label
                 textSize = 14f
                 setTextColor(navy)
                 setPadding(dp(4), dp(5), dp(4), dp(5))
+                page.addView(this, itemParams())
             }
-            page.addView(check, itemParams())
         }
         page.addView(makeText("वजन रिकॉर्ड", 17, navy, true).apply { setPadding(0, dp(18), 0, dp(8)) })
         val weightInput = EditText(this).apply {
@@ -649,7 +649,9 @@ class MainActivity : Activity() {
             setOnClickListener {
                 val weight = weightInput.text.toString().trim().toDoubleOrNull()
                 val sizes = dimensions.map { it.text.toString().trim().toDoubleOrNull() }
-                if (weight == null || weight <= 0.0 || sizes.any { it == null || it <= 0.0 }) {
+                if (checklist.any { !it.isChecked }) {
+                    result.text = "आगे बढ़ने से पहले Packing checklist के सभी बिंदुओं की जाँच करके टिक करें।"
+                } else if (weight == null || weight <= 0.0 || sizes.any { it == null || it <= 0.0 }) {
                     result.text = "वास्तविक वजन और तीनों माप सही भरें।"
                 } else {
                     val volume = (sizes[0]!! * sizes[1]!! * sizes[2]!!) / 1000000.0
