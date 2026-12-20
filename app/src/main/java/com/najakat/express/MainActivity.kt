@@ -337,6 +337,10 @@ class MainActivity : Activity() {
             showSellerPaymentsScreen()
             return
         }
+        if (BuildConfig.APP_ROLE == "seller" && item.title == "Seller Tutor") {
+            showSellerTutorScreen()
+            return
+        }
         if (BuildConfig.APP_ROLE == "delivery" &&
             item.title in setOf(
                 "My Delivery Tasks",
@@ -462,6 +466,51 @@ class MainActivity : Activity() {
     }
 
 
+
+    private fun showSellerTutorScreen() {
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(backgroundColor)
+            isFillViewport = true
+        }
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(22), dp(20), dp(30))
+        }
+        scroll.addView(page)
+        addHeader(page, "Seller Tutor")
+        page.addView(makeText("NAJAKAT EXPRESS Seller Training", 19, navy, true))
+        page.addView(makeText("नीचे दिए गए पाठ खोलकर Seller App का सही तरीका सीखें। यह प्रशिक्षण फोन में ऑफलाइन उपलब्ध है।", 14, muted, false).apply { setPadding(0, dp(10), 0, dp(18)) })
+        val lessons = listOf(
+            "1. Registration and approval" to "सही नाम, मोबाइल और pickup address भरें। दुकान या घर से काम करने वाला Seller आवेदन कर सकता है। Owner की मंजूरी मिलने तक account सक्रिय नहीं होगा।",
+            "2. Allowed parcel items" to "केवल सुरक्षित non-perishable सामान बुक करें: पैक्ड खाद्य सामग्री, अनाज, दाल, मसाले, स्टेशनरी, personal care और hardware। दूध, दही, पनीर, ताजा फल-सब्जी, मांस, मछली, अंडा, ice cream और पका हुआ खाना स्वीकार न करें।",
+            "3. Product details and packing" to "सामान का सही नाम, मात्रा, वजन, रंग और स्थिति लिखें। सामान को मजबूत पैकिंग में रखें, रिसाव या टूट-फूट से बचाएँ और पैकेट पर सही pickup तथा delivery जानकारी दें।",
+            "4. Booking and pickup" to "Booking से पहले ग्राहक का नाम, मोबाइल, पूरा पता और PIN जाँचें। पार्सल तैयार रखें और केवल अधिकृत Delivery Partner को सौंपें। Pickup की पुष्टि ऐप में दर्ज करें।",
+            "5. NRK tracking and OTP" to "हर बुकिंग का NRK Tracking ID सुरक्षित रखें। ग्राहक को tracking जानकारी दें। Delivery OTP किसी को पहले से न बताएँ; सही डिलीवरी की पुष्टि के समय ही ग्राहक से OTP दर्ज करवाएँ।",
+            "6. Cash, UPI and settlement" to "ग्राहक से केवल ऐप में दिखाए गए CASH या UPI तरीके से भुगतान लें। भुगतान का प्रमाण रखें। कंपनी कमीशन और Seller payout का हिसाब ऐप में मिलाएँ; बिना पुष्टि के भुगतान को received न मानें।"
+        )
+        lessons.forEach { (title, body) ->
+            val button = Button(this).apply {
+                text = title
+                textSize = 14f
+                setTextColor(white)
+                backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
+                setOnClickListener {
+                    AlertDialog.Builder(this@MainActivity)
+                        .setTitle(title)
+                        .setMessage(body)
+                        .setPositiveButton("समझ गया", null)
+                        .show()
+                }
+            }
+            page.addView(button, itemParams())
+        }
+        val back = Button(this).apply {
+            text = "मुख्य पेज पर वापस जाएँ"
+            setOnClickListener { showHome() }
+        }
+        page.addView(back, itemParams())
+        setContentView(scroll)
+    }
 
     private fun showLoginScreen() {
         showAuthScreen(false)
