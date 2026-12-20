@@ -54,6 +54,11 @@ class MainActivity : Activity() {
                     "यहाँ पार्सल की सूची, NRK Tracking ID, बुकिंग स्थिति, रद्दीकरण और शिकायतों का प्रबंधन होगा।"
                 ),
                 MenuItem(
+                    "Packing Weight Review",
+                    "Seller के वास्तविक वजन के अंतर की Owner जाँच।",
+                    "बुकिंग वजन और Seller द्वारा दर्ज वास्तविक वजन की तुलना करें। जाँच से कीमत अपने-आप नहीं बदलेगी।"
+                ),
+                MenuItem(
                     "Owner Dashboard",
                     "आज की बुकिंग, भुगतान और काम की स्थिति।",
                     "कंपनी के पार्सल, भुगतान, लंबित मंजूरियाँ और रिपोर्ट का सारांश।"
@@ -380,6 +385,10 @@ class MainActivity : Activity() {
         }
         if (BuildConfig.APP_ROLE == "owner" && item.title == "Owner Dashboard") {
             showOwnerDashboardScreen()
+            return
+        }
+        if (BuildConfig.APP_ROLE == "owner" && item.title == "Packing Weight Review") {
+            showOwnerPackingReviewScreen()
             return
         }
         if (BuildConfig.APP_ROLE == "owner" && item.title == "Parcel Management") {
@@ -2713,6 +2722,145 @@ class MainActivity : Activity() {
         }
         page.addView(backButton, itemParams())
         setContentView(scroll)
+    }
+
+    private fun showOwnerPackingReviewScreen() {
+        val scroll = ScrollView(this).apply { setBackgroundColor(backgroundColor); isFillViewport = true }
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(22), dp(20), dp(30))
+        }
+        scroll.addView(page)
+        addHeader(page, "Packing Weight Review")
+        val status = makeText("वजन के अंतर वाले पार्सल लोड हो रहे हैं...", 14, muted, false)
+        page.addView(status, itemParams())
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        page.addView(list, itemParams())
+
+        fun loadReviews() {
+            list.removeAllViews()
+            status.text = "लंबित जाँच लोड हो रही है..."
+            ApiClient.request(
+                "owner/packing-reviews?status=PENDING&limit=100&offset=0",
+                accessToken = accessToken
+            ) { result ->
+                result.fold(
+                    onSuccess = { response ->
+                        val entries = response.optJSONArray("packingReviews")
+                        if (entries == null || entries.length() == 0) {
+                            status.text = "अभी वजन की कोई लंबित जाँच नहीं है।"
+                        } else {
+                            status.text = "लंबित वजन जाँच: ${entries.length()}"
+                            for (index in 0 until entries.length()) {
+                                val entry = entries.optJSONObject(index) ?: continue
+                                val trackingId = entry.optString("tracking_id")
+                                val booked = entry.optDouble("booked_weight_kg")
+                                val actual = entry.optDouble("actual_weight_kg")
+                                val card = LinearLayout(this).apply {
+                                    orientation = LinearLayout.VERTICAL
+                                    setPadding(dp(14), dp(14), dp(14), dp(14))
+                                    background = rounded(white, 12)
+                                    elevation = dp(1).toFloat()
+                                }
+                                card.addView(makeText(trackingId, 16, navy, true))
+                                card.addView(makeText(
+                                    "Seller: ${entry.optString("seller_name")}\nबुकिंग वजन: %.2f kg\nवास्तविक वजन: %.2f kg\nअंतर: %.2f kg\nपार्सल स्थिति: ${entry.optString("parcel_status")}\nमाप: ${entry.optDouble("length_cm")} × ${entry.optDouble("width_cm")} × ${entry.optDouble("height_cm")} cm".format(booked, actual, actual - booked),
+                                    14, muted, false
+                                ).apply { setPadding(0, dp(8), 0, dp(8)) })
+                                val decision = Button(this).apply {
+                                    text = "Owner जाँच का निर्णय दर्ज करें"
+                                    setOnClickListener {
+                                        val note = EditText(this@MainActivity).apply {
+                                            hint = "जाँच का कारण / टिप्पणी (कम से कम 5 अक्षर)"
+                                            minLines = 2
+                                            setPadding(dp(10), dp(8), dp(10), dp(8))
+                                        }
+                                        var selected = "REVIEWED"
+                                        val choices = android.widget.RadioGroup(this@MainActivity).apply {
+                                            orientation = android.widget.RadioGroup.VERTICAL
+                                            addView(android.widget.RadioButton(this@MainActivity).apply {
+                                                text = "जाँच पूरी — REVIEWED"
+                                                isChecked = true
+                                                setOnCheckedChangeListener { _, checked -> if (checked) selected = "REVIEWED" }
+                                            })
+                                            addView(android.widget.RadioButton(this@MainActivity).apply {
+                                                text = "Seller से दोबारा जाँच करवाएँ"
+                                                setOnCheckedChangeListener { _, checked -> if (checked) selected = "RECHECK_REQUIRED" }
+                                            })
+                                        }
+                                        val dialogContent = LinearLayout(this@MainActivity).apply {
+                                            orientation = LinearLayout.VERTICAL
+                                            setPadding(dp(18), dp(8), dp(18), dp(4))
+                                            addView(choices)
+                                            addView(note, itemParams())
+                                            addView(makeText("इस निर्णय से कीमत या बुकिंग वजन नहीं बदलेगा।", 13, muted, false))
+                                        }
+                                        val dialog = AlertDialog.Builder(this@MainActivity)
+                                            .setTitle("Owner जाँच — $trackingId")
+                                            .setView(dialogContent)
+                                            .setNegativeButton("रद्द करें", null)
+                                            .setPositiveButton("निर्णय सुरक्षित करें", null)
+                                            .create()
+                                        dialog.setOnShowListener {
+                                            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                                                val comment = note.text.toString().trim()
+                                                if (comment.length < 5) {
+                                                    note.error = "कम से कम 5 अक्षर लिखें"
+                                                    return@setOnClickListener
+                                                }
+                                                val button = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+                                                button.isEnabled = false
+                                                ApiClient.request(
+                                                    "owner/parcels/$trackingId/packing-review",
+                                                    method = "PATCH",
+                                                    accessToken = accessToken,
+                                                    body = JSONObject().put("status", selected).put("note", comment)
+                                                ) { saved ->
+                                                    saved.fold(
+                                                        onSuccess = {
+                                                            dialog.dismiss()
+                                                            loadReviews()
+                                                        },
+                                                        onFailure = { error ->
+                                                            button.isEnabled = true
+                                                            status.text = error.message ?: "Owner का निर्णय सुरक्षित नहीं हुआ।"
+                                                        }
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        dialog.show()
+                                    }
+                                }
+                                card.addView(decision, itemParams())
+                                list.addView(card, itemParams())
+                            }
+                        }
+                    },
+                    onFailure = { error ->
+                        status.text = error.message ?: "वजन जाँच सूची लोड नहीं हुई।"
+                    }
+                )
+            }
+        }
+
+        val refresh = Button(this).apply {
+            text = "जाँच सूची Refresh करें"
+            setOnClickListener { loadReviews() }
+        }
+        page.addView(refresh, itemParams())
+        val back = Button(this).apply {
+            text = "मुख्य पेज पर वापस जाएँ"
+            setTextColor(white)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
+            setOnClickListener { showHome() }
+        }
+        page.addView(back, itemParams())
+        setContentView(scroll)
+        if (accessToken.isNullOrBlank() || !ApiClient.isConfigured()) {
+            status.text = "Owner लॉगिन और Backend HTTPS सर्वर जरूरी है।"
+            refresh.isEnabled = false
+        } else loadReviews()
     }
 
     private fun showOwnerDeliveryPartnersScreen() {
