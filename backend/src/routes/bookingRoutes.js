@@ -18,14 +18,17 @@ const allowedCategories = [
   "HARDWARE_UTENSILS",
 ];
 
-const phoneSchema = z.string().regex(/^[6-9]\d{9}$/);
+const phoneSchema = z.string().regex(/^[6-9]\\d{9}$/);
+const SERVICE_AREAS = ["KASBA", "AMOUR", "JALALGARH", "PURNIA"];
+const areaSchema = z.enum(SERVICE_AREAS);
+const pinCodeSchema = z.string().regex(/^854[0-9]{3}$/, "Only Purnia-area PIN codes beginning with 854 are accepted.");
 const bookingSchema = z.object({
   senderName: z.string().trim().min(2).max(100),
   senderPhone: phoneSchema,
-  pickupAddress: z.string().trim().min(8).max(500),
+  pickupAddress: z.string().trim().min(8).max(500),\n  pickupArea: areaSchema,\n  pickupPincode: pinCodeSchema,
   receiverName: z.string().trim().min(2).max(100),
   receiverPhone: phoneSchema,
-  deliveryAddress: z.string().trim().min(8).max(500),
+  deliveryAddress: z.string().trim().min(8).max(500),\n  deliveryArea: areaSchema,\n  deliveryPincode: pinCodeSchema,
   itemCategory: z.enum(allowedCategories),
   itemDescription: z.string().trim().min(3).max(500),
   weightKg: z.number().positive().max(1000),
@@ -74,7 +77,7 @@ router.post(
           tracking_id, customer_id, seller_id, sender_name, sender_phone, pickup_address,
           receiver_name, receiver_phone, delivery_address, item_category,
           item_description, weight_kg, quoted_amount_paise, payment_method, status
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
       `).run(
         trackingId,
         bookingUser.id,
@@ -107,7 +110,7 @@ router.post(
       ).run(
         bookingUser.id,
         String(insert.lastInsertRowid),
-        JSON.stringify({ trackingId, itemCategory: data.itemCategory, weightKg: data.weightKg }),
+        JSON.stringify({ trackingId, itemCategory: data.itemCategory, weightKg: data.weightKg, pickupArea: data.pickupArea, pickupPincode: data.pickupPincode, deliveryArea: data.deliveryArea, deliveryPincode: data.deliveryPincode }),
         req.ip,
       );
 
