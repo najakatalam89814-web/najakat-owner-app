@@ -766,7 +766,7 @@ class MainActivity : Activity() {
         field("deliveryAddress", "Delivery का पूरा पता")
 
         val categoryCodes = listOf(
-            "PACKAGED_FOOD", "GRAINS_PULSES", "SPICES_MASALA", "PERSONAL_CARE",
+            "", "PACKAGED_FOOD", "GRAINS_PULSES", "SPICES_MASALA", "PERSONAL_CARE",
             "HOME_CLEANING", "STATIONERY", "ELECTRONICS_ACCESSORIES", "HARDWARE_UTENSILS"
         )
         val categoryLabels = listOf(
