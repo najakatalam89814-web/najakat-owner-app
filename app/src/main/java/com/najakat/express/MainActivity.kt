@@ -676,13 +676,31 @@ class MainActivity : Activity() {
                                     text = "मंजूर करें"
                                     setTextColor(white)
                                     backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
-                                    setOnClickListener { updateApplicantApproval(showSellers, userId, "APPROVED", status, ::loadApplications) }
+                                    setOnClickListener {
+                                        AlertDialog.Builder(this@MainActivity)
+                                            .setTitle("आवेदन मंजूर करें?")
+                                            .setMessage("मंजूरी के बाद यह खाता सक्रिय हो जाएगा और आवेदक लॉगिन कर सकेगा।")
+                                            .setNegativeButton("वापस", null)
+                                            .setPositiveButton("मंजूर करें") { _, _ ->
+                                                updateApplicantApproval(showSellers, userId, "APPROVED", status, ::loadApplications)
+                                            }
+                                            .show()
+                                    }
                                 }
                                 val reject = Button(this@MainActivity).apply {
                                     text = "अस्वीकार करें"
                                     setTextColor(white)
                                     backgroundTintList = android.content.res.ColorStateList.valueOf(Color.DKGRAY)
-                                    setOnClickListener { updateApplicantApproval(showSellers, userId, "REJECTED", status, ::loadApplications) }
+                                    setOnClickListener {
+                                        AlertDialog.Builder(this@MainActivity)
+                                            .setTitle("आवेदन अस्वीकार करें?")
+                                            .setMessage("यह आवेदन अस्वीकार होगा और खाता लॉगिन नहीं कर सकेगा।")
+                                            .setNegativeButton("वापस", null)
+                                            .setPositiveButton("अस्वीकार करें") { _, _ ->
+                                                updateApplicantApproval(showSellers, userId, "REJECTED", status, ::loadApplications)
+                                            }
+                                            .show()
+                                    }
                                 }
                                 actions.addView(approve, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
                                 actions.addView(reject, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
