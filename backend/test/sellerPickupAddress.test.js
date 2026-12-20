@@ -1,0 +1,73 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const testDirectory = mkdtempSync(join(tmpdir(), "najakat-seller-address-"));
+process.env.NODE_ENV = "test";
+process.env.DATABASE_PATH = join(testDirectory, "seller-address.sqlite");
+process.env.JWT_SECRET = "test-seller-address-secret-that-is-at-least-32-bytes";
+
+const { db, initializeDatabase, closeDatabase } = await import("../src/config/database.js");
+const { default: app } = await import("../src/server.js");
+initializeDatabase();
+
+const server = app.listen(0);
+await new Promise((resolve) => server.once("listening", resolve));
+const baseUrl = `http://127.0.0.1:${server.address().port}`;
+
+async function post(path, body) {
+  return fetch(`${baseUrl}${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+}
+async function patch(path, token, body) {
+  return fetch(`${baseUrl}${path}`, { method: "PATCH", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+}
+async function login(phone, password) { return post("/api/v1/auth/login", { phone, password }); }
+
+test("Seller pickup address changes require Owner re-approval and are audited", async () => {
+  const registration = await post("/api/v1/auth/register-seller", {
+    fullName: "Address Seller", phone: "9110000201", password: "SellerAddress123",
+    businessName: "Home Seller Shop", pickupAddress: "Ward 2, Kasba, Purnia, Bihar", serviceArea: "Kasba, Purnia",
+  });
+  assert.equal(registration.status, 201);
+  const registered = await registration.json();
+  const ownerHash = "unused";
+  const owner = db.prepare("INSERT INTO users (full_name, phone, password_hash, role) VALUES (?, ?, ?, ?)").run("Address Owner", "9110000202", ownerHash, "OWNER");
+  const jwt = await import("jsonwebtoken");
+  const ownerToken = jwt.default.sign({ role: "OWNER" }, process.env.JWT_SECRET, { subject: String(owner.lastInsertRowid), issuer: "najakat-express", audience: "najakat-express-apps", expiresIn: "5m", algorithm: "HS256" });
+  const ownerApproval = await patch(`/api/v1/owner/sellers/${registered.userId}/approval`, ownerToken, { status: "APPROVED" });
+  assert.equal(ownerApproval.status, 200);
+  const sellerLogin = await login("9110000201", "SellerAddress123");
+  assert.equal(sellerLogin.status, 200);
+  const seller = await sellerLogin.json();
+  const headers = { Authorization: `Bearer ${seller.accessToken}` };
+
+  const profile = await fetch(`${baseUrl}/api/v1/seller/profile`, { headers });
+  assert.equal(profile.status, 200);
+  assert.equal((await profile.json()).profile.pickup_address, "Ward 2, Kasba, Purnia, Bihar");
+
+  const invalidArea = await patch("/api/v1/seller/profile/pickup-address", seller.accessToken, { pickupAddress: "New Ward 5, Kasba, Purnia, Bihar", serviceArea: "Baisi, Purnia" });
+  assert.equal(invalidArea.status, 400);
+
+  const changed = await patch("/api/v1/seller/profile/pickup-address", seller.accessToken, { pickupAddress: "House 19, Main Road, Amour, Purnia, Bihar", serviceArea: "Amour, Purnia" });
+  assert.equal(changed.status, 200);
+  const changedBody = await changed.json();
+  assert.equal(changedBody.approvalStatus, "PENDING");
+  assert.equal(changedBody.loginEnabled, false);
+  assert.equal(db.prepare("SELECT is_active FROM users WHERE id = ?").get(registered.userId).is_active, 0);
+  const stored = db.prepare("SELECT pickup_address, service_area, approval_status FROM seller_profiles WHERE user_id = ?").get(registered.userId);
+  assert.deepEqual(stored, { pickup_address: "House 19, Main Road, Amour, Purnia, Bihar", service_area: "Amour, Purnia", approval_status: "PENDING" });
+  assert.equal(db.prepare("SELECT action FROM audit_logs WHERE entity_id = ? AND action = ?").get(String(registered.userId), "SELLER_PICKUP_ADDRESS_CHANGED").action, "SELLER_PICKUP_ADDRESS_CHANGED");
+  assert.equal((await login("9110000201", "SellerAddress123")).status, 401);
+
+  const reapproved = await patch(`/api/v1/owner/sellers/${registered.userId}/approval`, ownerToken, { status: "APPROVED" });
+  assert.equal(reapproved.status, 200);
+  assert.equal((await login("9110000201", "SellerAddress123")).status, 200);
+});
+
+test.after(async () => {
+  await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+  closeDatabase();
+  rmSync(testDirectory, { recursive: true, force: true });
+});
