@@ -1684,6 +1684,80 @@ class MainActivity : Activity() {
                         13, muted, false
                     ).apply { setPadding(0, dp(6), 0, dp(4)) })
                 }
+                if (p.optString("status") == "DELIVERED" &&
+                    p.optString("payment_status") == "PAID") {
+                    card.addView(makeText(
+                        "पार्सल सफलतापूर्वक पहुँचा और भुगतान प्राप्त है। अब वास्तविक तय रकम भरकर Seller/Delivery कमाई दर्ज करें।",
+                        13, muted, false
+                    ).apply { setPadding(0, dp(8), 0, dp(5)) })
+                    val sellerAmount = EditText(this).apply {
+                        hint = if (p.optLong("seller_id") > 0) "Seller की कमाई (₹)" else "Customer booking: Seller कमाई ₹0"
+                        inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+                        setPadding(dp(10), dp(8), dp(10), dp(8))
+                        background = rounded(backgroundColor, 8)
+                        if (p.optLong("seller_id") <= 0) {
+                            setText("0")
+                            isEnabled = false
+                        }
+                    }
+                    val deliveryAmount = EditText(this).apply {
+                        hint = "Delivery Partner की कमाई (₹)"
+                        inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+                        setPadding(dp(10), dp(8), dp(10), dp(8))
+                        background = rounded(backgroundColor, 8)
+                    }
+                    val allocationNote = EditText(this).apply {
+                        hint = "रकम तय करने का कारण / Owner Note"
+                        setPadding(dp(10), dp(8), dp(10), dp(8))
+                        background = rounded(backgroundColor, 8)
+                    }
+                    card.addView(sellerAmount, itemParams())
+                    card.addView(deliveryAmount, itemParams())
+                    card.addView(allocationNote, itemParams())
+                    val allocationStatus = makeText(
+                        "रकम खुद जाँचकर भरें। यह बैंक भुगतान नहीं, केवल Pending Ledger रिकॉर्ड बनाएगा।",
+                        12, muted, false
+                    )
+                    card.addView(allocationStatus)
+                    val allocationButton = Button(this).apply {
+                        text = "कमाई की Pending Entry बनाएँ"
+                        setOnClickListener {
+                            val sellerPaise = sellerAmount.text.toString().trim().toDoubleOrNull()
+                                ?.takeIf { it >= 0 && it <= 1000000 }
+                                ?.let { kotlin.math.round(it * 100).toLong() }
+                            val deliveryPaise = deliveryAmount.text.toString().trim().toDoubleOrNull()
+                                ?.takeIf { it > 0 && it <= 1000000 }
+                                ?.let { kotlin.math.round(it * 100).toLong() }
+                            val note = allocationNote.text.toString().trim()
+                            if (sellerPaise == null || deliveryPaise == null || note.length < 5) {
+                                allocationStatus.text = "Seller/Delivery की रकम और कम से कम 5 अक्षर का कारण भरें।"
+                                return@setOnClickListener
+                            }
+                            isEnabled = false
+                            allocationStatus.text = "कमाई की Entry सुरक्षित हो रही है..."
+                            val body = JSONObject()
+                                .put("sellerEarningPaise", sellerPaise)
+                                .put("deliveryEarningPaise", deliveryPaise)
+                                .put("note", note)
+                            ApiClient.request(
+                                "owner/parcels/${p.optString("tracking_id")}/payout-allocation",
+                                method = "POST", accessToken = accessToken, body = body
+                            ) { result ->
+                                result.fold(
+                                    onSuccess = {
+                                        allocationStatus.text = "Pending कमाई की Entry बन गई। पैसा अभी Transfer नहीं हुआ।"
+                                        reloadParcels?.invoke()
+                                    },
+                                    onFailure = { error ->
+                                        allocationStatus.text = error.message ?: "कमाई की Entry नहीं बनी।"
+                                        isEnabled = true
+                                    }
+                                )
+                            }
+                        }
+                    }
+                    card.addView(allocationButton, itemParams())
+                }
                 page.addView(card, itemParams())
             }
         }
