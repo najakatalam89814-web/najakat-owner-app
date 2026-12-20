@@ -23,6 +23,9 @@ const assignedDeliveryId = Number(db.prepare(
 const otherDeliveryId = Number(db.prepare(
   "INSERT INTO users (full_name, phone, role) VALUES ('Other Delivery', '9110000013', 'DELIVERY')",
 ).run().lastInsertRowid);
+const ownerId = Number(db.prepare(
+  "INSERT INTO users (full_name, phone, role) VALUES ('Hub Owner', '9110000014', 'OWNER')",
+).run().lastInsertRowid);
 
 const parcelId = Number(db.prepare(`
   INSERT INTO parcels (
@@ -41,8 +44,8 @@ const server = app.listen(0);
 await new Promise((resolve) => server.once("listening", resolve));
 const baseUrl = `http://127.0.0.1:${server.address().port}`;
 
-function auth(userId) {
-  const token = jwt.sign({ role: "DELIVERY" }, process.env.JWT_SECRET, {
+function auth(userId, role = "DELIVERY") {
+  const token = jwt.sign({ role }, process.env.JWT_SECRET, {
     subject: String(userId),
     issuer: "najakat-express",
     audience: "najakat-express-apps",
@@ -51,13 +54,26 @@ function auth(userId) {
   });
   return { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
 }
-async function scan(userId, scanType, packageCondition = "GOOD") {
-  return fetch(`${baseUrl}/api/v1/parcels/NRK-2026-000092/hub-scan`, {
+async function scan(userId, scanType, packageCondition = "GOOD", role = "DELIVERY", trackingId = "NRK-2026-000092") {
+  return fetch(`${baseUrl}/api/v1/parcels/${trackingId}/hub-scan`, {
     method: "POST",
-    headers: auth(userId),
+    headers: auth(userId, role),
     body: JSON.stringify({ scanType, hubName: "NAJAKAT EXPRESS Kasba Hub", weightKg: 2.0, packageCondition }),
   });
 }
+
+const ownerParcelId = Number(db.prepare(`
+  INSERT INTO parcels (
+    tracking_id, customer_id, sender_name, sender_phone, pickup_address,
+    receiver_name, receiver_phone, delivery_address, item_category,
+    item_description, weight_kg, quoted_amount_paise, final_amount_paise,
+    payment_method, payment_status, status
+  ) VALUES (
+    'NRK-2026-000093', ?, 'Sender', '9111111115', 'Kasba, Purnia',
+    'Receiver', '9222222225', 'Amour, Purnia', 'STATIONERY',
+    'Owner hub scan test parcel', 3.0, 6000, 6000, 'CASH', 'PAID', 'PICKED_UP'
+  )
+`).run(customerId).lastInsertRowid);
 
 test("only assigned Delivery Partner can receive and dispatch parcel at hub", async () => {
   const denied = await scan(otherDeliveryId, "HUB_RECEIVED");
@@ -76,6 +92,19 @@ test("only assigned Delivery Partner can receive and dispatch parcel at hub", as
 
   assert.equal(db.prepare("SELECT COUNT(*) AS count FROM hub_scans WHERE parcel_id = ?").get(parcelId).count, 2);
   assert.equal(db.prepare("SELECT status FROM parcels WHERE id = ?").get(parcelId).status, "OUT_FOR_DELIVERY");
+});
+
+test("Owner can record hub receipt and dispatch with audit history", async () => {
+  const received = await scan(ownerId, "HUB_RECEIVED", "GOOD", "OWNER", "NRK-2026-000093");
+  assert.equal(received.status, 200);
+  assert.equal((await received.json()).status, "HUB_RECEIVED");
+
+  const dispatched = await scan(ownerId, "HUB_DISPATCHED", "GOOD", "OWNER", "NRK-2026-000093");
+  assert.equal(dispatched.status, 200);
+  assert.equal((await dispatched.json()).status, "OUT_FOR_DELIVERY");
+
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM hub_scans WHERE parcel_id = ?").get(ownerParcelId).count, 2);
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM audit_logs WHERE entity_type = 'PARCEL' AND entity_id = ? AND action IN ('HUB_RECEIVED', 'HUB_DISPATCHED')").get(String(ownerParcelId)).count, 2);
 });
 
 test.after(async () => {
