@@ -363,6 +363,12 @@ class MainActivity : Activity() {
             showOwnerDashboardScreen()
             return
         }
+        if (BuildConfig.APP_ROLE == "owner" && item.title == "Hub Management") {
+            // Hub scans are performed from the live parcel list, where the server
+            // controls which receive/dispatch action is available for each status.
+            showOwnerParcelsScreen()
+            return
+        }
         if (BuildConfig.APP_ROLE == "owner" && item.title == "Parcel Management") {
             showOwnerParcelsScreen()
             return
