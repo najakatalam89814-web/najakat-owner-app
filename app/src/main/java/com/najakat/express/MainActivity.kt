@@ -800,8 +800,8 @@ class MainActivity : Activity() {
         field("senderName", "भेजने वाले का नाम")
         field("senderPhone", "भेजने वाले का मोबाइल नंबर", true)
         field("pickupAddress", "Pickup का पूरा पता")
-        val serviceAreaCodes = listOf("KASBA", "AMOUR", "JALALGARH", "PURNIA")
-        val serviceAreaLabels = listOf("कसबा", "अमौर", "जलालगढ़", "पूर्णिया")
+        val serviceAreaCodes = listOf("", "KASBA", "AMOUR", "JALALGARH", "PURNIA")
+        val serviceAreaLabels = listOf("क्षेत्र चुनें", "कसबा", "अमौर", "जलालगढ़", "पूर्णिया")
         fun addAreaPicker(label: String): Spinner {
             page.addView(makeText(label, 14, navy, true).apply {
                 setPadding(0, dp(10), 0, dp(5))
@@ -877,7 +877,7 @@ class MainActivity : Activity() {
             }
             if (values.values.any { it.isBlank() } || weight == null || weight <= 0.0 ||
                 category.isBlank() || pickupArea.isBlank() || deliveryArea.isBlank() ||
-                !values["pickupPincode"].orEmpty().matches(Regex("^854\\d{3}$")) ||
+                !values["pickupPincode"].orEmpty().matches(Regex("^\\d{6}$")) ||
                 !values["deliveryPincode"].orEmpty().matches(Regex("^854\\d{3}$")) || payment.isBlank()) {
                 status.text = "सभी जानकारी भरें और सामान की श्रेणी तथा भुगतान का तरीका चुनें।"
                 return@setOnClickListener
