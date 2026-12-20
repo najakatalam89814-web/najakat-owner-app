@@ -341,6 +341,10 @@ class MainActivity : Activity() {
             showSellerTutorScreen()
             return
         }
+        if (BuildConfig.APP_ROLE == "seller" && item.title == "Packing & Weight") {
+            showSellerPackingScreen()
+            return
+        }
         if (BuildConfig.APP_ROLE == "delivery" &&
             item.title in setOf(
                 "My Delivery Tasks",
@@ -508,6 +512,76 @@ class MainActivity : Activity() {
             text = "मुख्य पेज पर वापस जाएँ"
             setOnClickListener { showHome() }
         }
+        page.addView(back, itemParams())
+        setContentView(scroll)
+    }
+
+    private fun showSellerPackingScreen() {
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(backgroundColor)
+            isFillViewport = true
+        }
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(22), dp(20), dp(30))
+        }
+        scroll.addView(page)
+        addHeader(page, "Packing & Weight")
+        page.addView(makeText("पार्सल को Pickup से पहले सुरक्षित तैयार करें।", 16, navy, true))
+        page.addView(makeText("Packing checklist", 14, muted, false).apply { setPadding(0, dp(8), 0, dp(10)) })
+        val checks = listOf(
+            "सही सामान और मात्रा की जाँच करें।",
+            "नाजुक सामान को cushioning दें।",
+            "मजबूत डिब्बा या सुरक्षित पैकिंग इस्तेमाल करें।",
+            "पैकेट अच्छी तरह बंद करें; रिसाव न हो।",
+            "ग्राहक और pickup जानकारी सही रखें।",
+            "प्रतिबंधित या जल्दी खराब होने वाला सामान न भेजें।"
+        )
+        checks.forEach { label ->
+            val check = android.widget.CheckBox(this).apply {
+                text = label
+                textSize = 14f
+                setTextColor(navy)
+                setPadding(dp(4), dp(5), dp(4), dp(5))
+            }
+            page.addView(check, itemParams())
+        }
+        page.addView(makeText("वजन रिकॉर्ड", 17, navy, true).apply { setPadding(0, dp(18), 0, dp(8)) })
+        val weightInput = EditText(this).apply {
+            hint = "वास्तविक वजन किलो में (जैसे 2.5)"
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            background = rounded(white, 10)
+        }
+        page.addView(weightInput, itemParams())
+        val dimensions = listOf(
+            EditText(this).apply { hint = "लंबाई (cm)"; inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL },
+            EditText(this).apply { hint = "चौड़ाई (cm)"; inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL },
+            EditText(this).apply { hint = "ऊँचाई (cm)"; inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL }
+        )
+        dimensions.forEach { input ->
+            input.setPadding(dp(12), dp(12), dp(12), dp(12))
+            input.background = rounded(white, 10)
+            page.addView(input, itemParams())
+        }
+        val result = makeText("माप भरकर जाँच करें।", 14, muted, false).apply { setPadding(0, dp(10), 0, dp(10)) }
+        val calculate = Button(this).apply {
+            text = "वजन और पैकिंग जाँचें"
+            setOnClickListener {
+                val weight = weightInput.text.toString().trim().toDoubleOrNull()
+                val sizes = dimensions.map { it.text.toString().trim().toDoubleOrNull() }
+                if (weight == null || weight <= 0.0 || sizes.any { it == null || it <= 0.0 }) {
+                    result.text = "वास्तविक वजन और तीनों माप सही भरें।"
+                } else {
+                    val volume = (sizes[0]!! * sizes[1]!! * sizes[2]!!) / 1000000.0
+                    result.text = "वास्तविक वजन: %.2f kg\nपैकिंग का आयतन: %.4f m³\nयह केवल रिकॉर्ड-जाँच है; अंतिम chargeable weight हब पर NAJAKAT EXPRESS की जाँच के बाद तय होगा।".format(weight, volume)
+                }
+            }
+        }
+        page.addView(calculate, itemParams())
+        page.addView(result)
+        page.addView(makeText("महत्वपूर्ण: यह स्क्रीन वजन/माप का स्थानीय हिसाब दिखाती है, अभी सर्वर पर वजन सेव नहीं करती और कोई अतिरिक्त शुल्क तय नहीं करती। बुकिंग में दर्ज वजन तथा हब पर सत्यापित वजन में अंतर हो तो Owner की पुष्टि जरूरी होगी।", 13, muted, false).apply { setPadding(0, dp(14), 0, dp(14)) })
+        val back = Button(this).apply { text = "मुख्य पेज पर वापस जाएँ"; setOnClickListener { showHome() } }
         page.addView(back, itemParams())
         setContentView(scroll)
     }
