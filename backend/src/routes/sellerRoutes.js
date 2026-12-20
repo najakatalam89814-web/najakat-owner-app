@@ -51,4 +51,97 @@ router.patch("/profile/pickup-address", requireAuth, allowRoles(USER_ROLES.SELLE
   });
 });
 
+
+
+const packingChecklistSchema = z.object({
+  itemAndQuantityChecked: z.literal(true),
+  fragileItemCushioned: z.literal(true),
+  securePackagingUsed: z.literal(true),
+  packageSealedAndNoLeak: z.literal(true),
+  customerAndPickupDetailsChecked: z.literal(true),
+  restrictedAndPerishableItemsExcluded: z.literal(true),
+}).strict();
+
+const packingSchema = z.object({
+  actualWeightKg: z.number().positive().max(1000),
+  lengthCm: z.number().positive().max(2000),
+  widthCm: z.number().positive().max(2000),
+  heightCm: z.number().positive().max(2000),
+  checklist: packingChecklistSchema,
+}).strict();
+
+router.put("/parcels/:trackingId/packing", requireAuth, allowRoles(USER_ROLES.SELLER), (req, res) => {
+  const trackingId = req.params.trackingId;
+  if (!/^NRK-\\d{4}-\\d{6}$/.test(trackingId)) {
+    return res.status(HTTP_STATUS.BAD_REQUEST).json({ success: false, message: "Enter a valid NRK tracking ID." });
+  }
+  const parsed = packingSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(HTTP_STATUS.BAD_REQUEST).json({
+      success: false,
+      message: "Complete all six packing checks and enter valid weight and dimensions.",
+      errors: parsed.error.issues.map(({ path, message }) => ({ field: path.join("."), message })),
+    });
+  }
+
+  const seller = db.prepare(
+    "SELECT u.id, sp.approval_status FROM users u JOIN seller_profiles sp ON sp.user_id = u.id WHERE u.id = ? AND u.role = 'SELLER' AND u.is_active = 1",
+  ).get(req.auth.userId);
+  if (!seller || seller.approval_status !== "APPROVED") {
+    return res.status(HTTP_STATUS.FORBIDDEN).json({ success: false, message: "An active Owner-approved Seller account is required." });
+  }
+
+  const parcel = db.prepare(
+    "SELECT id, weight_kg, status FROM parcels WHERE tracking_id = ? AND seller_id = ?",
+  ).get(trackingId, seller.id);
+  if (!parcel) {
+    return res.status(HTTP_STATUS.NOT_FOUND).json({ success: false, message: "Seller parcel not found." });
+  }
+  if (!["QUOTE_PENDING", "BOOKED"].includes(parcel.status)) {
+    return res.status(HTTP_STATUS.CONFLICT).json({ success: false, message: "Packing details can only be saved before pickup is assigned." });
+  }
+
+  const data = parsed.data;
+  const requiresOwnerReview = Math.abs(data.actualWeightKg - parcel.weight_kg) > 0.01;
+  const save = db.transaction(() => {
+    db.prepare(`
+      INSERT INTO seller_packing_records (
+        parcel_id, seller_id, actual_weight_kg, length_cm, width_cm, height_cm, checklist_json
+      ) VALUES (?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(parcel_id) DO UPDATE SET
+        actual_weight_kg = excluded.actual_weight_kg,
+        length_cm = excluded.length_cm,
+        width_cm = excluded.width_cm,
+        height_cm = excluded.height_cm,
+        checklist_json = excluded.checklist_json,
+        updated_at = datetime('now')
+    `).run(parcel.id, seller.id, data.actualWeightKg, data.lengthCm, data.widthCm, data.heightCm, JSON.stringify(data.checklist));
+
+    db.prepare(
+      "INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details_json, ip_address) VALUES (?, 'SELLER_PACKING_RECORD_SAVED', 'PARCEL', ?, ?, ?)",
+    ).run(seller.id, String(parcel.id), JSON.stringify({
+      trackingId,
+      actualWeightKg: data.actualWeightKg,
+      bookedWeightKg: parcel.weight_kg,
+      lengthCm: data.lengthCm,
+      widthCm: data.widthCm,
+      heightCm: data.heightCm,
+      requiresOwnerReview,
+      pricingChanged: false,
+    }), req.ip);
+  });
+  save();
+
+  return res.status(HTTP_STATUS.OK).json({
+    success: true,
+    saved: true,
+    trackingId,
+    requiresOwnerReview,
+    pricingChanged: false,
+    message: requiresOwnerReview
+      ? "Packing record saved. Weight differs from booking; Owner review is required. No price or booked weight was changed."
+      : "Packing record saved. No price or booked weight was changed.",
+  });
+});
+
 export default router;
