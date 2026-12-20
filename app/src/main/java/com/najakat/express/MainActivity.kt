@@ -386,6 +386,10 @@ class MainActivity : Activity() {
             showOwnerParcelsScreen()
             return
         }
+        if (BuildConfig.APP_ROLE == "owner" && item.title == "Hub Management") {
+            showOwnerParcelsScreen()
+            return
+        }
         if (BuildConfig.APP_ROLE == "owner" && item.title == "Approved Delivery Partners") {
             showOwnerDeliveryPartnersScreen()
             return
@@ -1739,6 +1743,66 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun showOwnerHubScanDialog(
+        trackingId: String,
+        currentStatus: String,
+        refresh: (() -> Unit)?
+    ) {
+        val weightInput = EditText(this).apply {
+            hint = "वास्तविक वजन (kg)"
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
+        }
+        var condition = "GOOD"
+        val choices = arrayOf("सही पैकेज (GOOD)", "क्षतिग्रस्त (DAMAGED)", "दोबारा पैक करना जरूरी (REPACK_REQUIRED)")
+        val layout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), dp(8))
+            addView(makeText("पार्सल का वास्तविक वजन दर्ज करें।", 14, navy, true))
+            addView(weightInput, itemParams())
+        }
+        AlertDialog.Builder(this)
+            .setTitle(if (currentStatus == "PICKED_UP") "हब पर पार्सल प्राप्ति" else "हब से पार्सल रवाना करें")
+            .setView(layout)
+            .setSingleChoiceItems(choices, 0) { _, which ->
+                condition = listOf("GOOD", "DAMAGED", "REPACK_REQUIRED")[which]
+            }
+            .setNegativeButton("रद्द करें", null)
+            .setPositiveButton("रिकॉर्ड सेव करें") { _, _ ->
+                val weight = weightInput.text.toString().trim().toDoubleOrNull()
+                if (weight == null || weight <= 0 || weight > 1000) {
+                    showMessage("वास्तविक वजन 0 से अधिक और 1000 kg तक दर्ज करें।")
+                    return@setPositiveButton
+                }
+                val scanType = if (currentStatus == "PICKED_UP") "HUB_RECEIVED" else "HUB_DISPATCHED"
+                if (scanType == "HUB_DISPATCHED" && condition != "GOOD") {
+                    showMessage("क्षतिग्रस्त या दोबारा पैक होने वाले पार्सल को Delivery के लिए रवाना नहीं किया जा सकता।")
+                    return@setPositiveButton
+                }
+                val body = JSONObject()
+                    .put("scanType", scanType)
+                    .put("hubName", "NAJAKAT EXPRESS HUB")
+                    .put("weightKg", weight)
+                    .put("packageCondition", condition)
+                ApiClient.request(
+                    "parcels/$trackingId/hub-scan",
+                    method = "POST",
+                    accessToken = accessToken,
+                    body = body
+                ) { result ->
+                    result.fold(
+                        onSuccess = {
+                            showMessage(if (scanType == "HUB_RECEIVED") "हब पर प्राप्ति दर्ज हो गई।" else "पार्सल Delivery के लिए रवाना दर्ज हो गया।")
+                            refresh?.invoke()
+                        },
+                        onFailure = { error ->
+                            showMessage(error.message ?: "हब स्कैन सेव नहीं हुआ।")
+                        }
+                    )
+                }
+            }
+            .show()
+    }
+
     private fun showOwnerParcelsScreen() {
         val scroll = ScrollView(this).apply { setBackgroundColor(backgroundColor); isFillViewport = true }
         val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(22), dp(20), dp(30)) }
@@ -1786,6 +1850,19 @@ class MainActivity : Activity() {
                     "स्थिति: ${p.optString("status")}\nभुगतान: ${p.optString("payment_status")} (${p.optString("payment_method")})\nअंतिम कीमत: ₹${p.optLong("final_amount_paise") / 100.0}\nश्रेणी: ${p.optString("item_category")}\nवजन: ${p.optDouble("weight_kg")} kg",
                     14, muted, false
                 ).apply { setPadding(0, dp(7), 0, dp(8)) })
+                if (p.optString("status") in setOf("PICKED_UP", "HUB_RECEIVED")) {
+                    val scanButton = Button(this).apply {
+                        text = if (p.optString("status") == "PICKED_UP") "हब पर पार्सल प्राप्त करें" else "हब से Delivery के लिए भेजें"
+                        setOnClickListener {
+                            showOwnerHubScanDialog(
+                                p.optString("tracking_id"),
+                                p.optString("status"),
+                                reloadParcels
+                            )
+                        }
+                    }
+                    card.addView(scanButton, itemParams())
+                }
                 if (p.optString("payment_status") == "PENDING" &&
                     p.optString("payment_method") == "CASH" &&
                     p.optLong("final_amount_paise") > 0 &&
