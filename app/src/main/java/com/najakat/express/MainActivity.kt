@@ -327,7 +327,16 @@ class MainActivity : Activity() {
             showSellerPaymentsScreen()
             return
         }
-        if (BuildConfig.APP_ROLE == "delivery" && item.title == "My Delivery Tasks") {
+        if (BuildConfig.APP_ROLE == "delivery" &&
+            item.title in setOf(
+                "My Delivery Tasks",
+                "Pickup Verification",
+                "Hub Scanning",
+                "Delivery Verification",
+                "Delivery History"
+            )) {
+            // Keep all delivery actions in one live task list. Available actions are
+            // determined by each parcel's server-controlled status.
             showDeliveryTasks()
             return
         }
