@@ -2,31 +2,48 @@
 
 Audit date: 2026-12-20
 Branch: work/owner-delivery-finance-operations
+Verified implementation through commit a44f89c7b04784a811307af82f198ae410e97360.
 
 ## Current verified screen routing
 
-The four app flavors share MainActivity.kt and select role-specific menus using BuildConfig.APP_ROLE. Current live routing includes:
+The four app flavors share MainActivity.kt and select role-specific menus using BuildConfig.APP_ROLE.
 
 - Customer: parcel booking, parcel tracking, authenticated booking/payment/status list.
-- Seller: parcel booking, parcel tracking, own parcel list, seller payment view, offline written Seller Tutor, authenticated Pickup Address profile screen, local Packing & Weight checklist and dimension calculator.
+- Seller: parcel booking, parcel tracking, own parcel list, seller payment view, offline written Seller Tutor, authenticated Pickup Address profile screen, server-persisted Packing & Weight record submission.
 - Delivery: assigned delivery tasks, pickup/hub/delivery actions from the task list, delivery history, earnings.
-- Owner: dashboard, parcel management, seller/delivery approval, approved delivery partner directory, delivery OTP issue, pricing, payout review. Hub Management currently opens the Owner parcel list, where hub receipt/dispatch actions are available for eligible parcel statuses.
+- Owner: dashboard, parcel management, seller/delivery approval, approved delivery partner directory, delivery OTP issue, pricing, payout review, Owner Hub scan actions, and Packing Weight Review.
+
+## Verified Seller packing workflow
+
+- Seller selects one of their own existing parcels and submits actual packed weight, dimensions, and checklist confirmations to the authenticated Seller packing endpoint.
+- Backend validates ownership and permitted parcel state, persists the record, and resets any previous Owner review to PENDING when Seller updates it.
+- A booked-versus-actual weight difference is flagged for Owner review. Seller submission does not silently change the booked parcel weight or customer price.
+- Owner has a dedicated Packing Weight Review screen. It lists pending packing discrepancies and allows an Owner to mark a record REVIEWED or RECHECK_REQUIRED with a required note.
+- Owner review is audit logged. The review action does not itself change parcel weight, price, or parcel status.
+- Backend tests cover Owner-only access, review decision, audit event, and safeguards against price/weight changes.
 
 ## Remaining functional gaps
 
-- Seller Packing & Weight is not server-persisted. The checklist and dimensions are local UI state; the displayed weight/volume are informational only. No server-side parcel weight update or additional charge is made from this screen. The checklist must be completed before the local calculation can run.
-- Owner Hub Management does not yet have a dedicated hub screen; it reuses Owner Parcel Management and exposes the verified hub scan actions there.
+- Owner Hub Management does not yet have a dedicated hub screen; it reuses Owner Parcel Management and exposes server-validated hub receipt/dispatch actions for eligible parcel statuses.
 - Owner AI Manager remains informational only. No voice assistant, AI action execution, or owner audit conversation workflow is integrated.
 - Customer Help & Support, Seller Help & Support, and Delivery Help & Support remain informational pages. No support case endpoint or live helpline is integrated.
 - Seller Tutor is an offline written lesson screen, not a voice tutor or AI tutor.
 - Seller Pickup Address is connected to authenticated GET/PATCH backend endpoints. Changing an address or service area moves the Seller profile to PENDING, disables Seller login, and requires Owner re-approval.
+- A damaged or repack-required parcel received at the hub remains held; no approved repair/reinspection workflow is implemented. It must not be dispatched by simply changing the condition.
 
 ## Next implementation order
 
-1. Server-persisted Seller packing record: create a separate authenticated Seller-owned packing record linked to an existing parcel; validate dimensions and weight; restrict edits to safe pre-pickup statuses; audit every accepted update. Do not silently change a customer quote or payment amount. Any verified weight difference must enter Owner review before repricing.
-2. Dedicated Owner Hub Management screen: keep the existing server-side hub scan validation, damaged/repack hold, and audit trail; do not allow a damaged parcel to dispatch.
-3. Help & Support: implement only after an authenticated support endpoint, case status, and Owner review workflow exist. Do not invent a phone number or claim live support.
-4. Owner AI Manager: keep Owner-only and informational until a real, audited AI action service with explicit confirmation is integrated.
+1. Dedicated Owner Hub Management screen: expose hub receipt/dispatch and scan history clearly; retain backend state validation, damaged/repack hold, and audit trail.
+2. Help & Support: implement only after an authenticated support endpoint, case status, and Owner review workflow exist. Do not invent a phone number or claim live support.
+3. Owner AI Manager: keep Owner-only and informational until a real, audited AI action service with explicit confirmation is integrated.
+4. Review end-to-end Seller packing and Owner discrepancy handling on a test backend, including stale/repeated submissions and parcel state transitions.
+
+## Latest CI verification
+
+GitHub Actions run [50654338671](https://github.com/najakatalam89814-web/najakat-owner-app/actions/runs/50654338671), for commit a44f89c7b04784a811307af82f198ae410e97360, completed successfully:
+- Backend tests: success.
+- Android build: success for Owner, Seller, Customer, and Delivery Debug variants.
+- The workflow produced and uploaded the four-app test artifact with a manifest and SHA-256 file. The artifact still needs download and local checksum verification before sharing as a verified download.
 
 ## Release safety
 
