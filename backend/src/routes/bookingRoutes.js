@@ -21,7 +21,7 @@ const allowedCategories = [
 const phoneSchema = z.string().regex(/^[6-9]\\d{9}$/);
 const SERVICE_AREAS = ["KASBA", "AMOUR", "JALALGARH", "PURNIA"];
 const areaSchema = z.enum(SERVICE_AREAS);
-const pinCodeSchema = z.string().regex(/^854[0-9]{3}$/, "Only Purnia-area PIN codes beginning with 854 are accepted.");
+const pinCodeSchema = z.string().regex(/^[0-9]{6}$/, "Enter a valid six-digit Indian PIN code.");
 const bookingSchema = z.object({
   senderName: z.string().trim().min(2).max(100),
   senderPhone: phoneSchema,
