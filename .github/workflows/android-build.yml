@@ -85,7 +85,7 @@ jobs:
             echo "Type: Debug/Test APK (not production-signed)"
             echo "Expected apps: Owner, Customer, Seller, Delivery"
             echo
-            printf '%s\\n' "${apks[@]}"
+            printf '%s\n' "${apks[@]}"
           } > "$apk_dir/TEST-INFO.txt"
           (cd "$apk_dir" && sha256sum $(find . -type f -name '*.apk' -print | sort)) > "$apk_dir/SHA256SUMS.txt"
 
