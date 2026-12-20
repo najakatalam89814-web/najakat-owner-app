@@ -1743,6 +1743,13 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun showMessage(message: String) {
+        AlertDialog.Builder(this)
+            .setMessage(message)
+            .setPositiveButton("ठीक है", null)
+            .show()
+    }
+
     private fun showOwnerHubScanDialog(
         trackingId: String,
         currentStatus: String,
@@ -1753,19 +1760,31 @@ class MainActivity : Activity() {
             inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
         }
         var condition = "GOOD"
-        val choices = arrayOf("सही पैकेज (GOOD)", "क्षतिग्रस्त (DAMAGED)", "दोबारा पैक करना जरूरी (REPACK_REQUIRED)")
+        val conditionGroup = android.widget.RadioGroup(this).apply {
+            orientation = android.widget.RadioGroup.VERTICAL
+            listOf(
+                "सही पैकेज (GOOD)" to "GOOD",
+                "क्षतिग्रस्त (DAMAGED)" to "DAMAGED",
+                "दोबारा पैक करना जरूरी (REPACK_REQUIRED)" to "REPACK_REQUIRED"
+            ).forEach { (label, value) ->
+                addView(android.widget.RadioButton(this@MainActivity).apply {
+                    text = label
+                    isChecked = value == "GOOD"
+                    setOnCheckedChangeListener { _, checked -> if (checked) condition = value }
+                })
+            }
+        }
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(8), dp(20), dp(8))
             addView(makeText("पार्सल का वास्तविक वजन दर्ज करें।", 14, navy, true))
             addView(weightInput, itemParams())
+            addView(makeText("पैकेज की स्थिति चुनें।", 14, navy, true))
+            addView(conditionGroup, itemParams())
         }
         AlertDialog.Builder(this)
             .setTitle(if (currentStatus == "PICKED_UP") "हब पर पार्सल प्राप्ति" else "हब से पार्सल रवाना करें")
             .setView(layout)
-            .setSingleChoiceItems(choices, 0) { _, which ->
-                condition = listOf("GOOD", "DAMAGED", "REPACK_REQUIRED")[which]
-            }
             .setNegativeButton("रद्द करें", null)
             .setPositiveButton("रिकॉर्ड सेव करें") { _, _ ->
                 val weight = weightInput.text.toString().trim().toDoubleOrNull()
