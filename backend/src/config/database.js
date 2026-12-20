@@ -212,6 +212,16 @@ export function initializeDatabase() {
       ON audit_logs(actor_user_id, created_at DESC);
   `);
 
+  // Additive migration: existing SQLite installations receive these columns safely.
+  const parcelColumns = new Set(
+    db.prepare("PRAGMA table_info(parcels)").all().map((column) => column.name),
+  );
+  for (const column of ["pickup_area", "pickup_pincode", "delivery_area", "delivery_pincode"]) {
+    if (!parcelColumns.has(column)) {
+      db.exec(`ALTER TABLE parcels ADD COLUMN ${column} TEXT`);
+    }
+  }
+
   return db;
 }
 
