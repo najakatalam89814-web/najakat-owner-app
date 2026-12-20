@@ -1,0 +1,134 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import jwt from "jsonwebtoken";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const testDirectory = mkdtempSync(join(tmpdir(), "najakat-payout-allocation-"));
+process.env.NODE_ENV = "test";
+process.env.DATABASE_PATH = join(testDirectory, "payout.sqlite");
+process.env.JWT_SECRET = "test-payout-allocation-secret-at-least-32-characters";
+
+const { db, initializeDatabase, closeDatabase } = await import("../src/config/database.js");
+const { default: app } = await import("../src/server.js");
+initializeDatabase();
+
+const ownerId = Number(db.prepare(
+  "INSERT INTO users (full_name, phone, role) VALUES ('Payout Owner', '9110000701', 'OWNER')",
+).run().lastInsertRowid);
+const sellerId = Number(db.prepare(
+  "INSERT INTO users (full_name, phone, role) VALUES ('Payout Seller', '9110000702', 'SELLER')",
+).run().lastInsertRowid);
+const deliveryId = Number(db.prepare(
+  "INSERT INTO users (full_name, phone, role) VALUES ('Payout Delivery', '9110000703', 'DELIVERY')",
+).run().lastInsertRowid);
+const customerId = Number(db.prepare(
+  "INSERT INTO users (full_name, phone, role) VALUES ('Payout Customer', '9110000704', 'CUSTOMER')",
+).run().lastInsertRowid);
+
+const server = app.listen(0);
+await new Promise((resolve) => server.once("listening", resolve));
+const baseUrl = `http://127.0.0.1:${server.address().port}`;
+
+function tokenFor(userId, role) {
+  return jwt.sign({ role }, process.env.JWT_SECRET, {
+    subject: String(userId), issuer: "najakat-express",
+    audience: "najakat-express-apps", expiresIn: "5m", algorithm: "HS256",
+  });
+}
+
+function createParcel({ trackingId, seller = true, status = "DELIVERED", paymentStatus = "PAID" }) {
+  return Number(db.prepare(`
+    INSERT INTO parcels (
+      tracking_id, customer_id, seller_id, delivery_partner_id, sender_name, sender_phone,
+      pickup_address, receiver_name, receiver_phone, delivery_address, item_category,
+      item_description, weight_kg, quoted_amount_paise, final_amount_paise,
+      payment_method, payment_status, status, delivered_at
+    ) VALUES (?, ?, ?, ?, 'Sender', '9110000101', 'Pickup address Kasba Purnia',
+      'Receiver', '9110000102', 'Delivery address Amour Purnia', 'STATIONERY',
+      'Parcel contents', 2, 10000, 10000, 'CASH', ?, ?, datetime('now'))
+  `).run(trackingId, customerId, seller ? sellerId : null, deliveryId, paymentStatus, status).lastInsertRowid);
+}
+
+async function allocate(trackingId, body, role = "OWNER", userId = ownerId) {
+  return fetch(`${baseUrl}/api/v1/owner/parcels/${trackingId}/payout-allocation`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${tokenFor(userId, role)}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(body),
+  });
+}
+
+test("Owner can record pending payout amounts only after paid delivery, without duplicates", async () => {
+  const trackingId = "NRK-2026-000701";
+  createParcel({ trackingId });
+
+  const notOwner = await allocate(trackingId, {
+    sellerEarningPaise: 3000, deliveryEarningPaise: 2000, note: "Owner verified allocation",
+  }, "SELLER", sellerId);
+  assert.equal(notOwner.status, 403);
+
+  const excessive = await allocate(trackingId, {
+    sellerEarningPaise: 9000, deliveryEarningPaise: 2000, note: "Amounts exceed collection",
+  });
+  assert.equal(excessive.status, 400);
+
+  const response = await allocate(trackingId, {
+    sellerEarningPaise: 3000, deliveryEarningPaise: 2000, note: "Owner verified allocation",
+  });
+  const body = await response.json();
+  assert.equal(response.status, 201);
+  assert.equal(body.success, true);
+  assert.equal(body.entries.length, 2);
+  assert.ok(body.entries.every((entry) => entry.amountPaise > 0));
+
+  const rows = db.prepare(
+    "SELECT user_id, entry_type, amount_paise, status FROM payout_ledger WHERE parcel_id = (SELECT id FROM parcels WHERE tracking_id = ?)",
+  ).all(trackingId);
+  assert.equal(rows.length, 2);
+  assert.equal(rows.find((row) => row.entry_type === "SELLER_EARNING").amount_paise, 3000);
+  assert.equal(rows.find((row) => row.entry_type === "DELIVERY_EARNING").amount_paise, 2000);
+  assert.ok(rows.every((row) => row.status === "PENDING"));
+
+  const duplicate = await allocate(trackingId, {
+    sellerEarningPaise: 3000, deliveryEarningPaise: 2000, note: "Duplicate allocation attempt",
+  });
+  assert.equal(duplicate.status, 409);
+});
+
+test("Owner cannot allocate payouts for unpaid or undelivered parcels", async () => {
+  const unpaidTracking = "NRK-2026-000702";
+  createParcel({ trackingId: unpaidTracking, paymentStatus: "PENDING" });
+  const unpaid = await allocate(unpaidTracking, {
+    sellerEarningPaise: 1000, deliveryEarningPaise: 1000, note: "Must remain blocked",
+  });
+  assert.equal(unpaid.status, 409);
+
+  const undeliveredTracking = "NRK-2026-000703";
+  createParcel({ trackingId: undeliveredTracking, status: "OUT_FOR_DELIVERY" });
+  const undelivered = await allocate(undeliveredTracking, {
+    sellerEarningPaise: 1000, deliveryEarningPaise: 1000, note: "Must remain blocked",
+  });
+  assert.equal(undelivered.status, 409);
+});
+
+test("Customer-originated parcel records Delivery earning without inventing Seller earning", async () => {
+  const trackingId = "NRK-2026-000704";
+  createParcel({ trackingId, seller: false });
+  const response = await allocate(trackingId, {
+    sellerEarningPaise: 0, deliveryEarningPaise: 1500, note: "Delivery amount confirmed by Owner",
+  });
+  const body = await response.json();
+  assert.equal(response.status, 201);
+  assert.equal(body.entries.length, 1);
+  assert.equal(body.entries[0].entryType, "DELIVERY_EARNING");
+});
+ 
+test.after(() => {
+  server.close();
+  closeDatabase();
+  rmSync(testDirectory, { recursive: true, force: true });
+});
