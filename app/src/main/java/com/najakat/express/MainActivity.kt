@@ -41,7 +41,8 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         window.statusBarColor = navy
         window.navigationBarColor = navy
-        showLoginScreen()
+        accessToken = SessionStore.read(this)
+        if (accessToken.isNullOrBlank()) showLoginScreen() else showHome()
     }
 
     private fun getMenu(role: String): List<MenuItem> {
@@ -302,6 +303,7 @@ class MainActivity : Activity() {
             backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
             setOnClickListener {
                 accessToken = null
+                SessionStore.clear(this@MainActivity)
                 showLoginScreen()
             }
         }
@@ -596,7 +598,13 @@ class MainActivity : Activity() {
                                 if (accessToken == null) {
                                     status.text = "लॉगिन टोकन नहीं मिला। दोबारा प्रयास करें।"
                                 } else {
-                                    showHome()
+                                    try {
+                                        SessionStore.save(this@MainActivity, accessToken!!)
+                                        showHome()
+                                    } catch (_: Exception) {
+                                        accessToken = null
+                                        status.text = "सुरक्षित लॉगिन सहेजा नहीं जा सका। कृपया दोबारा प्रयास करें।"
+                                    }
                                 }
                             }
                         }
