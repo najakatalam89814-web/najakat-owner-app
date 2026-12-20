@@ -47,6 +47,13 @@ test("Seller pickup address changes require Owner re-approval and are audited", 
   assert.equal(profile.status, 200);
   assert.equal((await profile.json()).profile.pickup_address, "Ward 2, Kasba, Purnia, Bihar");
 
+  const unchanged = await patch("/api/v1/seller/profile/pickup-address", seller.accessToken, {
+    pickupAddress: "Ward 2, Kasba, Purnia, Bihar", serviceArea: "Kasba, Purnia",
+  });
+  assert.equal(unchanged.status, 200);
+  assert.equal((await unchanged.json()).changed, false);
+  assert.equal(db.prepare("SELECT is_active FROM users WHERE id = ?").get(registered.userId).is_active, 1);
+
   const invalidArea = await patch("/api/v1/seller/profile/pickup-address", seller.accessToken, { pickupAddress: "New Ward 5, Kasba, Purnia, Bihar", serviceArea: "Baisi, Purnia" });
   assert.equal(invalidArea.status, 400);
 
@@ -59,6 +66,17 @@ test("Seller pickup address changes require Owner re-approval and are audited", 
   const stored = db.prepare("SELECT pickup_address, service_area, approval_status FROM seller_profiles WHERE user_id = ?").get(registered.userId);
   assert.deepEqual(stored, { pickup_address: "House 19, Main Road, Amour, Purnia, Bihar", service_area: "Amour, Purnia", approval_status: "PENDING" });
   assert.equal(db.prepare("SELECT action FROM audit_logs WHERE entity_id = ? AND action = ?").get(String(registered.userId), "SELLER_PICKUP_ADDRESS_CHANGED").action, "SELLER_PICKUP_ADDRESS_CHANGED");
+
+  const pendingApprovals = await fetch(`${baseUrl}/api/v1/owner/approvals?status=PENDING&limit=100&offset=0`, {
+    headers: { Authorization: `Bearer ${ownerToken}` },
+  });
+  assert.equal(pendingApprovals.status, 200);
+  const pendingBody = await pendingApprovals.json();
+  const pendingSeller = pendingBody.sellers.find((item) => item.user_id === registered.userId);
+  assert.ok(pendingSeller, "changed Seller must appear in Owner pending approvals");
+  assert.equal(pendingSeller.pickup_address, "House 19, Main Road, Amour, Purnia, Bihar");
+  assert.equal(pendingSeller.service_area, "Amour, Purnia");
+
   assert.equal((await login("9110000201", "SellerAddress123")).status, 401);
 
   const reapproved = await patch(`/api/v1/owner/sellers/${registered.userId}/approval`, ownerToken, { status: "APPROVED" });
