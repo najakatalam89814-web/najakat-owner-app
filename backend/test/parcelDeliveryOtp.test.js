@@ -73,6 +73,50 @@ test("only Owner can issue an OTP and plaintext is not stored", async () => {
   globalThis.issuedOtpForTest = body.otp;
 });
 
+test("expired OTP is rejected, five incorrect attempts lock it, and Owner can reissue", async () => {
+  db.prepare("UPDATE delivery_otp_challenges SET expires_at = datetime('now', '-1 minute') WHERE parcel_id = ?")
+    .run(parcelId);
+
+  const expired = await fetch(`${baseUrl}/api/v1/parcels/NRK-2026-000091/delivery-confirmation`, {
+    method: "POST",
+    headers: { ...auth(deliveryId, "DELIVERY"), "Content-Type": "application/json" },
+    body: JSON.stringify({ otp: globalThis.issuedOtpForTest }),
+  });
+  assert.equal(expired.status, 409);
+
+  const reissued = await fetch(`${baseUrl}/api/v1/parcels/NRK-2026-000091/delivery-otp`, {
+    method: "POST",
+    headers: auth(ownerId, "OWNER"),
+  });
+  const reissuedBody = await reissued.json();
+  assert.equal(reissued.status, 200);
+
+  const wrongOtp = reissuedBody.otp === "000000" ? "000001" : "000000";
+  for (let attempt = 1; attempt <= 5; attempt += 1) {
+    const response = await fetch(`${baseUrl}/api/v1/parcels/NRK-2026-000091/delivery-confirmation`, {
+      method: "POST",
+      headers: { ...auth(deliveryId, "DELIVERY"), "Content-Type": "application/json" },
+      body: JSON.stringify({ otp: wrongOtp }),
+    });
+    assert.equal(response.status, attempt === 5 ? 429 : 400);
+  }
+
+  const locked = await fetch(`${baseUrl}/api/v1/parcels/NRK-2026-000091/delivery-confirmation`, {
+    method: "POST",
+    headers: { ...auth(deliveryId, "DELIVERY"), "Content-Type": "application/json" },
+    body: JSON.stringify({ otp: reissuedBody.otp }),
+  });
+  assert.equal(locked.status, 409);
+
+  const fresh = await fetch(`${baseUrl}/api/v1/parcels/NRK-2026-000091/delivery-otp`, {
+    method: "POST",
+    headers: auth(ownerId, "OWNER"),
+  });
+  const freshBody = await fresh.json();
+  assert.equal(fresh.status, 200);
+  globalThis.issuedOtpForTest = freshBody.otp;
+});
+
 test("assigned Delivery Partner must enter correct OTP; success is single-use", async () => {
   const wrong = await fetch(`${baseUrl}/api/v1/parcels/NRK-2026-000091/delivery-confirmation`, {
     method: "POST",
