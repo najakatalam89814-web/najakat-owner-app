@@ -43,7 +43,7 @@ The four app flavors share MainActivity.kt and select role-specific menus using 
 GitHub Actions run [50654338671](https://github.com/najakatalam89814-web/najakat-owner-app/actions/runs/50654338671), for commit a44f89c7b04784a811307af82f198ae410e97360, completed successfully:
 - Backend tests: success.
 - Android build: success for Owner, Seller, Customer, and Delivery Debug variants.
-- The workflow produced and uploaded the four-app test artifact with a manifest and SHA-256 file. The artifact still needs download and local checksum verification before sharing as a verified download.
+- The workflow produced artifact `Najakat-Express-Test-APKs` (artifact ID `17377402819`). Downloaded ZIP contains the manifest, SHA-256 file, and four APKs. Local `sha256sum -c SHA256SUMS.txt` passed for all four APKs. Manifest identifies the PR merge-ref build commit `3c74261bfc0b3e94c3d2f1a50cf607cd45296039`; the workflow run head commit is `a44f89c7b04784a811307af82f198ae410e97360`.
 
 ## Release safety
 
