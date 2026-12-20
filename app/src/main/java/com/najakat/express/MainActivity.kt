@@ -800,9 +800,27 @@ class MainActivity : Activity() {
         field("senderName", "भेजने वाले का नाम")
         field("senderPhone", "भेजने वाले का मोबाइल नंबर", true)
         field("pickupAddress", "Pickup का पूरा पता")
+        val serviceAreaCodes = listOf("KASBA", "AMOUR", "JALALGARH", "PURNIA")
+        val serviceAreaLabels = listOf("कसबा", "अमौर", "जलालगढ़", "पूर्णिया")
+        fun addAreaPicker(label: String): Spinner {
+            page.addView(makeText(label, 14, navy, true).apply {
+                setPadding(0, dp(10), 0, dp(5))
+            })
+            val picker = Spinner(this).apply {
+                adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, serviceAreaLabels)
+                setPadding(dp(8), dp(8), dp(8), dp(8))
+                background = rounded(white, 10)
+            }
+            page.addView(picker, itemParams())
+            return picker
+        }
+        val pickupAreaPicker = addAreaPicker("Pickup क्षेत्र चुनें")
+        field("pickupPincode", "Pickup का 6 अंकों वाला PIN Code", true)
         field("receiverName", "पाने वाले का नाम")
         field("receiverPhone", "पाने वाले का मोबाइल नंबर", true)
         field("deliveryAddress", "Delivery का पूरा पता")
+        val deliveryAreaPicker = addAreaPicker("Delivery क्षेत्र चुनें")
+        field("deliveryPincode", "Delivery का 6 अंकों वाला PIN Code", true)
 
         val categoryCodes = listOf(
             "", "PACKAGED_FOOD", "GRAINS_PULSES", "SPICES_MASALA", "PERSONAL_CARE",
@@ -850,13 +868,17 @@ class MainActivity : Activity() {
             val values = fields.mapValues { it.value.text.toString().trim() }
             val weight = values["weightKg"]?.toDoubleOrNull()
             val category = categoryCodes.getOrNull(categorySpinner.selectedItemPosition).orEmpty()
+            val pickupArea = serviceAreaCodes.getOrNull(pickupAreaPicker.selectedItemPosition).orEmpty()
+            val deliveryArea = serviceAreaCodes.getOrNull(deliveryAreaPicker.selectedItemPosition).orEmpty()
             val payment = when (paymentSpinner.selectedItemPosition) {
                 1 -> "CASH"
                 2 -> "UPI"
                 else -> ""
             }
             if (values.values.any { it.isBlank() } || weight == null || weight <= 0.0 ||
-                category.isBlank() || payment.isBlank()) {
+                category.isBlank() || pickupArea.isBlank() || deliveryArea.isBlank() ||
+                !values["pickupPincode"].orEmpty().matches(Regex("^854\\d{3}$")) ||
+                !values["deliveryPincode"].orEmpty().matches(Regex("^854\\d{3}$")) || payment.isBlank()) {
                 status.text = "सभी जानकारी भरें और सामान की श्रेणी तथा भुगतान का तरीका चुनें।"
                 return@setOnClickListener
             }
@@ -864,9 +886,13 @@ class MainActivity : Activity() {
                 .put("senderName", values["senderName"])
                 .put("senderPhone", values["senderPhone"])
                 .put("pickupAddress", values["pickupAddress"])
+                .put("pickupArea", pickupArea)
+                .put("pickupPincode", values["pickupPincode"])
                 .put("receiverName", values["receiverName"])
                 .put("receiverPhone", values["receiverPhone"])
                 .put("deliveryAddress", values["deliveryAddress"])
+                .put("deliveryArea", deliveryArea)
+                .put("deliveryPincode", values["deliveryPincode"])
                 .put("itemCategory", category)
                 .put("itemDescription", values["itemDescription"])
                 .put("weightKg", weight)
