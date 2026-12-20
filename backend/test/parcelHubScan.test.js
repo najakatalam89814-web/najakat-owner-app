@@ -94,6 +94,29 @@ test("only assigned Delivery Partner can receive and dispatch parcel at hub", as
   assert.equal(db.prepare("SELECT status FROM parcels WHERE id = ?").get(parcelId).status, "OUT_FOR_DELIVERY");
 });
 
+test("a parcel recorded as damaged at receipt cannot be dispatched by changing the dispatch condition", async () => {
+  const damagedParcelId = Number(db.prepare(`
+    INSERT INTO parcels (
+      tracking_id, customer_id, delivery_partner_id, sender_name, sender_phone,
+      pickup_address, receiver_name, receiver_phone, delivery_address,
+      item_category, item_description, weight_kg, quoted_amount_paise,
+      final_amount_paise, payment_method, payment_status, status
+    ) VALUES (
+      'NRK-2026-000094', ?, ?, 'Sender', '9111111116',
+      'Kasba, Purnia', 'Receiver', '9222222226', 'Amour, Purnia',
+      'STATIONERY', 'Damaged receipt test parcel', 2.0, 5000, 5000, 'CASH', 'PAID', 'PICKED_UP'
+    )
+  `).run(customerId, assignedDeliveryId).lastInsertRowid);
+
+  const receivedDamaged = await scan(assignedDeliveryId, "HUB_RECEIVED", "DAMAGED", "DELIVERY", "NRK-2026-000094");
+  assert.equal(receivedDamaged.status, 200);
+
+  const attemptedGoodDispatch = await scan(assignedDeliveryId, "HUB_DISPATCHED", "GOOD", "DELIVERY", "NRK-2026-000094");
+  assert.equal(attemptedGoodDispatch.status, 409);
+  assert.equal(db.prepare("SELECT status FROM parcels WHERE id = ?").get(damagedParcelId).status, "HUB_RECEIVED");
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM hub_scans WHERE parcel_id = ?").get(damagedParcelId).count, 1);
+});
+
 test("Owner can record hub receipt and dispatch with audit history", async () => {
   const received = await scan(ownerId, "HUB_RECEIVED", "GOOD", "OWNER", "NRK-2026-000093");
   assert.equal(received.status, 200);
