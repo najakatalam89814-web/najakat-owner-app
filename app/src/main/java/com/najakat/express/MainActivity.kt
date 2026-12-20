@@ -596,75 +596,170 @@ class MainActivity : Activity() {
     }
 
     private fun showSellerPackingScreen() {
-        val scroll = ScrollView(this).apply {
-            setBackgroundColor(backgroundColor)
-            isFillViewport = true
-        }
+        val scroll = ScrollView(this).apply { setBackgroundColor(backgroundColor); isFillViewport = true }
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(22), dp(20), dp(30))
         }
         scroll.addView(page)
         addHeader(page, "Packing & Weight")
-        page.addView(makeText("पार्सल को Pickup से पहले सुरक्षित तैयार करें।", 16, navy, true))
-        page.addView(makeText("Packing checklist", 14, muted, false).apply { setPadding(0, dp(8), 0, dp(10)) })
-        val checks = listOf(
-            "सही सामान और मात्रा की जाँच करें।",
-            "नाजुक सामान को cushioning दें।",
-            "मजबूत डिब्बा या सुरक्षित पैकिंग इस्तेमाल करें।",
-            "पैकेट अच्छी तरह बंद करें; रिसाव न हो।",
-            "ग्राहक और pickup जानकारी सही रखें।",
-            "प्रतिबंधित या जल्दी खराब होने वाला सामान न भेजें।"
-        )
-        val checklist = checks.map { label ->
-            android.widget.CheckBox(this).apply {
-                text = label
-                textSize = 14f
-                setTextColor(navy)
-                setPadding(dp(4), dp(5), dp(4), dp(5))
-                page.addView(this, itemParams())
-            }
+        page.addView(makeText("अपने Seller खाते के पार्सल में से चुनें। पैकिंग रिकॉर्ड सर्वर पर सेव होगा।", 15, muted, false))
+        val status = makeText("आपकी बुकिंग लोड हो रही हैं...", 14, muted, false).apply {
+            setPadding(0, dp(14), 0, dp(12))
         }
-        page.addView(makeText("वजन रिकॉर्ड", 17, navy, true).apply { setPadding(0, dp(18), 0, dp(8)) })
-        val weightInput = EditText(this).apply {
-            hint = "वास्तविक वजन किलो में (जैसे 2.5)"
-            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
-            setPadding(dp(12), dp(12), dp(12), dp(12))
-            background = rounded(white, 10)
+        page.addView(status)
+        val back = Button(this).apply {
+            text = "मुख्य पेज पर वापस जाएँ"
+            setOnClickListener { showHome() }
         }
-        page.addView(weightInput, itemParams())
-        val dimensions = listOf(
-            EditText(this).apply { hint = "लंबाई (cm)"; inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL },
-            EditText(this).apply { hint = "चौड़ाई (cm)"; inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL },
-            EditText(this).apply { hint = "ऊँचाई (cm)"; inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL }
-        )
-        dimensions.forEach { input ->
-            input.setPadding(dp(12), dp(12), dp(12), dp(12))
-            input.background = rounded(white, 10)
-            page.addView(input, itemParams())
-        }
-        val result = makeText("माप भरकर जाँच करें।", 14, muted, false).apply { setPadding(0, dp(10), 0, dp(10)) }
-        val calculate = Button(this).apply {
-            text = "वजन और पैकिंग जाँचें"
-            setOnClickListener {
-                val weight = weightInput.text.toString().trim().toDoubleOrNull()
-                val sizes = dimensions.map { it.text.toString().trim().toDoubleOrNull() }
-                if (checklist.any { !it.isChecked }) {
-                    result.text = "आगे बढ़ने से पहले Packing checklist के सभी बिंदुओं की जाँच करके टिक करें।"
-                } else if (weight == null || weight <= 0.0 || sizes.any { it == null || it <= 0.0 }) {
-                    result.text = "वास्तविक वजन और तीनों माप सही भरें।"
-                } else {
-                    val volume = (sizes[0]!! * sizes[1]!! * sizes[2]!!) / 1000000.0
-                    result.text = "वास्तविक वजन: %.2f kg\nपैकिंग का आयतन: %.4f m³\nयह केवल रिकॉर्ड-जाँच है; अंतिम chargeable weight हब पर NAJAKAT EXPRESS की जाँच के बाद तय होगा।".format(weight, volume)
-                }
-            }
-        }
-        page.addView(calculate, itemParams())
-        page.addView(result)
-        page.addView(makeText("महत्वपूर्ण: यह स्क्रीन वजन/माप का स्थानीय हिसाब दिखाती है, अभी सर्वर पर वजन सेव नहीं करती और कोई अतिरिक्त शुल्क तय नहीं करती। बुकिंग में दर्ज वजन तथा हब पर सत्यापित वजन में अंतर हो तो Owner की पुष्टि जरूरी होगी।", 13, muted, false).apply { setPadding(0, dp(14), 0, dp(14)) })
-        val back = Button(this).apply { text = "मुख्य पेज पर वापस जाएँ"; setOnClickListener { showHome() } }
         page.addView(back, itemParams())
         setContentView(scroll)
+
+        val token = accessToken
+        if (token.isNullOrBlank()) {
+            status.text = "पहले Seller खाते में लॉगिन करें।"
+            return
+        }
+
+        fun openPackingDialog(trackingId: String, bookedWeight: Double) {
+            val form = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(18), dp(8), dp(18), dp(4))
+            }
+            form.addView(makeText("Tracking ID: $trackingId", 14, navy, true))
+            form.addView(makeText("बुकिंग वजन: %.2f kg".format(bookedWeight), 13, muted, false))
+            val labels = listOf(
+                "सही सामान और मात्रा की जाँच करें।",
+                "नाजुक सामान को cushioning दें।",
+                "मजबूत डिब्बा या सुरक्षित पैकिंग इस्तेमाल करें।",
+                "पैकेट अच्छी तरह बंद करें; रिसाव न हो।",
+                "ग्राहक और pickup जानकारी सही रखें।",
+                "प्रतिबंधित या जल्दी खराब होने वाला सामान न भेजें।"
+            )
+            val keys = listOf(
+                "itemAndQuantityChecked",
+                "fragileItemCushioned",
+                "securePackagingUsed",
+                "packageSealedAndNoLeak",
+                "customerAndPickupDetailsChecked",
+                "restrictedAndPerishableItemsExcluded"
+            )
+            form.addView(makeText("Packing checklist", 14, navy, true).apply { setPadding(0, dp(10), 0, dp(4)) })
+            val checklist = labels.map { label ->
+                android.widget.CheckBox(this).apply {
+                    text = label
+                    textSize = 13f
+                    setTextColor(navy)
+                    form.addView(this)
+                }
+            }
+            fun numberField(hint: String): EditText = EditText(this).apply {
+                this.hint = hint
+                inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+                setSingleLine(true)
+            }
+            val weight = numberField("वास्तविक वजन (kg)")
+            val length = numberField("लंबाई (cm)")
+            val width = numberField("चौड़ाई (cm)")
+            val height = numberField("ऊँचाई (cm)")
+            listOf(weight, length, width, height).forEach { field ->
+                field.setPadding(dp(10), dp(8), dp(10), dp(8))
+                form.addView(field, itemParams())
+            }
+            val dialog = AlertDialog.Builder(this)
+                .setTitle("पैकिंग रिकॉर्ड")
+                .setView(ScrollView(this).apply { addView(form) })
+                .setNegativeButton("रद्द करें", null)
+                .setPositiveButton("सर्वर पर सेव करें", null)
+                .create()
+            dialog.setOnShowListener {
+                dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                    val actualWeight = weight.text.toString().trim().toDoubleOrNull()
+                    val dimensions = listOf(
+                        length.text.toString().trim().toDoubleOrNull(),
+                        width.text.toString().trim().toDoubleOrNull(),
+                        height.text.toString().trim().toDoubleOrNull()
+                    )
+                    if (checklist.any { !it.isChecked }) {
+                        status.text = "सेव करने से पहले सभी छह Packing Checklist बिंदु टिक करें।"
+                        return@setOnClickListener
+                    }
+                    if (actualWeight == null || actualWeight <= 0.0 || actualWeight > 1000.0 ||
+                        dimensions.any { it == null || it <= 0.0 || it > 2000.0 }) {
+                        status.text = "वजन 0 से अधिक और 1000 kg तक; सभी माप 0 से अधिक और 2000 cm तक भरें।"
+                        return@setOnClickListener
+                    }
+                    val checklistJson = JSONObject()
+                    keys.forEachIndexed { index, key -> checklistJson.put(key, checklist[index].isChecked) }
+                    val body = JSONObject()
+                        .put("actualWeightKg", actualWeight)
+                        .put("lengthCm", dimensions[0]!!)
+                        .put("widthCm", dimensions[1]!!)
+                        .put("heightCm", dimensions[2]!!)
+                        .put("checklist", checklistJson)
+                    dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = false
+                    status.text = "पैकिंग रिकॉर्ड सर्वर पर सेव हो रहा है..."
+                    ApiClient.request(
+                        "seller/parcels/$trackingId/packing",
+                        method = "PUT",
+                        accessToken = token,
+                        body = body
+                    ) { result ->
+                        result.fold(
+                            onSuccess = { response ->
+                                status.text = response.optString("message", "पैकिंग रिकॉर्ड सेव हो गया।")
+                                dialog.dismiss()
+                                if (response.optBoolean("requiresOwnerReview")) {
+                                    AlertDialog.Builder(this@MainActivity)
+                                        .setTitle("Owner की जाँच जरूरी")
+                                        .setMessage("बुकिंग और वास्तविक वजन में अंतर है। रिकॉर्ड सेव है, लेकिन कीमत या बुकिंग वजन नहीं बदला गया। Owner की जाँच जरूरी है।")
+                                        .setPositiveButton("ठीक है", null)
+                                        .show()
+                                }
+                            },
+                            onFailure = { error ->
+                                status.text = error.message ?: "पैकिंग रिकॉर्ड सेव नहीं हो सका।"
+                                dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = true
+                            }
+                        )
+                    }
+                }
+            }
+            dialog.show()
+        }
+
+        ApiClient.request("parcels?limit=100&page=1", accessToken = token) { result ->
+            result.fold(
+                onSuccess = { response ->
+                    val parcels = response.optJSONArray("parcels")
+                    if (parcels == null || parcels.length() == 0) {
+                        status.text = "अभी आपके Seller खाते से कोई पार्सल बुक नहीं हुआ है।"
+                    } else {
+                        status.text = "अपना पार्सल चुनें। कुल बुकिंग: ${parcels.length()}"
+                        for (index in 0 until parcels.length()) {
+                            val parcel = parcels.optJSONObject(index) ?: continue
+                            val trackingId = parcel.optString("tracking_id")
+                            val bookedWeight = parcel.optDouble("weight_kg", 0.0)
+                            val state = parcel.optString("status")
+                            val card = LinearLayout(this).apply {
+                                orientation = LinearLayout.VERTICAL
+                                setPadding(dp(14), dp(12), dp(14), dp(12))
+                                background = rounded(white, 12)
+                            }
+                            card.addView(makeText(trackingId, 15, navy, true))
+                            card.addView(makeText("स्थिति: $state\nबुकिंग वजन: %.2f kg".format(bookedWeight), 13, muted, false))
+                            val choose = Button(this).apply {
+                                text = "इस पार्सल की पैकिंग दर्ज करें"
+                                setOnClickListener { openPackingDialog(trackingId, bookedWeight) }
+                            }
+                            card.addView(choose, itemParams())
+                            page.addView(card, itemParams())
+                        }
+                    }
+                },
+                onFailure = { error -> status.text = error.message ?: "बुकिंग लोड नहीं हो सकीं।" }
+            )
+        }
     }
 
     private fun showLoginScreen() {
