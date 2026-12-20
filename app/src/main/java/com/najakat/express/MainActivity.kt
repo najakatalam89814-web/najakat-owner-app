@@ -491,7 +491,7 @@ class MainActivity : Activity() {
         }
         page.addView(address, itemParams())
         page.addView(makeText("सेवा क्षेत्र", 15, navy, true))
-        val areas = listOf("Kasba, Purnia", "Amour, Purnia", "Jalalgarh, Purnia")
+        val areas = listOf("Kasba, Purnia", "Amour, Purnia", "Jalalgarh, Purnia", "Purnia")
         val area = Spinner(this).apply {
             adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, areas)
         }
