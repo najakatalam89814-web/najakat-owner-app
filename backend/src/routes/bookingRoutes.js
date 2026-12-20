@@ -17,18 +17,22 @@ const allowedCategories = [
   "ELECTRONICS_ACCESSORIES",
   "HARDWARE_UTENSILS",
 ];
-
-const phoneSchema = z.string().regex(/^[6-9]\\d{9}$/);
 const SERVICE_AREAS = ["KASBA", "AMOUR", "JALALGARH", "PURNIA"];
+const phoneSchema = z.string().regex(/^[6-9]\d{9}$/);
 const areaSchema = z.enum(SERVICE_AREAS);
 const pinCodeSchema = z.string().regex(/^[0-9]{6}$/, "Enter a valid six-digit Indian PIN code.");
+
 const bookingSchema = z.object({
   senderName: z.string().trim().min(2).max(100),
   senderPhone: phoneSchema,
-  pickupAddress: z.string().trim().min(8).max(500),\n  pickupArea: areaSchema,\n  pickupPincode: pinCodeSchema,
+  pickupAddress: z.string().trim().min(8).max(500),
+  pickupArea: areaSchema,
+  pickupPincode: pinCodeSchema,
   receiverName: z.string().trim().min(2).max(100),
   receiverPhone: phoneSchema,
-  deliveryAddress: z.string().trim().min(8).max(500),\n  deliveryArea: areaSchema,\n  deliveryPincode: pinCodeSchema,
+  deliveryAddress: z.string().trim().min(8).max(500),
+  deliveryArea: areaSchema,
+  deliveryPincode: pinCodeSchema,
   itemCategory: z.enum(allowedCategories),
   itemDescription: z.string().trim().min(3).max(500),
   weightKg: z.number().positive().max(1000),
@@ -75,8 +79,9 @@ router.post(
       const insert = db.prepare(`
         INSERT INTO parcels (
           tracking_id, customer_id, seller_id, sender_name, sender_phone, pickup_address,
-          receiver_name, receiver_phone, delivery_address, item_category,
-          item_description, weight_kg, quoted_amount_paise, payment_method, status
+          pickup_area, pickup_pincode, receiver_name, receiver_phone, delivery_address,
+          delivery_area, delivery_pincode, item_category, item_description, weight_kg,
+          quoted_amount_paise, payment_method, status
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
       `).run(
         trackingId,
@@ -85,9 +90,13 @@ router.post(
         data.senderName,
         data.senderPhone,
         data.pickupAddress,
+        data.pickupArea,
+        data.pickupPincode,
         data.receiverName,
         data.receiverPhone,
         data.deliveryAddress,
+        data.deliveryArea,
+        data.deliveryPincode,
         data.itemCategory,
         data.itemDescription,
         data.weightKg,
@@ -110,7 +119,15 @@ router.post(
       ).run(
         bookingUser.id,
         String(insert.lastInsertRowid),
-        JSON.stringify({ trackingId, itemCategory: data.itemCategory, weightKg: data.weightKg, pickupArea: data.pickupArea, pickupPincode: data.pickupPincode, deliveryArea: data.deliveryArea, deliveryPincode: data.deliveryPincode }),
+        JSON.stringify({
+          trackingId,
+          itemCategory: data.itemCategory,
+          weightKg: data.weightKg,
+          pickupArea: data.pickupArea,
+          pickupPincode: data.pickupPincode,
+          deliveryArea: data.deliveryArea,
+          deliveryPincode: data.deliveryPincode,
+        }),
         req.ip,
       );
 
