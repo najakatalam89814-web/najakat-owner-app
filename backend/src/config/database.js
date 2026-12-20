@@ -103,6 +103,11 @@ export function initializeDatabase() {
       width_cm REAL NOT NULL CHECK (width_cm > 0 AND width_cm <= 2000),
       height_cm REAL NOT NULL CHECK (height_cm > 0 AND height_cm <= 2000),
       checklist_json TEXT NOT NULL,
+      review_status TEXT NOT NULL DEFAULT 'PENDING'
+        CHECK (review_status IN ('PENDING', 'REVIEWED', 'RECHECK_REQUIRED')),
+      reviewed_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      reviewed_at TEXT,
+      review_note TEXT,
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
@@ -228,7 +233,21 @@ export function initializeDatabase() {
       ON audit_logs(actor_user_id, created_at DESC);
   `);
 
-  // Additive migration: existing SQLite installations receive these columns safely.
+  // Additive migrations: existing SQLite installations receive these columns safely.
+  const packingColumns = new Set(
+    db.prepare("PRAGMA table_info(seller_packing_records)").all().map((column) => column.name),
+  );
+  for (const [column, definition] of [
+    ["review_status", "TEXT NOT NULL DEFAULT 'PENDING'"],
+    ["reviewed_by", "INTEGER REFERENCES users(id) ON DELETE SET NULL"],
+    ["reviewed_at", "TEXT"],
+    ["review_note", "TEXT"],
+  ]) {
+    if (!packingColumns.has(column)) {
+      db.exec(`ALTER TABLE seller_packing_records ADD COLUMN ${column} ${definition}`);
+    }
+  }
+
   const parcelColumns = new Set(
     db.prepare("PRAGMA table_info(parcels)").all().map((column) => column.name),
   );
