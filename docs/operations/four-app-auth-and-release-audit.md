@@ -2,7 +2,7 @@
 
 Audit date: 2026-12-20
 Audited branch: `work/owner-delivery-finance-operations`
-Audited commit: `c40a79950c55ade16cea1b447f594bc57cdd69b3`
+Audited commit: `6ac4cd774cc36169d9b10307c060c97c69f2b863`
 
 ## Verified implementation
 
@@ -43,10 +43,11 @@ The Android app now stores its access token encrypted using AES/GCM with a key h
 
 ## Latest CI verification
 
-GitHub Actions run [50650919863](https://github.com/najakatalam89814-web/najakat-owner-app/actions/runs/50650919863), for commit `c40a79950c55ade16cea1b447f594bc57cdd69b3`, completed successfully:
+GitHub Actions run [50651149296](https://github.com/najakatalam89814-web/najakat-owner-app/actions/runs/50651149296), for commit `6ac4cd774cc36169d9b10307c060c97c69f2b863`, completed successfully:
 - Backend dependency install, JavaScript syntax check, backend tests, and production container build: success.
 - Four Android Debug APK builds and artifact upload: success.
-- Artifact: `Najakat-Express-Test-APKs` (four Debug APKs; artifact ID `17375084534`, 3,563,563 bytes, expires 2027-03-20).
+- Artifact: `Najakat-Express-Test-APKs` (four Debug APKs; artifact ID `17376636026`, 3,563,541 bytes, expires 2027-03-20).
+- Downloaded ZIP contents were verified to include `app-owner-debug.apk`, `app-customer-debug.apk`, `app-seller-debug.apk`, and `app-delivery-debug.apk`.
 - Backend OTP coverage includes expiry, five-attempt lockout, Owner reissue, assigned-partner confirmation, and single-use replay rejection.
 
 ## Release gate
