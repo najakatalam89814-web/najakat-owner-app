@@ -878,7 +878,7 @@ class MainActivity : Activity() {
             if (values.values.any { it.isBlank() } || weight == null || weight <= 0.0 ||
                 category.isBlank() || pickupArea.isBlank() || deliveryArea.isBlank() ||
                 !values["pickupPincode"].orEmpty().matches(Regex("^\\d{6}$")) ||
-                !values["deliveryPincode"].orEmpty().matches(Regex("^854\\d{3}$")) || payment.isBlank()) {
+                !values["deliveryPincode"].orEmpty().matches(Regex("^\\d{6}$")) || payment.isBlank()) {
                 status.text = "सभी जानकारी भरें और सामान की श्रेणी तथा भुगतान का तरीका चुनें।"
                 return@setOnClickListener
             }
