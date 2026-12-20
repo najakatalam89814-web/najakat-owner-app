@@ -71,9 +71,30 @@ jobs:
         run: |
           gradle assembleOwnerDebug assembleSellerDebug assembleDeliveryDebug assembleCustomerDebug -PNAJAKAT_API_BASE_URL=https://najakat-express-api-free-test.onrender.com
 
-      - name: Upload APKs
+      - name: Create APK test manifest and checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk_dir="app/build/outputs/apk"
+          mapfile -d '' apks < <(find "$apk_dir" -type f -name '*.apk' -print0 | sort -z)
+          test "${#apks[@]}" -eq 4
+          {
+            echo "NAJAKAT EXPRESS - ANDROID TEST APK MANIFEST"
+            echo "Build: ${GITHUB_RUN_ID}"
+            echo "Commit: ${GITHUB_SHA}"
+            echo "Type: Debug/Test APK (not production-signed)"
+            echo "Expected apps: Owner, Customer, Seller, Delivery"
+            echo
+            printf '%s\\n' "${apks[@]}"
+          } > "$apk_dir/TEST-INFO.txt"
+          (cd "$apk_dir" && sha256sum $(find . -type f -name '*.apk' -print | sort)) > "$apk_dir/SHA256SUMS.txt"
+
+      - name: Upload APKs and verification files
         uses: actions/upload-artifact@v4
         with:
           name: Najakat-Express-Test-APKs
-          path: app/build/outputs/apk/**/*.apk
+          path: |
+            app/build/outputs/apk/**/*.apk
+            app/build/outputs/apk/TEST-INFO.txt
+            app/build/outputs/apk/SHA256SUMS.txt
           if-no-files-found: error
