@@ -341,6 +341,10 @@ class MainActivity : Activity() {
             showSellerTutorScreen()
             return
         }
+        if (BuildConfig.APP_ROLE == "seller" && item.title == "Pickup Address") {
+            showSellerPickupAddressScreen()
+            return
+        }
         if (BuildConfig.APP_ROLE == "seller" && item.title == "Packing & Weight") {
             showSellerPackingScreen()
             return
@@ -470,6 +474,77 @@ class MainActivity : Activity() {
     }
 
 
+
+    private fun showSellerPickupAddressScreen() {
+        val scroll = ScrollView(this).apply { setBackgroundColor(backgroundColor); isFillViewport = true }
+        val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(22), dp(20), dp(30)) }
+        scroll.addView(page)
+        addHeader(page, "Seller Pickup Address")
+        page.addView(makeText("दुकान या घर का Pickup पता", 17, navy, true))
+        val address = EditText(this).apply {
+            hint = "मकान/दुकान, मोहल्ला, सड़क, कस्बा और जिला"
+            minLines = 3
+            gravity = Gravity.TOP
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            background = rounded(white, 10)
+        }
+        page.addView(address, itemParams())
+        page.addView(makeText("सेवा क्षेत्र", 15, navy, true))
+        val areas = listOf("Kasba, Purnia", "Amour, Purnia", "Jalalgarh, Purnia")
+        val area = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, areas)
+        }
+        page.addView(area, itemParams())
+        val status = makeText("सर्वर से Seller का मौजूदा पता लोड हो रहा है...", 14, muted, false).apply { setPadding(0, dp(12), 0, dp(12)) }
+        page.addView(status)
+        val save = Button(this).apply {
+            text = "पता Owner की जाँच के लिए भेजें"
+            setOnClickListener {
+                val token = accessToken
+                val enteredAddress = address.text.toString().trim()
+                if (token.isNullOrBlank()) { status.text = "लॉगिन समाप्त हो गया है। दोबारा लॉगिन करें।"; return@setOnClickListener }
+                if (enteredAddress.length < 8) { status.text = "पूरा Pickup पता कम से कम 8 अक्षरों में लिखें।"; return@setOnClickListener }
+                isEnabled = false
+                status.text = "पता सर्वर पर भेजा जा रहा है..."
+                val body = JSONObject().put("pickupAddress", enteredAddress).put("serviceArea", area.selectedItem.toString())
+                ApiClient.request("seller/profile/pickup-address", method = "PATCH", accessToken = token, body = body) { result ->
+                    isEnabled = true
+                    result.fold(
+                        onSuccess = { response ->
+                            status.text = response.optString("message", "पता जमा हो गया है।")
+                            if (response.optBoolean("changed")) {
+                                AlertDialog.Builder(this@MainActivity)
+                                    .setTitle("Owner की मंजूरी जरूरी")
+                                    .setMessage("पता बदलने के बाद Seller account अस्थायी रूप से बंद हो गया है। Owner के दोबारा APPROVED करने पर ही लॉगिन चालू होगा।")
+                                    .setPositiveButton("ठीक है") { _, _ -> accessToken = null; SessionStore.clear(this@MainActivity); showLoginScreen() }
+                                    .show()
+                            }
+                        },
+                        onFailure = { error -> status.text = error.message ?: "पता सेव नहीं हो सका।" }
+                    )
+                }
+            }
+        }
+        page.addView(save, itemParams())
+        val back = Button(this).apply { text = "मुख्य पेज पर वापस जाएँ"; setOnClickListener { showHome() } }
+        page.addView(back, itemParams())
+        setContentView(scroll)
+        val token = accessToken
+        if (token.isNullOrBlank()) { status.text = "पहले Seller account में लॉगिन करें।"; save.isEnabled = false; return }
+        ApiClient.request("seller/profile", accessToken = token) { result ->
+            result.fold(
+                onSuccess = { response ->
+                    val profile = response.optJSONObject("profile") ?: JSONObject()
+                    address.setText(profile.optString("pickup_address"))
+                    val selected = areas.indexOfFirst { it.equals(profile.optString("service_area"), ignoreCase = true) }
+                    if (selected >= 0) area.setSelection(selected)
+                    status.text = "मंजूरी की स्थिति: " + profile.optString("approval_status", "UNKNOWN")
+                },
+                onFailure = { error -> status.text = error.message ?: "पता लोड नहीं हो सका।" }
+            )
+        }
+    }
 
     private fun showSellerTutorScreen() {
         val scroll = ScrollView(this).apply {
