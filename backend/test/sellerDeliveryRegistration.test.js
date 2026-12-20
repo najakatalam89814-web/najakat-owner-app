@@ -75,8 +75,10 @@ test("Seller and Delivery registrations stay inactive until Owner approval", asy
     body: JSON.stringify({
       senderName: "Home Seller", senderPhone: "9110000101",
       pickupAddress: "Ward 4, Kasba, Purnia, Bihar",
+      pickupArea: "KASBA", pickupPincode: "854304",
       receiverName: "Parcel Receiver", receiverPhone: "9110000103",
       deliveryAddress: "Main Road, Amour, Purnia, Bihar",
+      deliveryArea: "AMOUR", deliveryPincode: "854315",
       itemCategory: "STATIONERY", itemDescription: "Packed notebooks and pens",
       weightKg: 2.5, paymentMethod: "CASH",
     }),
@@ -88,6 +90,13 @@ test("Seller and Delivery registrations stay inactive until Owner approval", asy
   ).get(sellerBookingBody.trackingId);
   assert.equal(storedSellerParcel.customer_id, seller.userId);
   assert.equal(storedSellerParcel.seller_id, seller.userId);
+  const storedAreaDetails = db.prepare(
+    "SELECT pickup_area, pickup_pincode, delivery_area, delivery_pincode FROM parcels WHERE tracking_id = ?",
+  ).get(sellerBookingBody.trackingId);
+  assert.deepEqual(storedAreaDetails, {
+    pickup_area: "KASBA", pickup_pincode: "854304",
+    delivery_area: "AMOUR", delivery_pincode: "854315",
+  });
 
   const sellerParcels = await fetch(`${baseUrl}/api/v1/parcels`, {
     headers: { Authorization: `Bearer ${sellerSession.accessToken}` },
