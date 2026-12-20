@@ -323,7 +323,7 @@ router.post(
 
     const { scanType, hubName, weightKg, packageCondition } = parsed.data;
     const latestScan = db.prepare(
-      "SELECT scan_type FROM hub_scans WHERE parcel_id = ? ORDER BY id DESC LIMIT 1",
+      "SELECT scan_type, package_condition FROM hub_scans WHERE parcel_id = ? ORDER BY id DESC LIMIT 1",
     ).get(parcel.id);
 
     if (scanType === "HUB_RECEIVED" && parcel.status !== PARCEL_STATUSES.PICKED_UP) {
@@ -340,10 +340,10 @@ router.post(
           message: "Parcel must be received and scanned at the hub before dispatch.",
         });
       }
-      if (packageCondition !== "GOOD") {
+      if (latestScan.package_condition !== "GOOD" || packageCondition !== "GOOD") {
         return res.status(HTTP_STATUS.CONFLICT).json({
           success: false,
-          message: "A damaged or repack-required parcel cannot be dispatched.",
+          message: "A parcel recorded as damaged or repack-required at hub receipt cannot be dispatched until it is inspected and its condition is updated through an approved workflow.",
         });
       }
     }
