@@ -94,6 +94,22 @@ export function initializeDatabase() {
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
+    CREATE TABLE IF NOT EXISTS seller_packing_records (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      parcel_id INTEGER NOT NULL UNIQUE REFERENCES parcels(id) ON DELETE RESTRICT,
+      seller_id INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+      actual_weight_kg REAL NOT NULL CHECK (actual_weight_kg > 0 AND actual_weight_kg <= 1000),
+      length_cm REAL NOT NULL CHECK (length_cm > 0 AND length_cm <= 2000),
+      width_cm REAL NOT NULL CHECK (width_cm > 0 AND width_cm <= 2000),
+      height_cm REAL NOT NULL CHECK (height_cm > 0 AND height_cm <= 2000),
+      checklist_json TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_seller_packing_seller_updated
+      ON seller_packing_records(seller_id, updated_at DESC);
+
     CREATE TABLE IF NOT EXISTS delivery_otp_challenges (
       parcel_id INTEGER PRIMARY KEY REFERENCES parcels(id) ON DELETE RESTRICT,
       otp_salt TEXT NOT NULL,
