@@ -14,6 +14,8 @@ import android.view.View
 import android.text.InputFilter
 import android.text.InputType
 import android.widget.EditText
+import android.widget.ArrayAdapter
+import android.widget.Spinner
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -762,10 +764,40 @@ class MainActivity : Activity() {
         field("receiverName", "पाने वाले का नाम")
         field("receiverPhone", "पाने वाले का मोबाइल नंबर", true)
         field("deliveryAddress", "Delivery का पूरा पता")
-        field("itemCategory", "सामान की श्रेणी: PACKAGED_FOOD / GRAINS_PULSES / SPICES_MASALA / PERSONAL_CARE / HOME_CLEANING / STATIONERY / ELECTRONICS_ACCESSORIES / HARDWARE_UTENSILS")
+
+        val categoryCodes = listOf(
+            "PACKAGED_FOOD", "GRAINS_PULSES", "SPICES_MASALA", "PERSONAL_CARE",
+            "HOME_CLEANING", "STATIONERY", "ELECTRONICS_ACCESSORIES", "HARDWARE_UTENSILS"
+        )
+        val categoryLabels = listOf(
+            "सामान की श्रेणी चुनें", "पैकेट वाला खाद्य सामान", "अनाज और दालें", "मसाले",
+            "पर्सनल केयर", "घर की सफाई का सामान", "स्टेशनरी", "इलेक्ट्रॉनिक एक्सेसरीज़", "हार्डवेयर और बर्तन"
+        )
+        page.addView(makeText("सामान की श्रेणी", 14, navy, true).apply {
+            setPadding(0, dp(10), 0, dp(5))
+        })
+        val categorySpinner = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, categoryLabels)
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+            background = rounded(white, 10)
+        }
+        page.addView(categorySpinner, itemParams())
+
         field("itemDescription", "सामान का विवरण")
         field("weightKg", "वजन किलो में (जैसे 2.5)", true)
-        field("paymentMethod", "भुगतान: CASH या UPI")
+
+        page.addView(makeText("भुगतान का तरीका", 14, navy, true).apply {
+            setPadding(0, dp(10), 0, dp(5))
+        })
+        val paymentSpinner = Spinner(this).apply {
+            adapter = ArrayAdapter(
+                this@MainActivity, android.R.layout.simple_spinner_dropdown_item,
+                listOf("भुगतान चुनें", "Cash (नकद)", "UPI")
+            )
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+            background = rounded(white, 10)
+        }
+        page.addView(paymentSpinner, itemParams())
 
         val status = makeText("", 14, muted, false).apply {
             setPadding(dp(8), dp(12), dp(8), dp(12))
@@ -778,12 +810,15 @@ class MainActivity : Activity() {
         submit.setOnClickListener {
             val values = fields.mapValues { it.value.text.toString().trim() }
             val weight = values["weightKg"]?.toDoubleOrNull()
-            val category = values["itemCategory"].orEmpty().uppercase()
-            val payment = values["paymentMethod"].orEmpty().uppercase()
+            val category = categoryCodes.getOrNull(categorySpinner.selectedItemPosition).orEmpty()
+            val payment = when (paymentSpinner.selectedItemPosition) {
+                1 -> "CASH"
+                2 -> "UPI"
+                else -> ""
+            }
             if (values.values.any { it.isBlank() } || weight == null || weight <= 0.0 ||
-                !category.matches(Regex("^(PACKAGED_FOOD|GRAINS_PULSES|SPICES_MASALA|PERSONAL_CARE|HOME_CLEANING|STATIONERY|ELECTRONICS_ACCESSORIES|HARDWARE_UTENSILS)$")) ||
-                payment !in setOf("CASH", "UPI")) {
-                status.text = "सभी जानकारी भरें। श्रेणी और भुगतान विकल्प दिए गए नामों में से चुनें।"
+                category.isBlank() || payment.isBlank()) {
+                status.text = "सभी जानकारी भरें और सामान की श्रेणी तथा भुगतान का तरीका चुनें।"
                 return@setOnClickListener
             }
             val body = JSONObject()
