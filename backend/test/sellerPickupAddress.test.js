@@ -57,6 +57,11 @@ test("Seller pickup address changes require Owner re-approval and are audited", 
   const invalidArea = await patch("/api/v1/seller/profile/pickup-address", seller.accessToken, { pickupAddress: "New Ward 5, Kasba, Purnia, Bihar", serviceArea: "Baisi, Purnia" });
   assert.equal(invalidArea.status, 400);
 
+  const purniaArea = await patch("/api/v1/seller/profile/pickup-address", seller.accessToken, { pickupAddress: "Shop 4, Purnia Market, Bihar", serviceArea: "Purnia" });
+  assert.equal(purniaArea.status, 200);
+  assert.equal((await purniaArea.json()).approvalStatus, "PENDING");
+  assert.equal((await login("9110000201", "SellerAddress123")).status, 401);
+
   const changed = await patch("/api/v1/seller/profile/pickup-address", seller.accessToken, { pickupAddress: "House 19, Main Road, Amour, Purnia, Bihar", serviceArea: "Amour, Purnia" });
   assert.equal(changed.status, 200);
   const changedBody = await changed.json();
