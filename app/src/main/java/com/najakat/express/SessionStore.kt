@@ -50,7 +50,11 @@ internal object SessionStore {
             cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(TAG_LENGTH_BITS, iv))
             cipher.doFinal(encrypted).toString(Charsets.UTF_8).takeIf { it.isNotBlank() }
         } catch (_: Exception) {
+            // A restored backup, OS key invalidation, or corrupted ciphertext can make
+            // the old Keystore key unusable. Remove both pieces so the next login can
+            // safely create a fresh key instead of repeatedly failing to save sessions.
             clear(context)
+            deleteKey()
             null
         }
     }
@@ -61,6 +65,15 @@ internal object SessionStore {
             .remove(TOKEN_KEY)
             .remove(IV_KEY)
             .commit()
+    }
+
+    private fun deleteKey() {
+        try {
+            val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+            if (keyStore.containsAlias(KEY_ALIAS)) keyStore.deleteEntry(KEY_ALIAS)
+        } catch (_: Exception) {
+            // Session remains cleared even if the platform cannot remove the stale key.
+        }
     }
 
     private fun getOrCreateKey(): SecretKey {
