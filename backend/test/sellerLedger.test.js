@@ -67,6 +67,34 @@ test("Seller ledger shows only that Seller's recorded earnings and totals", asyn
   assert.equal(body.entries.some((entry) => entry.amount_paise === 99000), false);
 });
 
+test("Customer parcel history includes payment method and final amount for its own bookings", async () => {
+  db.prepare(`
+    INSERT INTO parcels (
+      tracking_id, customer_id, sender_name, sender_phone, pickup_address,
+      receiver_name, receiver_phone, delivery_address, item_category,
+      item_description, weight_kg, quoted_amount_paise, final_amount_paise,
+      payment_method, payment_status, status
+    ) VALUES (
+      'NRK-2026-000091', ?, 'Sender', '9111111111', 'Pickup address',
+      'Receiver', '9222222222', 'Delivery address', 'STATIONERY',
+      'Documents and stationery', 2.5, 2500, 3000, 'UPI', 'PENDING', 'BOOKED'
+    )
+  `).run(customerId);
+
+  const response = await fetch(`${baseUrl}/api/v1/parcels?limit=100&page=1`, {
+    headers: { Authorization: `Bearer ${tokenFor(customerId, "CUSTOMER")}` },
+  });
+  const body = await response.json();
+
+  assert.equal(response.status, 200);
+  assert.equal(body.success, true);
+  assert.equal(body.parcels.length, 1);
+  assert.equal(body.parcels[0].tracking_id, "NRK-2026-000091");
+  assert.equal(body.parcels[0].payment_method, "UPI");
+  assert.equal(body.parcels[0].payment_status, "PENDING");
+  assert.equal(body.parcels[0].final_amount_paise, 3000);
+});
+
 test("Seller ledger denies Customer and unauthenticated requests", async () => {
   const customerResponse = await fetch(`${baseUrl}/api/v1/parcels/seller-payments`, {
     headers: { Authorization: `Bearer ${tokenFor(customerId, "CUSTOMER")}` },
