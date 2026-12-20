@@ -30,7 +30,7 @@ router.patch("/profile/pickup-address", requireAuth, allowRoles(USER_ROLES.SELLE
   }
   const profile = db.prepare("SELECT pickup_address, service_area, approval_status FROM seller_profiles WHERE user_id = ?").get(req.auth.userId);
   if (!profile) return res.status(HTTP_STATUS.NOT_FOUND).json({ success: false, message: "Seller profile not found." });
-  const areaKey = parsed.data.serviceArea.toUpperCase().replace(/\\s+/g, " ");
+  const areaKey = parsed.data.serviceArea.toUpperCase().replace(/\s+/g, " ");
   const areas = { KASBA: "Kasba, Purnia", "KASBA, PURNIA": "Kasba, Purnia", AMOUR: "Amour, Purnia", "AMOUR, PURNIA": "Amour, Purnia", JALALGARH: "Jalalgarh, Purnia", "JALALGARH, PURNIA": "Jalalgarh, Purnia" };
   const serviceArea = areas[areaKey];
   if (!serviceArea) return res.status(HTTP_STATUS.BAD_REQUEST).json({ success: false, message: "Service area must be Kasba, Amour or Jalalgarh in Purnia." });
