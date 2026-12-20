@@ -73,6 +73,11 @@ class MainActivity : Activity() {
                     "यहाँ Delivery Partner की जानकारी, सौंपे गए पार्सल, डिलीवरी स्थिति और OTP पुष्टि का प्रबंधन होगा।"
                 ),
                 MenuItem(
+                    "Approved Delivery Partners",
+                    "सक्रिय और Owner-मंजूर Delivery Partner की सूची।",
+                    "सेवा क्षेत्र के अनुसार मंजूर Delivery Partner और उनके सक्रिय पार्सल देखें।"
+                ),
+                MenuItem(
                     "Issue Delivery OTP",
                     "ग्राहक को देने के लिए सुरक्षित OTP जारी करें।",
                     "डिलीवरी पार्टनर के पार्सल के लिए Owner यहाँ एक बार उपयोग होने वाला OTP जारी करेगा।"
@@ -365,6 +370,10 @@ class MainActivity : Activity() {
         }
         if (BuildConfig.APP_ROLE == "owner" && item.title == "Parcel Management") {
             showOwnerParcelsScreen()
+            return
+        }
+        if (BuildConfig.APP_ROLE == "owner" && item.title == "Approved Delivery Partners") {
+            showOwnerDeliveryPartnersScreen()
             return
         }
         if (BuildConfig.APP_ROLE == "owner" &&
@@ -1535,6 +1544,11 @@ class MainActivity : Activity() {
                     elevation = dp(1).toFloat()
                 }
                 card.addView(makeText(p.optString("tracking_id"), 16, navy, true))
+                val financeButton = Button(this).apply {
+                    text = "भुगतान और कमाई का विवरण"
+                    setOnClickListener { showOwnerParcelFinanceScreen(p.optString("tracking_id")) }
+                }
+                card.addView(financeButton, itemParams())
                 card.addView(makeText(
                     "स्थिति: ${p.optString("status")}\nभुगतान: ${p.optString("payment_status")} (${p.optString("payment_method")})\nअंतिम कीमत: ₹${p.optLong("final_amount_paise") / 100.0}\nश्रेणी: ${p.optString("item_category")}\nवजन: ${p.optDouble("weight_kg")} kg",
                     14, muted, false
@@ -2273,6 +2287,152 @@ class MainActivity : Activity() {
         }
         page.addView(backButton, itemParams())
         setContentView(scroll)
+    }
+
+    private fun showOwnerDeliveryPartnersScreen() {
+        val scroll = ScrollView(this).apply { setBackgroundColor(backgroundColor); isFillViewport = true }
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(22), dp(20), dp(30))
+        }
+        scroll.addView(page)
+        addHeader(page, "Approved Delivery Partners")
+        val area = EditText(this).apply {
+            hint = "सेवा क्षेत्र, जैसे Kasba (खाली छोड़ें = सभी)"
+            isSingleLine = true
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            background = rounded(white, 10)
+        }
+        page.addView(area, itemParams())
+        val status = makeText("मंजूर Delivery Partner की सूची लोड करें।", 14, muted, false)
+        page.addView(status, itemParams())
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        page.addView(list, itemParams())
+
+        fun loadPartners() {
+            list.removeAllViews()
+            status.text = "सूची लोड हो रही है..."
+            val serviceArea = area.text.toString().trim()
+            val query = if (serviceArea.isBlank()) "" else "?serviceArea=" + java.net.URLEncoder.encode(serviceArea, "UTF-8")
+            ApiClient.request("owner-operations/delivery-partners$query", accessToken = accessToken) { result ->
+                result.fold(
+                    onSuccess = { response ->
+                        val partners = response.optJSONArray("deliveryPartners")
+                        if (partners == null || partners.length() == 0) {
+                            status.text = "इस सेवा क्षेत्र में कोई सक्रिय और मंजूर Delivery Partner नहीं मिला।"
+                        } else {
+                            status.text = "कुल सक्रिय और मंजूर Partner: ${partners.length()}"
+                            for (i in 0 until partners.length()) {
+                                val partner = partners.optJSONObject(i) ?: continue
+                                val card = LinearLayout(this).apply {
+                                    orientation = LinearLayout.VERTICAL
+                                    setPadding(dp(14), dp(12), dp(14), dp(12))
+                                    background = rounded(white, 12)
+                                }
+                                card.addView(makeText(partner.optString("full_name"), 16, navy, true))
+                                card.addView(makeText(
+                                    "मोबाइल: ${partner.optString("phone")}\nवाहन: ${partner.optString("vehicle_type")}\nवाहन नंबर: ${partner.optString("vehicle_number")}\nसेवा क्षेत्र: ${partner.optString("service_area")}\nसक्रिय पार्सल: ${partner.optInt("active_parcels")}",
+                                    14, muted, false
+                                ).apply { setPadding(0, dp(7), 0, 0) })
+                                list.addView(card, itemParams())
+                            }
+                        }
+                    },
+                    onFailure = { error -> status.text = error.message ?: "सूची लोड नहीं हो सकी।" }
+                )
+            }
+        }
+
+        val refresh = Button(this).apply {
+            text = "सूची Refresh करें"
+            setOnClickListener { loadPartners() }
+        }
+        page.addView(refresh, itemParams())
+        val back = Button(this).apply {
+            text = "मुख्य पेज पर वापस जाएँ"
+            setTextColor(white)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
+            setOnClickListener { showHome() }
+        }
+        page.addView(back, itemParams())
+        setContentView(scroll)
+        if (accessToken.isNullOrBlank()) status.text = "Owner लॉगिन जरूरी है।" else loadPartners()
+    }
+
+    private fun showOwnerParcelFinanceScreen(trackingId: String) {
+        val scroll = ScrollView(this).apply { setBackgroundColor(backgroundColor); isFillViewport = true }
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(22), dp(20), dp(30))
+        }
+        scroll.addView(page)
+        addHeader(page, "Parcel Financial Summary")
+        val status = makeText("भुगतान और कमाई का विवरण लोड हो रहा है...", 14, muted, false)
+        page.addView(status, itemParams())
+        val details = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        page.addView(details, itemParams())
+        val back = Button(this).apply {
+            text = "पार्सल सूची पर वापस जाएँ"
+            setTextColor(white)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
+            setOnClickListener { showOwnerParcelsScreen() }
+        }
+        page.addView(back, itemParams())
+        setContentView(scroll)
+        if (accessToken.isNullOrBlank()) {
+            status.text = "Owner लॉगिन जरूरी है।"
+            return
+        }
+        ApiClient.request(
+            "owner-operations/parcels/$trackingId/financial-summary",
+            accessToken = accessToken
+        ) { result ->
+            result.fold(
+                onSuccess = { response ->
+                    val parcel = response.optJSONObject("parcel")
+                    if (parcel == null) {
+                        status.text = "वित्तीय विवरण उपलब्ध नहीं है।"
+                    } else {
+                        status.text = "Tracking ID: $trackingId"
+                        details.addView(makeText(
+                            "अंतिम कीमत: ₹${String.format("%.2f", parcel.optLong("finalAmountPaise") / 100.0)}\nभुगतान तरीका: ${parcel.optString("paymentMethod")}\nभुगतान स्थिति: ${parcel.optString("paymentStatus")}",
+                            15, navy, true
+                        ).apply { setPadding(dp(12), dp(12), dp(12), dp(12)); background = rounded(white, 10) })
+                        val payments = response.optJSONArray("payments")
+                        details.addView(makeText("भुगतान रिकॉर्ड", 16, navy, true).apply { setPadding(0, dp(14), 0, dp(6)) })
+                        if (payments == null || payments.length() == 0) {
+                            details.addView(makeText("अभी कोई भुगतान रिकॉर्ड नहीं है।", 14, muted, false))
+                        } else {
+                            for (i in 0 until payments.length()) {
+                                val payment = payments.optJSONObject(i) ?: continue
+                                details.addView(makeText(
+                                    "रकम: ₹${String.format("%.2f", payment.optLong("amount_paise") / 100.0)}\nतरीका: ${payment.optString("method")}\nस्थिति: ${payment.optString("status")}\nसंदर्भ: ${payment.optString("transaction_reference", "—")}",
+                                    14, muted, false
+                                ).apply { setPadding(dp(10), dp(9), dp(10), dp(9)); background = rounded(white, 8) })
+                            }
+                        }
+                        val ledger = response.optJSONArray("earningsLedger")
+                        details.addView(makeText("कमाई और कंपनी कमीशन", 16, navy, true).apply { setPadding(0, dp(14), 0, dp(6)) })
+                        if (ledger == null || ledger.length() == 0) {
+                            details.addView(makeText("अभी कोई कमाई या कमीशन रिकॉर्ड नहीं है।", 14, muted, false))
+                        } else {
+                            for (i in 0 until ledger.length()) {
+                                val entry = ledger.optJSONObject(i) ?: continue
+                                details.addView(makeText(
+                                    "${entry.optString("entry_type")} — ${entry.optString("status")}\nकुल: ₹${String.format("%.2f", entry.optLong("amount_paise") / 100.0)} (रिकॉर्ड: ${entry.optInt("entries")})",
+                                    14, muted, false
+                                ).apply { setPadding(dp(10), dp(9), dp(10), dp(9)); background = rounded(white, 8) })
+                            }
+                        }
+                        details.addView(makeText(
+                            response.optString("note"),
+                            12, muted, false
+                        ).apply { setPadding(0, dp(12), 0, 0) })
+                    }
+                },
+                onFailure = { error -> status.text = error.message ?: "वित्तीय विवरण नहीं मिल सका।" }
+            )
+        }
     }
 
     private fun addHeader(page: LinearLayout, title: String) {
