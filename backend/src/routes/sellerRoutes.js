@@ -114,6 +114,10 @@ router.put("/parcels/:trackingId/packing", requireAuth, allowRoles(USER_ROLES.SE
         width_cm = excluded.width_cm,
         height_cm = excluded.height_cm,
         checklist_json = excluded.checklist_json,
+        review_status = 'PENDING',
+        reviewed_by = NULL,
+        reviewed_at = NULL,
+        review_note = NULL,
         updated_at = datetime('now')
     `).run(parcel.id, seller.id, data.actualWeightKg, data.lengthCm, data.widthCm, data.heightCm, JSON.stringify(data.checklist));
 
