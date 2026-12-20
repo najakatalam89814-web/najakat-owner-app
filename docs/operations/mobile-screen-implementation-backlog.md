@@ -5,37 +5,33 @@ Branch: work/owner-delivery-finance-operations
 
 ## Current verified screen routing
 
-The four app flavors share MainActivity.kt and select menus using BuildConfig.APP_ROLE. The following menu items have live screen routing in the current branch:
+The four app flavors share MainActivity.kt and select role-specific menus using BuildConfig.APP_ROLE. Current live routing includes:
 
 - Customer: parcel booking, parcel tracking, authenticated booking/payment/status list.
-- Seller: parcel booking, parcel tracking, own parcel list, seller payment view.
+- Seller: parcel booking, parcel tracking, own parcel list, seller payment view, offline written Seller Tutor, authenticated Pickup Address profile screen, local Packing & Weight checklist and dimension calculator.
 - Delivery: assigned delivery tasks, pickup/hub/delivery actions from the task list, delivery history, earnings.
-- Owner: dashboard, parcel management, seller/delivery approval, approved delivery partner directory, delivery OTP issue, pricing, payout review.
+- Owner: dashboard, parcel management, seller/delivery approval, approved delivery partner directory, delivery OTP issue, pricing, payout review. Hub Management currently opens the Owner parcel list, where hub receipt/dispatch actions are available for eligible parcel statuses.
 
-## Items still informational or incomplete
+## Remaining functional gaps
 
-The current generic showDetail fallback displays an information page and explicitly says that the feature is not active. The following menu items currently fall through to that generic page:
+- Seller Packing & Weight is not server-persisted. The checklist and dimensions are local UI state; the displayed weight/volume are informational only. No server-side parcel weight update or additional charge is made from this screen. The checklist must be completed before the local calculation can run.
+- Owner Hub Management does not yet have a dedicated hub screen; it reuses Owner Parcel Management and exposes the verified hub scan actions there.
+- Owner AI Manager remains informational only. No voice assistant, AI action execution, or owner audit conversation workflow is integrated.
+- Customer Help & Support, Seller Help & Support, and Delivery Help & Support remain informational pages. No support case endpoint or live helpline is integrated.
+- Seller Tutor is an offline written lesson screen, not a voice tutor or AI tutor.
+- Seller Pickup Address is connected to authenticated GET/PATCH backend endpoints. Changing an address or service area moves the Seller profile to PENDING, disables Seller login, and requires Owner re-approval.
 
-- Customer: Help & Support.
-- Seller: Pickup Address, Packing & Weight, Help & Support.
-- Delivery: Help & Support.
-- Owner: Hub Management, Owner AI Manager.
+## Next implementation order
 
-The Seller Tutor menu also needs an explicitly routed learning screen. The generic detail page is not a training experience.
-
-## Implementation order
-
-1. Seller Tutor: implement an offline, Hindi-first set of lessons covering account approval, allowed non-perishable goods, item details, packing, booking/pickup, NRK tracking, OTP safety, and Cash/UPI reconciliation. Clearly label it as written offline training until any voice/AI tutor is actually integrated.
-2. Seller Pickup Address: connect to an authenticated backend profile/address endpoint; do not create a local-only address that appears saved to the server.
-3. Help & Support: add a clear support request flow only after an authenticated support endpoint, case status, and owner review workflow exist. Do not invent a phone number or claim live support.
-4. Packing & Weight: use actual parcel booking fields and server-side weight/pricing validation; do not duplicate or locally override server pricing.
-5. Owner Hub Management: connect only to verified hub scan endpoints and enforce assigned parcel/status checks.
-6. Owner AI Manager: keep Owner-only and disabled until a real, audited AI action service with explicit confirmation is integrated.
+1. Server-persisted Seller packing record: create a separate authenticated Seller-owned packing record linked to an existing parcel; validate dimensions and weight; restrict edits to safe pre-pickup statuses; audit every accepted update. Do not silently change a customer quote or payment amount. Any verified weight difference must enter Owner review before repricing.
+2. Dedicated Owner Hub Management screen: keep the existing server-side hub scan validation, damaged/repack hold, and audit trail; do not allow a damaged parcel to dispatch.
+3. Help & Support: implement only after an authenticated support endpoint, case status, and Owner review workflow exist. Do not invent a phone number or claim live support.
+4. Owner AI Manager: keep Owner-only and informational until a real, audited AI action service with explicit confirmation is integrated.
 
 ## Release safety
 
 - Keep PR #14 Draft until the latest CI is green and the changed screens are reviewed.
 - Do not add production credentials, payment secrets, or signing keys to source control.
-- Do not label informational screens as operational.
+- Do not label informational or local-only screens as server-backed operational features.
 - Do not claim live voice tutoring, WhatsApp, payment gateway, or customer support without an integrated and tested provider.
 - Debug APKs are test artifacts, not production releases.
