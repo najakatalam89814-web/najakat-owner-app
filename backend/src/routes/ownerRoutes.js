@@ -38,6 +38,12 @@ const pricingSuggestionSchema = z.object({
   distanceKm: z.number().finite().min(0).max(10000),
 }).strict();
 
+const payoutAllocationSchema = z.object({
+  sellerEarningPaise: z.number().int().nonnegative().max(100000000),
+  deliveryEarningPaise: z.number().int().positive().max(100000000),
+  note: z.string().trim().min(5).max(300),
+}).strict();
+
 const approvalStatusSchema = z.object({
   status: z.enum(["APPROVED", "REJECTED", "SUSPENDED"]),
   note: z.string().trim().max(300).optional(),
@@ -789,6 +795,116 @@ router.patch(
   },
 );
 
+
+router.post(
+  "/parcels/:trackingId/payout-allocation",
+  requireAuth,
+  allowRoles(USER_ROLES.OWNER),
+  (req, res) => {
+    const tracking = trackingSchema.safeParse(req.params.trackingId);
+    const parsed = payoutAllocationSchema.safeParse(req.body);
+    if (!tracking.success || !parsed.success) {
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({
+        success: false,
+        message: "Valid tracking ID, Seller earning, Delivery earning and allocation note are required.",
+        errors: parsed.success ? undefined : parsed.error.issues.map((issue) => ({
+          field: issue.path.join("."),
+          message: issue.message,
+        })),
+      });
+    }
+
+    const parcel = db.prepare(
+      "SELECT id, tracking_id, seller_id, delivery_partner_id, final_amount_paise, payment_status, status FROM parcels WHERE tracking_id = ?",
+    ).get(tracking.data);
+    if (!parcel) return res.status(HTTP_STATUS.NOT_FOUND).json({ success: false, message: "Parcel not found." });
+    if (parcel.status !== PARCEL_STATUSES.DELIVERED || parcel.payment_status !== "PAID" || !parcel.final_amount_paise) {
+      return res.status(HTTP_STATUS.CONFLICT).json({
+        success: false,
+        message: "Payout allocation is allowed only after a paid parcel is delivered.",
+      });
+    }
+    if (!parcel.delivery_partner_id) {
+      return res.status(HTTP_STATUS.CONFLICT).json({ success: false, message: "No Delivery Partner is assigned to this parcel." });
+    }
+    if ((parcel.seller_id && parsed.data.sellerEarningPaise <= 0) ||
+        (!parcel.seller_id && parsed.data.sellerEarningPaise !== 0)) {
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({
+        success: false,
+        message: parcel.seller_id
+          ? "Enter a positive Seller earning for a Seller-originated parcel."
+          : "Seller earning must be zero for a Customer-originated parcel.",
+      });
+    }
+    if (parsed.data.sellerEarningPaise + parsed.data.deliveryEarningPaise > parcel.final_amount_paise) {
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({
+        success: false,
+        message: "Seller and Delivery earnings cannot exceed the collected parcel amount.",
+      });
+    }
+
+    const existing = db.prepare(
+      "SELECT entry_type FROM payout_ledger WHERE parcel_id = ? AND entry_type IN ('SELLER_EARNING', 'DELIVERY_EARNING')",
+    ).all(parcel.id);
+    if (existing.length) {
+      return res.status(HTTP_STATUS.CONFLICT).json({
+        success: false,
+        message: "Payout allocation already exists for this parcel. Duplicate entries were not created.",
+      });
+    }
+
+    const seller = parcel.seller_id
+      ? db.prepare("SELECT id, role FROM users WHERE id = ?").get(parcel.seller_id)
+      : null;
+    const delivery = db.prepare("SELECT id, role FROM users WHERE id = ?").get(parcel.delivery_partner_id);
+    if ((parcel.seller_id && (!seller || seller.role !== USER_ROLES.SELLER)) ||
+        !delivery || delivery.role !== USER_ROLES.DELIVERY) {
+      return res.status(HTTP_STATUS.CONFLICT).json({ success: false, message: "Parcel Seller or Delivery Partner account is invalid." });
+    }
+
+    const createAllocation = db.transaction(() => {
+      const entries = [];
+      if (seller) {
+        const result = db.prepare(
+          "INSERT INTO payout_ledger (user_id, parcel_id, entry_type, amount_paise, status, reference_note) VALUES (?, ?, 'SELLER_EARNING', ?, 'PENDING', ?)",
+        ).run(seller.id, parcel.id, parsed.data.sellerEarningPaise, parsed.data.note);
+        entries.push({ id: Number(result.lastInsertRowid), entryType: "SELLER_EARNING", amountPaise: parsed.data.sellerEarningPaise });
+      }
+      const deliveryResult = db.prepare(
+        "INSERT INTO payout_ledger (user_id, parcel_id, entry_type, amount_paise, status, reference_note) VALUES (?, ?, 'DELIVERY_EARNING', ?, 'PENDING', ?)",
+      ).run(delivery.id, parcel.id, parsed.data.deliveryEarningPaise, parsed.data.note);
+      entries.push({ id: Number(deliveryResult.lastInsertRowid), entryType: "DELIVERY_EARNING", amountPaise: parsed.data.deliveryEarningPaise });
+
+      db.prepare(
+        "INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details_json, ip_address) VALUES (?, 'PARCEL_PAYOUT_ALLOCATION_CREATED', 'PARCEL', ?, ?, ?)",
+      ).run(req.auth.userId, String(parcel.id), JSON.stringify({
+        trackingId: parcel.tracking_id,
+        sellerUserId: parcel.seller_id,
+        deliveryPartnerId: parcel.delivery_partner_id,
+        sellerEarningPaise: parsed.data.sellerEarningPaise,
+        deliveryEarningPaise: parsed.data.deliveryEarningPaise,
+        collectedAmountPaise: parcel.final_amount_paise,
+        note: parsed.data.note,
+      }), req.ip);
+      return entries;
+    });
+
+    try {
+      const entries = createAllocation();
+      return res.status(HTTP_STATUS.CREATED).json({
+        success: true,
+        trackingId: parcel.tracking_id,
+        entries,
+        message: "Owner-entered payout amounts were recorded as PENDING. No money was transferred.",
+      });
+    } catch (error) {
+      if (String(error?.message || "").includes("UNIQUE")) {
+        return res.status(HTTP_STATUS.CONFLICT).json({ success: false, message: "Payout allocation already exists for this parcel." });
+      }
+      throw error;
+    }
+  },
+);
 
 router.get(
   "/payout-ledger",
