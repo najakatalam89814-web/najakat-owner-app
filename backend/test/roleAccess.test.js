@@ -95,7 +95,7 @@ test("Seller role may create a booking only when its account is active", async (
     headers: headers(inactiveSellerId, "SELLER"),
     body: JSON.stringify(booking),
   });
-  assert.equal(blocked.status, 403);
+  assert.equal(blocked.status, 401, "inactive Seller accounts are rejected by authentication before booking authorization");
 });
 
 test("Customer, Seller, and Delivery roles cannot access Owner financial operations", async () => {
