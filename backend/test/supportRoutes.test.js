@@ -1,0 +1,154 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import jwt from "jsonwebtoken";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const testDirectory = mkdtempSync(join(tmpdir(), "najakat-support-cases-"));
+process.env.NODE_ENV = "test";
+process.env.DATABASE_PATH = join(testDirectory, "support.sqlite");
+process.env.JWT_SECRET = "test-support-secret-at-least-32-characters-long";
+
+const { db, initializeDatabase, closeDatabase } = await import("../src/config/database.js");
+const { default: app } = await import("../src/server.js");
+initializeDatabase();
+
+const ownerId = Number(db.prepare(
+  "INSERT INTO users (full_name, phone, role) VALUES ('Support Owner', '9200000001', 'OWNER')",
+).run().lastInsertRowid);
+const customerId = Number(db.prepare(
+  "INSERT INTO users (full_name, phone, role) VALUES ('Support Customer', '9200000002', 'CUSTOMER')",
+).run().lastInsertRowid);
+const otherCustomerId = Number(db.prepare(
+  "INSERT INTO users (full_name, phone, role) VALUES ('Other Customer', '9200000003', 'CUSTOMER')",
+).run().lastInsertRowid);
+
+const parcelId = Number(db.prepare(`
+  INSERT INTO parcels (
+    tracking_id, customer_id, sender_name, sender_phone, pickup_address,
+    receiver_name, receiver_phone, delivery_address, item_category,
+    item_description, weight_kg, quoted_amount_paise, payment_method
+  ) VALUES (
+    'NRK-2026-000001', ?, 'Sender', '9200000011', 'Kasba',
+    'Receiver', '9200000012', 'Amour', 'STATIONERY',
+    'Documents', 1, 10000, 'CASH'
+  )
+`).run(customerId).lastInsertRowid);
+
+const server = app.listen(0);
+await new Promise((resolve) => server.once("listening", resolve));
+const baseUrl = `http://127.0.0.1:${server.address().port}`;
+
+function auth(userId, role) {
+  const token = jwt.sign({ role }, process.env.JWT_SECRET, {
+    subject: String(userId),
+    issuer: "najakat-express",
+    audience: "najakat-express-apps",
+    expiresIn: "5m",
+    algorithm: "HS256",
+  });
+  return { Authorization: `Bearer ${token}` };
+}
+
+test("support case creation validates fields and parcel ownership", async () => {
+  const invalid = await fetch(`${baseUrl}/api/v1/support`, {
+    method: "POST",
+    headers: { ...auth(customerId, "CUSTOMER"), "Content-Type": "application/json" },
+    body: JSON.stringify({ category: "OTHER", title: "Bad", description: "Too short" }),
+  });
+  assert.equal(invalid.status, 400);
+
+  const foreignParcel = await fetch(`${baseUrl}/api/v1/support`, {
+    method: "POST",
+    headers: { ...auth(otherCustomerId, "CUSTOMER"), "Content-Type": "application/json" },
+    body: JSON.stringify({
+      category: "DELIVERY",
+      title: "Parcel not mine",
+      description: "I should not access another customer's parcel.",
+      trackingId: "NRK-2026-000001",
+    }),
+  });
+  assert.equal(foreignParcel.status, 404);
+});
+
+test("customer can create and list own support cases without Owner notes", async () => {
+  const created = await fetch(`${baseUrl}/api/v1/support`, {
+    method: "POST",
+    headers: { ...auth(customerId, "CUSTOMER"), "Content-Type": "application/json" },
+    body: JSON.stringify({
+      category: "PARCEL_DELAY",
+      title: "Parcel delivery is delayed",
+      description: "The parcel has not moved from the hub and needs a status check.",
+      trackingId: "NRK-2026-000001",
+    }),
+  });
+  const createdBody = await created.json();
+  assert.equal(created.status, 201);
+  assert.equal(createdBody.supportCase.status, "OPEN");
+  assert.equal(createdBody.supportCase.trackingId, "NRK-2026-000001");
+  assert.equal(Object.hasOwn(createdBody.supportCase, "ownerNote"), false);
+
+  const listed = await fetch(`${baseUrl}/api/v1/support`, {
+    headers: auth(customerId, "CUSTOMER"),
+  });
+  const listBody = await listed.json();
+  assert.equal(listed.status, 200);
+  assert.equal(listBody.supportCases.length, 1);
+  assert.equal(listBody.supportCases[0].caseNumber, createdBody.supportCase.caseNumber);
+
+  const otherList = await fetch(`${baseUrl}/api/v1/support`, {
+    headers: auth(otherCustomerId, "CUSTOMER"),
+  });
+  assert.equal((await otherList.json()).supportCases.length, 0);
+});
+
+test("only Owner can review cases and user sees status without private Owner note", async () => {
+  const create = await fetch(`${baseUrl}/api/v1/support`, {
+    method: "POST",
+    headers: { ...auth(customerId, "CUSTOMER"), "Content-Type": "application/json" },
+    body: JSON.stringify({
+      category: "APP_TECHNICAL",
+      title: "App login issue",
+      description: "The application closes when I open the booking screen.",
+    }),
+  });
+  const created = await create.json();
+  const caseId = created.supportCase.id;
+
+  const forbidden = await fetch(`${baseUrl}/api/v1/support/${caseId}`, {
+    method: "PATCH",
+    headers: { ...auth(customerId, "CUSTOMER"), "Content-Type": "application/json" },
+    body: JSON.stringify({ status: "IN_REVIEW", ownerNote: "Internal note" }),
+  });
+  assert.equal(forbidden.status, 403);
+
+  const updated = await fetch(`${baseUrl}/api/v1/support/${caseId}`, {
+    method: "PATCH",
+    headers: { ...auth(ownerId, "OWNER"), "Content-Type": "application/json" },
+    body: JSON.stringify({ status: "IN_REVIEW", ownerNote: "Checking the reported issue." }),
+  });
+  const updatedBody = await updated.json();
+  assert.equal(updated.status, 200);
+  assert.equal(updatedBody.supportCase.status, "IN_REVIEW");
+  assert.equal(updatedBody.supportCase.ownerNote, "Checking the reported issue.");
+
+  const customerList = await fetch(`${baseUrl}/api/v1/support`, {
+    headers: auth(customerId, "CUSTOMER"),
+  });
+  const cases = (await customerList.json()).supportCases;
+  const visible = cases.find((item) => item.id === caseId);
+  assert.equal(visible.status, "IN_REVIEW");
+  assert.equal(Object.hasOwn(visible, "ownerNote"), false);
+
+  const audit = db.prepare(
+    "SELECT COUNT(*) AS count FROM audit_logs WHERE entity_type = 'SUPPORT_CASE'",
+  ).get();
+  assert.equal(audit.count, 3);
+});
+
+test.after(async () => {
+  await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+  closeDatabase();
+  rmSync(testDirectory, { recursive: true, force: true });
+});
