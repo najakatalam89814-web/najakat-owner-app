@@ -146,6 +146,48 @@ test("only Owner can read recent hub scan history with parcel and scanner detail
   const customerResponse = await fetch(`${baseUrl}/api/v1/parcels/hub-scans`, { headers: auth(customerId, "CUSTOMER") });
   assert.equal(customerResponse.status, 403);
 });
+test("Owner Hub Scan History supports bounded pagination and tracking or hub-name search", async () => {
+  const firstPage = await fetch(`${baseUrl}/api/v1/parcels/hub-scans?limit=1&offset=0`, {
+    headers: auth(ownerId, "OWNER"),
+  });
+  assert.equal(firstPage.status, 200);
+  const firstPayload = await firstPage.json();
+  assert.equal(firstPayload.pagination.limit, 1);
+  assert.equal(firstPayload.pagination.offset, 0);
+  assert.ok(firstPayload.pagination.total >= 2);
+  assert.equal(firstPayload.scans.length, 1);
+  assert.equal(firstPayload.pagination.hasMore, true);
+
+  const secondPage = await fetch(`${baseUrl}/api/v1/parcels/hub-scans?limit=1&offset=1`, {
+    headers: auth(ownerId, "OWNER"),
+  });
+  assert.equal(secondPage.status, 200);
+  const secondPayload = await secondPage.json();
+  assert.equal(secondPayload.scans.length, 1);
+  assert.notEqual(secondPayload.scans[0].id, firstPayload.scans[0].id);
+
+  const trackingSearch = await fetch(`${baseUrl}/api/v1/parcels/hub-scans?q=NRK-2026-000093`, {
+    headers: auth(ownerId, "OWNER"),
+  });
+  assert.equal(trackingSearch.status, 200);
+  const searchPayload = await trackingSearch.json();
+  assert.ok(searchPayload.scans.length >= 2);
+  assert.ok(searchPayload.scans.every((scanRecord) => scanRecord.tracking_id === "NRK-2026-000093"));
+  assert.equal(searchPayload.pagination.total, searchPayload.scans.length);
+
+  const hubSearch = await fetch(`${baseUrl}/api/v1/parcels/hub-scans?q=Kasba%20Hub`, {
+    headers: auth(ownerId, "OWNER"),
+  });
+  assert.equal(hubSearch.status, 200);
+  const hubPayload = await hubSearch.json();
+  assert.ok(hubPayload.scans.length >= 2);
+
+  const invalid = await fetch(`${baseUrl}/api/v1/parcels/hub-scans?limit=201`, {
+    headers: auth(ownerId, "OWNER"),
+  });
+  assert.equal(invalid.status, 400);
+});
+
 test.after(async () => {
   await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   closeDatabase();
