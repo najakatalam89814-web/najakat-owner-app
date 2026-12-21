@@ -55,7 +55,7 @@ export async function provisionFirstOwner({
     `).run(
       result.lastInsertRowid,
       String(result.lastInsertRowid),
-      JSON.stringify({ role: "OWNER", phone }),
+      JSON.stringify({ role: "OWNER" }),
     );
 
     return Number(result.lastInsertRowid);
