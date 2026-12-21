@@ -411,8 +411,8 @@ router.get(
     }
 
     const { limit, offset, q } = parsed.data;
-    const search = q ? `AND (p.tracking_id LIKE ? ESCAPE '\\\\' OR hs.hub_name LIKE ? ESCAPE '\\\\')` : "";
-    const searchTerm = `%${q.replace(/[\\\\%_]/g, (character) => `\\\\${character}`)}%`;
+    const search = q ? "AND (p.tracking_id LIKE ? OR hs.hub_name LIKE ?)" : "";
+    const searchTerm = `%${q}%`;
     const parameters = q ? [searchTerm, searchTerm] : [];
     const scans = db.prepare(`
       SELECT
