@@ -979,6 +979,16 @@ router.post(
       ).run(delivery.id, parcel.id, parsed.data.deliveryEarningPaise, parsed.data.note);
       entries.push({ id: Number(deliveryResult.lastInsertRowid), entryType: "DELIVERY_EARNING", amountPaise: parsed.data.deliveryEarningPaise });
 
+      // Record the remainder as company commission so the collected parcel amount
+      // is fully reconciled between Seller, Delivery Partner, and NAJAKAT EXPRESS.
+      const companyCommissionPaise = parcel.final_amount_paise
+        - parsed.data.sellerEarningPaise
+        - parsed.data.deliveryEarningPaise;
+      const commissionResult = db.prepare(
+        "INSERT INTO payout_ledger (user_id, parcel_id, entry_type, amount_paise, status, reference_note) VALUES (?, ?, 'COMPANY_COMMISSION', ?, 'APPROVED', ?)",
+      ).run(req.auth.userId, parcel.id, companyCommissionPaise, parsed.data.note);
+      entries.push({ id: Number(commissionResult.lastInsertRowid), entryType: "COMPANY_COMMISSION", amountPaise: companyCommissionPaise });
+
       db.prepare(
         "INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details_json, ip_address) VALUES (?, 'PARCEL_PAYOUT_ALLOCATION_CREATED', 'PARCEL', ?, ?, ?)",
       ).run(req.auth.userId, String(parcel.id), JSON.stringify({
@@ -987,6 +997,7 @@ router.post(
         deliveryPartnerId: parcel.delivery_partner_id,
         sellerEarningPaise: parsed.data.sellerEarningPaise,
         deliveryEarningPaise: parsed.data.deliveryEarningPaise,
+        companyCommissionPaise,
         collectedAmountPaise: parcel.final_amount_paise,
         note: parsed.data.note,
       }), req.ip);
