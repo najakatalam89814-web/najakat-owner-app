@@ -513,6 +513,8 @@ class MainActivity : Activity() {
 
         val status = makeText("सहायता रिक्वेस्ट लोड हो रही है।", 14, muted, false)
         page.addView(status, itemParams())
+        val caseContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        page.addView(caseContainer, itemParams())
 
         fun refreshCases() {
             val currentToken = token
@@ -524,9 +526,9 @@ class MainActivity : Activity() {
                 result.fold(
                     onSuccess = { response ->
                         val cases = response.optJSONArray("supportCases")
-                        page.removeViews(2, (page.childCount - 2).coerceAtLeast(0))
+                        caseContainer.removeAllViews()
                         if (cases == null || cases.length() == 0) {
-                            page.addView(makeText("अभी कोई सहायता रिक्वेस्ट नहीं है।", 14, muted, false), itemParams())
+                            caseContainer.addView(makeText("अभी कोई सहायता रिक्वेस्ट नहीं है।", 14, muted, false), itemParams())
                         } else {
                             for (index in 0 until cases.length()) {
                                 val item = cases.optJSONObject(index) ?: continue
@@ -560,7 +562,7 @@ class MainActivity : Activity() {
                                     actions.addView(resolve, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
                                     card.addView(actions, itemParams())
                                 }
-                                page.addView(card, itemParams())
+                                caseContainer.addView(card, itemParams())
                             }
                         }
                         status.text = if (isOwner) "सभी सहायता रिक्वेस्ट" else "आपकी सहायता रिक्वेस्ट"
