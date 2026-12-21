@@ -182,3 +182,12 @@ This section supersedes the older Help & Support statements above that said supp
 - Owner AI Manager is informational only and must not be presented as an operational assistant.
 - Several routed screens consolidate multiple menu actions into a common screen (for example Delivery task actions and Customer booking/payment/status history). A route existing does not prove every underlying operation is end-to-end complete; each must be physically tested against the deployed backend.
 - This is a source-level route audit, not a full functional acceptance test. Production readiness remains blocked by the items in `production-release-runbook.md`.
+
+
+## Latest four-app CI artifact verification — 2026-12-21
+
+- Branch head at verification: `02ca2f973968917a96c18e085233f8cdb0707a2a`.
+- Push Build #516 (run `50758956302`) completed successfully: backend-test and Android build both passed. Artifact `Najakat-Express-Test-APKs` (ID `17420025565`) was downloaded. Its manifest identifies the exact branch head `02ca2f973968917a96c18e085233f8cdb0707a2a`; it contains all four Debug APKs (Owner, Customer, Seller, Delivery), and all four SHA-256 checks passed.
+- Pull Request Build #517 (run `50758962700`) also completed successfully: backend-test and Android build both passed. Artifact `Najakat-Express-Test-APKs` (ID `17419434229`) was downloaded and inspected; all four APK SHA-256 checks passed. Its manifest identifies GitHub's PR merge/test commit `a744c0b0a478dc884c6fa4c9f8fef36affee9315`, not the branch head. Do not label this PR artifact as built from the branch-head SHA.
+- Both artifacts are Debug/Test APKs, not production-signed. CI success and checksum verification do not constitute physical-device acceptance or production release approval.
+- PR #14 remains open, Draft, and unmerged.
