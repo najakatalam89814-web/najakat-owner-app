@@ -219,3 +219,12 @@ This section supersedes the older Help & Support statements above that said supp
 - Android support screen is shared by the non-Owner roles and Owner; it provides category/title/description/optional NRK Tracking ID, case list, refresh, and Owner status buttons.
 - Remaining support limitations: no live helpline/chat provider, no push/SMS/WhatsApp status notification, no user-visible resolution note, and no explicit pagination/search in the support list. Physical-device workflow verification is still pending.
 - Do not describe Help & Support as informational-only or claim a live helpline; the earlier backlog wording was stale and is corrected above.
+
+## Support case pagination follow-up — 2026-12-21
+
+- Backend `GET /api/v1/support` now accepts a bounded `limit` (1–100, default 25) and `offset` (0–1,000,000, default 0), and returns `pagination.limit`, `offset`, `total`, and `hasMore`. The optional status filter remains available.
+- Added backend regression coverage for first/second page separation, accurate totals, hasMore transitions, and rejection of an out-of-range offset.
+- Updated the shared Support screen in all four app flavors to show 25 cases per page, total/range information, and Previous/Next controls. Refresh returns to the first page.
+- Updated `backend/README.md` with the API contract and reiterated that this is not a live helpline or notification provider.
+- Commits: `be6de26` (API), `ce91ff7` (pagination tests), `2a8a6a6` (Android UI), `9cd3b10` (API documentation).
+- GitHub Actions Build #629 (PR run `50859452716`) is the validation run for the Android UI commit; backend and Android jobs were still running at the time of this note. Do not treat this follow-up as CI-verified until the final branch-head run passes both jobs and uploads the four Debug APKs.
