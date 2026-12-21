@@ -114,6 +114,8 @@ jobs:
           fi
           [[ "$VERSION_CODE" =~ ^[1-9][0-9]*$ ]] || { echo "versionCode must be a positive integer"; exit 1; }
           [[ "$VERSION_NAME" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9.-]+)?$ ]] || { echo "versionName must look like 1.0.0"; exit 1; }
+          echo "NAJAKAT_RELEASE_VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
+          echo "NAJAKAT_RELEASE_VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
           gradle assembleOwnerRelease assembleCustomerRelease assembleSellerRelease assembleDeliveryRelease bundleOwnerRelease bundleCustomerRelease bundleSellerRelease bundleDeliveryRelease \
             -PNAJAKAT_VERSION_CODE="$VERSION_CODE" \
             -PNAJAKAT_VERSION_NAME="$VERSION_NAME" \
@@ -132,7 +134,8 @@ jobs:
           {
             echo "NAJAKAT EXPRESS - SIGNED RELEASE CANDIDATE"
             echo "Commit: $GITHUB_SHA"
-            echo "Version code: ${{ inputs.version_code }}"
+            echo "Version code: $NAJAKAT_RELEASE_VERSION_CODE"
+            echo "Version name: $NAJAKAT_RELEASE_VERSION_NAME"
             echo "Ref: $GITHUB_REF"
             echo "APK count: $APK_COUNT"
             echo "AAB count: $AAB_COUNT"
