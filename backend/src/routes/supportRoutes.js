@@ -20,7 +20,8 @@ const createCaseSchema = z.object({
 
 const listSchema = z.object({
   status: z.enum(statuses).optional(),
-  limit: z.coerce.number().int().min(1).max(100).default(50),
+  limit: z.coerce.number().int().min(1).max(100).default(25),
+  offset: z.coerce.number().int().min(0).max(1_000_000).default(0),
 }).strict();
 
 const updateCaseSchema = z.object({
@@ -116,18 +117,29 @@ router.get("/", requireAuth, (req, res) => {
     where.push("c.status = ?");
     params.push(parsed.data.status);
   }
-  params.push(parsed.data.limit);
+  const whereSql = where.length ? `WHERE ${where.join(" AND ")}` : "";
+  const total = db.prepare(`
+    SELECT COUNT(*) AS total
+    FROM support_cases c
+    ${whereSql}
+  `).get(...params).total;
 
   const rows = db.prepare(`
     ${selectCases}
-    ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
+    ${whereSql}
     ORDER BY c.created_at DESC, c.id DESC
-    LIMIT ?
-  `).all(...params);
+    LIMIT ? OFFSET ?
+  `).all(...params, parsed.data.limit, parsed.data.offset);
 
   return res.status(HTTP_STATUS.OK).json({
     success: true,
     supportCases: rows.map((row) => publicCase(row, isOwner)),
+    pagination: {
+      limit: parsed.data.limit,
+      offset: parsed.data.offset,
+      total,
+      hasMore: parsed.data.offset + rows.length < total,
+    },
   });
 });
 
