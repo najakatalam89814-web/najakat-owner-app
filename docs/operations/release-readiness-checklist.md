@@ -3,9 +3,14 @@
 Audit date: 2026-12-21
 Scope: parcel-only launch; Owner, Customer, Seller, and Delivery Android apps.
 Current branch: `work/owner-delivery-finance-operations`
-Current PR branch head at this review: `39976441934f20e8b5efc8ea073934b64a291408`
+Current PR branch head at this review: `111a2684b9a8b1bf0a93ced6ca054e403c12670e`
 
 ## Current evidence
+
+- GitHub Actions Build #570 (push run `50841394644`) and Build #571 (PR run `50841402113`) both passed the backend-test and Android build jobs on PR head `111a2684b9a8b1bf0a93ced6ca054e403c12670e`. Backend checks included JavaScript syntax, all backend tests (including the Owner bootstrap audit-log phone privacy assertions), and the production-container build.
+- Build #571 artifact `Najakat-Express-Test-APKs` (ID `17454568475`, ZIP size 9,036,034 bytes, SHA-256 `29fd7809c835247b90aec3f06acd540030162691324ed2aa53f78b6607fe9fd7`) was downloaded and inspected. All four APK checksum entries in `SHA256SUMS.txt` verified successfully. APK sizes: Customer 2,413,550 bytes; Delivery 2,413,614 bytes; Owner 2,414,169 bytes; Seller 2,413,612 bytes.
+- Build #571 manifest records PR validation merge commit `9ad457d1c10e94d40346ef428f01114db4f5ca60`, whose commit message confirms it merges PR head `111a2684b9a8b1bf0a93ced6ca054e403c12670e` into base `22f6e5f789c816df80b0bc66f1d7836db234b495`. This was CI validation only; PR #14 was not merged into `main`.
+- Build #570 also uploaded a test APK artifact (ID `17455715942`); its CI jobs passed, but that second archive was not separately downloaded/inspected because Build #571's archive was fully verified.
 
 - GitHub Actions Build #563 (run `50772828971`) passed both jobs: backend dependency install, JavaScript syntax, full backend tests, production-container build, Android SDK setup, and all four Android Debug APK builds.
 - Artifact `Najakat-Express-Test-APKs` (ID `17424393757`, SHA-256 `7c9baec1d197f424b5cf8c03d3f3c37a35a94be16332b26d5ca818d19589ecb3`) contains four Debug/Test APKs, `TEST-INFO.txt`, and `SHA256SUMS.txt`. The downloaded ZIP was inspected and all four APK checksum entries verified successfully.
