@@ -1947,36 +1947,101 @@ class MainActivity : Activity() {
         val limitNote = makeText("", 12, muted, false)
         page.addView(limitNote, itemParams())
         page.addView(makeText("Hub Scan History", 18, navy, true).apply { setPadding(0, dp(24), 0, dp(8)) })
-        val historyStatus = makeText("पुरानी Hub Scan History लोड हो रही है...", 13, muted, false)
+        val historySearch = EditText(this).apply {
+            hint = "Tracking ID या Hub का नाम खोजें"
+            singleLine = true
+            setTextSize(14f)
+        }
+        page.addView(historySearch, itemParams())
+        val historyStatus = makeText("Hub Scan History लोड हो रही है...", 13, muted, false)
         page.addView(historyStatus, itemParams())
         val historyList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         page.addView(historyList, itemParams())
-        fun loadHubHistory() {
+        var historyOffset = 0
+        var historyTotal = 0
+        val historyPageSize = 25
+        val historyNavigation = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+        }
+        val previousHistory = Button(this).apply { text = "पिछला पेज"; isEnabled = false }
+        val nextHistory = Button(this).apply { text = "अगला पेज"; isEnabled = false }
+        val historyPageLabel = makeText("", 12, muted, false)
+        historyNavigation.addView(previousHistory, LinearLayout.LayoutParams(0, dp(48), 1f))
+        historyNavigation.addView(historyPageLabel, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        historyNavigation.addView(nextHistory, LinearLayout.LayoutParams(0, dp(48), 1f))
+        page.addView(historyNavigation, itemParams())
+        fun loadHubHistory(requestedOffset: Int = historyOffset) {
             historyList.removeAllViews()
-            historyStatus.text = "पुरानी Hub Scan History लोड हो रही है..."
-            ApiClient.request("parcels/hub-scans?limit=100", accessToken = accessToken) { result ->
+            historyStatus.text = "Hub Scan History लोड हो रही है..."
+            previousHistory.isEnabled = false
+            nextHistory.isEnabled = false
+            val query = android.net.Uri.encode(historySearch.text.toString().trim())
+            val queryPart = if (query.isBlank()) "" else "&q=$query"
+            ApiClient.request(
+                "parcels/hub-scans?limit=$historyPageSize&offset=$requestedOffset$queryPart",
+                accessToken = accessToken
+            ) { result ->
                 result.fold(
                     onSuccess = { response ->
                         val scans = response.optJSONArray("scans")
-                        if (scans == null || scans.length() == 0) historyStatus.text = "अभी कोई Hub Scan History उपलब्ध नहीं है।"
-                        else {
-                            historyStatus.text = "हाल के ${scans.length()} Hub Scan रिकॉर्ड"
-                            for (index in 0 until scans.length()) {
-                                val scan = scans.optJSONObject(index) ?: continue
+                        val pagination = response.optJSONObject("pagination")
+                        historyOffset = pagination?.optInt("offset", requestedOffset) ?: requestedOffset
+                        historyTotal = pagination?.optInt("total", scans?.length() ?: 0) ?: (scans?.length() ?: 0)
+                        val count = scans?.length() ?: 0
+                        if (count == 0) {
+                            historyStatus.text = if (historyTotal == 0) "इस खोज में कोई Hub Scan रिकॉर्ड नहीं मिला।" else "इस पेज पर रिकॉर्ड नहीं हैं।"
+                        } else {
+                            historyStatus.text = "कुल $historyTotal रिकॉर्ड • इस पेज पर $count"
+                            for (index in 0 until count) {
+                                val scan = scans?.optJSONObject(index) ?: continue
                                 val received = scan.optString("scan_type") == "HUB_RECEIVED"
-                                val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(12), dp(12), dp(12)); background = rounded(white, 10); elevation = dp(1).toFloat() }
+                                val card = LinearLayout(this).apply {
+                                    orientation = LinearLayout.VERTICAL
+                                    setPadding(dp(12), dp(12), dp(12), dp(12))
+                                    background = rounded(white, 10)
+                                    elevation = dp(1).toFloat()
+                                }
                                 card.addView(makeText(scan.optString("tracking_id"), 15, navy, true))
                                 val action = if (received) "हब पर प्राप्त" else "हब से रवाना"
-                                val condition = when (scan.optString("package_condition")) { "GOOD" -> "सही"; "DAMAGED" -> "क्षतिग्रस्त"; "REPACK_REQUIRED" -> "दोबारा पैक जरूरी"; else -> scan.optString("package_condition", "दर्ज नहीं") }
-                                card.addView(makeText("$action • ${scan.optString("hub_name")}\nवजन: ${scan.optDouble("weight_kg")} kg • पैकेज: $condition\nकर्मचारी: ${scan.optString("scanned_by_name")}\nसमय: ${scan.optString("created_at")}", 13, muted, false).apply { setPadding(0, dp(6), 0, 0) })
+                                val condition = when (scan.optString("package_condition")) {
+                                    "GOOD" -> "सही"
+                                    "DAMAGED" -> "क्षतिग्रस्त"
+                                    "REPACK_REQUIRED" -> "दोबारा पैक जरूरी"
+                                    else -> scan.optString("package_condition", "दर्ज नहीं")
+                                }
+                                card.addView(makeText(
+                                    "$action • ${scan.optString("hub_name")}\nवजन: ${scan.optDouble("weight_kg")} kg • पैकेज: $condition\nकर्मचारी: ${scan.optString("scanned_by_name")}\nसमय: ${scan.optString("created_at")}",
+                                    13, muted, false
+                                ).apply { setPadding(0, dp(6), 0, 0) })
                                 historyList.addView(card, itemParams())
                             }
                         }
+                        val currentPage = historyOffset / historyPageSize + 1
+                        val totalPages = if (historyTotal == 0) 1 else (historyTotal + historyPageSize - 1) / historyPageSize
+                        historyPageLabel.text = "पेज $currentPage / $totalPages"
+                        previousHistory.isEnabled = historyOffset > 0
+                        nextHistory.isEnabled = historyOffset + count < historyTotal
                     },
-                    onFailure = { error -> historyStatus.text = error.message ?: "Hub Scan History लोड नहीं हुई।" }
+                    onFailure = { error ->
+                        historyStatus.text = error.message ?: "Hub Scan History लोड नहीं हुई।"
+                        historyPageLabel.text = ""
+                    }
                 )
             }
         }
+        previousHistory.setOnClickListener {
+            loadHubHistory((historyOffset - historyPageSize).coerceAtLeast(0))
+        }
+        nextHistory.setOnClickListener {
+            loadHubHistory(historyOffset + historyPageSize)
+        }
+        val searchHistoryButton = Button(this).apply {
+            text = "History खोजें"
+            setOnClickListener { loadHubHistory(0) }
+        }
+        page.addView(searchHistoryButton, itemParams())
+
         fun loadHubParcels() {
             list.removeAllViews()
             status.text = "हब के पार्सल लोड हो रहे हैं..."
