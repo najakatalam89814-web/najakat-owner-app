@@ -1981,11 +1981,12 @@ class MainActivity : Activity() {
         }
         scroll.addView(page)
         addHeader(page, "Hub Management")
+        var refreshHubLists: (() -> Unit)? = null
         val qrScanButton = Button(this).apply {
             text = "पार्सल QR कैमरा से स्कैन करें"
             setTextColor(white)
             backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
-            setOnClickListener { startOwnerHubQrScan(null) }
+            setOnClickListener { startOwnerHubQrScan { refreshHubLists?.invoke() } }
         }
         page.addView(qrScanButton, itemParams())
         page.addView(makeText(
@@ -2180,7 +2181,8 @@ class MainActivity : Activity() {
                 loadHubParcels()
             }
         }
-        val refresh = Button(this).apply { text = "Hub सूची और History Refresh करें"; setOnClickListener { loadHubParcels(); loadHubHistory() } }
+        refreshHubLists = { loadHubParcels(); loadHubHistory() }
+        val refresh = Button(this).apply { text = "Hub सूची और History Refresh करें"; setOnClickListener { refreshHubLists?.invoke() } }
         page.addView(refresh, itemParams())
         val back = Button(this).apply {
             text = "मुख्य पेज पर वापस जाएँ"
