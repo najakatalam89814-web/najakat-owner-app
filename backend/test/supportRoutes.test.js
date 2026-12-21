@@ -133,18 +133,29 @@ test("only Owner can review cases and user sees status without private Owner not
   assert.equal(updatedBody.supportCase.status, "IN_REVIEW");
   assert.equal(updatedBody.supportCase.ownerNote, "Checking the reported issue.");
 
+  // Changing only the status must not erase the previous private Owner note.
+  const statusOnlyUpdate = await fetch(`${baseUrl}/api/v1/support/${caseId}`, {
+    method: "PATCH",
+    headers: { ...auth(ownerId, "OWNER"), "Content-Type": "application/json" },
+    body: JSON.stringify({ status: "RESOLVED" }),
+  });
+  const statusOnlyBody = await statusOnlyUpdate.json();
+  assert.equal(statusOnlyUpdate.status, 200);
+  assert.equal(statusOnlyBody.supportCase.status, "RESOLVED");
+  assert.equal(statusOnlyBody.supportCase.ownerNote, "Checking the reported issue.");
+
   const customerList = await fetch(`${baseUrl}/api/v1/support`, {
     headers: auth(customerId, "CUSTOMER"),
   });
   const cases = (await customerList.json()).supportCases;
   const visible = cases.find((item) => item.id === caseId);
-  assert.equal(visible.status, "IN_REVIEW");
+  assert.equal(visible.status, "RESOLVED");
   assert.equal(Object.hasOwn(visible, "ownerNote"), false);
 
   const audit = db.prepare(
     "SELECT COUNT(*) AS count FROM audit_logs WHERE entity_type = 'SUPPORT_CASE'",
   ).get();
-  assert.equal(audit.count, 3);
+  assert.equal(audit.count, 4);
 });
 
 test.after(async () => {
