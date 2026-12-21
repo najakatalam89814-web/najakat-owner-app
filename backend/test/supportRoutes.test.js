@@ -160,6 +160,13 @@ test("only Owner can review cases and user sees status without private Owner not
 
 
 test("support case listing paginates records and returns accurate totals", async () => {
+  const before = await fetch(`${baseUrl}/api/v1/support?limit=100&offset=0`, {
+    headers: auth(ownerId, "OWNER"),
+  });
+  const beforeBody = await before.json();
+  assert.equal(before.status, 200);
+  const baselineTotal = beforeBody.pagination.total;
+
   for (const suffix of ["one", "two", "three"]) {
     const response = await fetch(`${baseUrl}/api/v1/support`, {
       method: "POST",
@@ -173,13 +180,14 @@ test("support case listing paginates records and returns accurate totals", async
     assert.equal(response.status, 201);
   }
 
+  const expectedTotal = baselineTotal + 3;
   const firstResponse = await fetch(`${baseUrl}/api/v1/support?limit=2&offset=0`, {
     headers: auth(ownerId, "OWNER"),
   });
   const first = await firstResponse.json();
   assert.equal(firstResponse.status, 200);
   assert.equal(first.supportCases.length, 2);
-  assert.equal(first.pagination.total, 3);
+  assert.equal(first.pagination.total, expectedTotal);
   assert.equal(first.pagination.offset, 0);
   assert.equal(first.pagination.hasMore, true);
 
@@ -188,14 +196,24 @@ test("support case listing paginates records and returns accurate totals", async
   });
   const second = await secondResponse.json();
   assert.equal(secondResponse.status, 200);
-  assert.equal(second.supportCases.length, 1);
-  assert.equal(second.pagination.total, 3);
+  assert.equal(second.supportCases.length, 2);
+  assert.equal(second.pagination.total, expectedTotal);
   assert.equal(second.pagination.offset, 2);
-  assert.equal(second.pagination.hasMore, false);
-  assert.equal(
-    new Set([...first.supportCases, ...second.supportCases].map((item) => item.id)).size,
-    3,
-  );
+  assert.equal(second.pagination.hasMore, true);
+
+  const thirdResponse = await fetch(`${baseUrl}/api/v1/support?limit=2&offset=4`, {
+    headers: auth(ownerId, "OWNER"),
+  });
+  const third = await thirdResponse.json();
+  assert.equal(thirdResponse.status, 200);
+  assert.equal(third.supportCases.length, expectedTotal - 4);
+  assert.equal(third.pagination.total, expectedTotal);
+  assert.equal(third.pagination.offset, 4);
+  assert.equal(third.pagination.hasMore, false);
+
+  const visibleIds = [...first.supportCases, ...second.supportCases, ...third.supportCases]
+    .map((item) => item.id);
+  assert.equal(new Set(visibleIds).size, expectedTotal);
 
   const invalidOffset = await fetch(`${baseUrl}/api/v1/support?offset=1000001`, {
     headers: auth(ownerId, "OWNER"),
