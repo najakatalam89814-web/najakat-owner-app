@@ -191,3 +191,12 @@ This section supersedes the older Help & Support statements above that said supp
 - Pull Request Build #517 (run `50758962700`) also completed successfully: backend-test and Android build both passed. Artifact `Najakat-Express-Test-APKs` (ID `17419434229`) was downloaded and inspected; all four APK SHA-256 checks passed. Its manifest identifies GitHub's PR merge/test commit `a744c0b0a478dc884c6fa4c9f8fef36affee9315`, not the branch head. Do not label this PR artifact as built from the branch-head SHA.
 - Both artifacts are Debug/Test APKs, not production-signed. CI success and checksum verification do not constitute physical-device acceptance or production release approval.
 - PR #14 remains open, Draft, and unmerged.
+
+
+## Owner delivery partner directory pagination — 2026-12-21
+
+- Updated `GET /api/v1/owner-operations/delivery-partners` to accept validated `limit` (1–100, default 50) and `offset` (0–100000, default 0), retaining the optional service-area filter.
+- Response now includes `pagination.limit`, `pagination.offset`, `pagination.total`, and `pagination.hasMore`. The default response remains compatible with existing clients that read `deliveryPartners`.
+- Added backend test coverage for a bounded first page, total/hasMore metadata, and rejection of a limit above 100.
+- Commits: `87049cb` (route) and `e22c96b` (test).
+- CI for this latest change has not yet been observed; treat this as implemented in source but not build/test verified until GitHub Actions reports success.
