@@ -102,6 +102,11 @@ class MainActivity : Activity() {
                     "यहाँ बेस चार्ज, दूरी, वजन, हैंडलिंग, पैकिंग और कमीशन की दरें Owner तय करेगा। AI की सुझाई कीमत और Owner की कीमत अलग दर्ज होंगी। अंतिम मंजूरी के बाद ही ग्राहक को कीमत दिखाई जाएगी। अभी सुरक्षित Backend API तैयार है; ऐप का लाइव सर्वर कनेक्शन अगला चरण है।"
                 ),
                 MenuItem(
+                    "Owner Activity Log",
+                    "Owner द्वारा की गई कार्रवाइयों का सुरक्षित रिकॉर्ड।",
+                    "लॉगिन, मंजूरी, भुगतान, पार्सल और अन्य दर्ज प्रशासनिक गतिविधियों का रिकॉर्ड देखें।"
+                ),
+                MenuItem(
                     "Owner AI Manager",
                     "Owner के लिए अलग AI प्रबंधन सुविधा।",
                     "यह सुविधा केवल Owner के लिए होगी। महत्वपूर्ण कार्रवाई से पहले आपकी पुष्टि ली जाएगी और गतिविधियों का रिकॉर्ड रखा जाएगा।"
@@ -326,6 +331,10 @@ class MainActivity : Activity() {
     }
 
     private fun showDetail(item: MenuItem) {
+        if (BuildConfig.APP_ROLE == "owner" && item.title == "Owner Activity Log") {
+            showOwnerActivityLogScreen()
+            return
+        }
         if (item.title == "Help & Support" || (BuildConfig.APP_ROLE == "owner" && item.title == "Support Cases")) {
             showSupportScreen()
             return
@@ -3291,6 +3300,109 @@ class MainActivity : Activity() {
             status.text = "Owner लॉगिन और Backend HTTPS सर्वर जरूरी है।"
             refresh.isEnabled = false
         } else loadReviews()
+    }
+
+    private fun showOwnerActivityLogScreen() {
+        val scroll = ScrollView(this).apply { setBackgroundColor(backgroundColor); isFillViewport = true }
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(22), dp(20), dp(30))
+        }
+        scroll.addView(page)
+        addHeader(page, "Owner Activity Log")
+        val status = makeText("प्रशासनिक गतिविधियों का रिकॉर्ड लोड हो रहा है...", 14, muted, false)
+        page.addView(status, itemParams())
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        page.addView(list, itemParams())
+
+        val pageSize = 25
+        var currentOffset = 0
+        var totalEntries = 0
+        val pageInfo = makeText("", 13, muted, false)
+        val previous = Button(this).apply { text = "पिछला पेज"; isEnabled = false }
+        val next = Button(this).apply { text = "अगला पेज"; isEnabled = false }
+        val navigation = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(previous, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(6) })
+            addView(next, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginStart = dp(6) })
+        }
+        page.addView(navigation, itemParams())
+        page.addView(pageInfo, itemParams())
+
+        fun loadLogs() {
+            list.removeAllViews()
+            status.text = "गतिविधियाँ लोड हो रही हैं..."
+            previous.isEnabled = false
+            next.isEnabled = false
+            ApiClient.request(
+                "owner/audit-logs?limit=$pageSize&offset=$currentOffset",
+                accessToken = accessToken
+            ) { result ->
+                result.fold(
+                    onSuccess = { response ->
+                        val logs = response.optJSONArray("auditLogs")
+                        val pagination = response.optJSONObject("pagination")
+                        totalEntries = pagination?.optInt("total", logs?.length() ?: 0) ?: (logs?.length() ?: 0)
+                        if (logs == null || logs.length() == 0) {
+                            status.text = if (currentOffset == 0) "अभी कोई गतिविधि रिकॉर्ड उपलब्ध नहीं है।" else "इस पेज पर कोई रिकॉर्ड नहीं है।"
+                            pageInfo.text = ""
+                        } else {
+                            status.text = "कुल रिकॉर्ड: $totalEntries"
+                            pageInfo.text = "दिखाए जा रहे हैं: ${currentOffset + 1}–${currentOffset + logs.length()} / $totalEntries"
+                            for (i in 0 until logs.length()) {
+                                val entry = logs.optJSONObject(i) ?: continue
+                                val details = entry.optJSONObject("details")
+                                val detailsText = details?.toString() ?: "अतिरिक्त विवरण उपलब्ध नहीं"
+                                val card = LinearLayout(this).apply {
+                                    orientation = LinearLayout.VERTICAL
+                                    setPadding(dp(13), dp(11), dp(13), dp(11))
+                                    background = rounded(white, 10)
+                                }
+                                card.addView(makeText(entry.optString("action", "UNKNOWN_ACTION"), 15, navy, true))
+                                card.addView(makeText(
+                                    "समय: ${entry.optString("createdAt", "—")}\nउपयोगकर्ता ID: ${entry.optString("actorUserId", "—")}\nविषय: ${entry.optString("entityType", "—")} / ${entry.optString("entityId", "—")}\nविवरण: $detailsText",
+                                    12, muted, false
+                                ).apply { setPadding(0, dp(6), 0, 0) })
+                                list.addView(card, itemParams())
+                            }
+                        }
+                        previous.isEnabled = currentOffset > 0
+                        next.isEnabled = currentOffset + (logs?.length() ?: 0) < totalEntries
+                    },
+                    onFailure = { error ->
+                        status.text = error.message ?: "गतिविधि रिकॉर्ड नहीं खुल सका।"
+                        pageInfo.text = ""
+                    }
+                )
+            }
+        }
+
+        previous.setOnClickListener {
+            if (currentOffset >= pageSize) {
+                currentOffset -= pageSize
+                loadLogs()
+            }
+        }
+        next.setOnClickListener {
+            if (currentOffset + pageSize < totalEntries) {
+                currentOffset += pageSize
+                loadLogs()
+            }
+        }
+        page.addView(Button(this).apply {
+            text = "Refresh करें"
+            setOnClickListener { currentOffset = 0; loadLogs() }
+        }, itemParams())
+        page.addView(Button(this).apply {
+            text = "मुख्य पेज पर वापस जाएँ"
+            setTextColor(white)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
+            setOnClickListener { showHome() }
+        }, itemParams())
+        setContentView(scroll)
+        if (accessToken.isNullOrBlank()) {
+            status.text = "Owner लॉगिन जरूरी है।"
+        } else loadLogs()
     }
 
     private fun showOwnerDeliveryPartnersScreen() {
