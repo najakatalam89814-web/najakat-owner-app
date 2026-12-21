@@ -111,3 +111,12 @@ The Owner or the Delivery Partner assigned to a parcel can submit a hub scan usi
 - Both endpoints create a PENDING profile and an inactive account. The applicant cannot sign in or access operational APIs while pending.
 - The Owner reviews the application using `GET /api/v1/owner/approvals` and approves/rejects/suspends it using the existing Owner approval endpoints. Approval activates the account; rejection or suspension disables sign-in. All decisions are audit logged.
 - This is application-level onboarding only. Identity/document verification, OTP phone verification, and SMS notifications are not integrated yet.
+
+
+### Help & Support case API
+
+Authenticated users can submit a support case with `POST /api/v1/support` using `category`, `title`, `description`, and an optional owned `trackingId`. Customers, Sellers and Delivery Partners can list only their own cases; the Owner can list the company-wide queue with `GET /api/v1/support?limit=25&offset=0`.
+
+The list limit is 1–100 (default 25) and offset is a non-negative integer up to 1,000,000. Responses include `pagination.limit`, `offset`, `total` and `hasMore`. The optional `status` filter accepts `OPEN`, `IN_REVIEW`, `RESOLVED` or `CLOSED`. Only the Owner can update a case with `PATCH /api/v1/support/:caseId`; Owner notes are excluded from customer, Seller and Delivery responses. Case creation and Owner updates are audit logged.
+
+This is an in-app case workflow only. It does not provide a live helpline, WhatsApp/SMS/email notification, or staffed support service.
