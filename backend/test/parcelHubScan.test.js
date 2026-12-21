@@ -130,6 +130,22 @@ test("Owner can record hub receipt and dispatch with audit history", async () =>
   assert.equal(db.prepare("SELECT COUNT(*) AS count FROM audit_logs WHERE entity_type = 'PARCEL' AND entity_id = ? AND action IN ('HUB_RECEIVED', 'HUB_DISPATCHED')").get(String(ownerParcelId)).count, 2);
 });
 
+test("only Owner can read recent hub scan history with parcel and scanner details", async () => {
+  const ownerResponse = await fetch(`${baseUrl}/api/v1/parcels/hub-scans?limit=10`, { headers: auth(ownerId, "OWNER") });
+  assert.equal(ownerResponse.status, 200);
+  const payload = await ownerResponse.json();
+  assert.equal(payload.success, true);
+  assert.ok(payload.scans.length >= 2);
+  assert.equal(payload.scans[0].tracking_id, "NRK-2026-000093");
+  assert.equal(payload.scans[0].scanned_by_name, "Hub Owner");
+  assert.ok(["HUB_RECEIVED", "HUB_DISPATCHED"].includes(payload.scans[0].scan_type));
+
+  const deliveryResponse = await fetch(`${baseUrl}/api/v1/parcels/hub-scans`, { headers: auth(assignedDeliveryId, "DELIVERY") });
+  assert.equal(deliveryResponse.status, 403);
+
+  const customerResponse = await fetch(`${baseUrl}/api/v1/parcels/hub-scans`, { headers: auth(customerId, "CUSTOMER") });
+  assert.equal(customerResponse.status, 403);
+});
 test.after(async () => {
   await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   closeDatabase();
