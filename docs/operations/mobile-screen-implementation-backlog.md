@@ -149,3 +149,26 @@ This section supersedes earlier statements in this document that physical QR sca
 - No live helpline, WhatsApp automation, email/SMS notification, or staffed support service is claimed or configured. Case screens require the backend to be deployed with persistent SQLite storage.
 - Commits: `da830b4` (schema), `420e7f9` (route mount), `7e3f90d` (API), `3e457a5` (tests), `5702de9` and `b38ac95` (Android screens and refresh fix).
 - CI for the support API and Android screen changes is running; do not mark these new screens build-verified until the latest Android and backend jobs pass.
+
+
+## Authoritative support-screen and current app audit — 2026-12-21
+
+This section supersedes the older Help & Support statements above that said support cases were not implemented or that the latest Support UI build was pending.
+
+- Latest source head audited: `ee977d6673e3870e6b5348966e3abf68d3e0319b`.
+- GitHub Actions Build #513 (run `50758371558`) completed successfully. Both backend-test and Android build jobs passed; the Android job built all four Debug variants.
+- Artifact `Najakat-Express-Test-APKs` (ID `17419047495`) was downloaded and its ZIP inspected. It contains Owner, Customer, Seller, and Delivery Debug APKs plus `SHA256SUMS.txt`; all four APK checksum entries verified successfully.
+- The authenticated support API and role-specific support screens are therefore CI-build-verified. This does not verify physical-device behavior or a live support operation. No helpline, staffed support desk, WhatsApp, SMS, or email notification provider is configured.
+- Re-audit of `MainActivity.kt` confirms Owner AI Manager still falls through to the generic informational detail page. It is not a working AI agent, voice assistant, action executor, or conversation audit interface.
+- Other menu entries that are not routed to a dedicated screen remain informational placeholders. The home screen itself warns that some menu functions are not active in this test build. Do not represent the app as feature-complete or production-ready.
+- Seller Tutor is an offline written lesson screen, not an AI/voice tutor.
+- Hub QR scanner is present in source and has passed the CI build; Google Play services module availability and scan/confirmation behavior still need real-device testing.
+- Four Android application IDs remain separate installable flavors in one Android module, not four independent Android source repositories.
+- PR #14 remains Draft and unmerged. The four APKs are Debug/Test artifacts, not signed production releases.
+
+## Next implementation priorities after Support CI
+
+1. Conduct a focused source audit of each role's menu routes and classify every item as live backend-backed, local-only, or informational. Disable misleading launch-critical placeholder actions rather than imply they work.
+2. Run physical-device smoke tests for login/session, booking, tracking, Seller pickup address/packing, Delivery task/OTP, Owner approvals/Hub QR/support review.
+3. Keep Owner AI Manager disabled/informational until a confirmation-gated service and audit trail exist.
+4. Close production infrastructure, UPI reconciliation, OTP/notification, privacy/legal, and signed-release gates before public launch.
