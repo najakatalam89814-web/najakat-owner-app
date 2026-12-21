@@ -176,3 +176,44 @@ Do not run this workflow with a placeholder/test backend or throwaway signing ke
   - Seller: 2,419,302 bytes; SHA-256 `e639ac028c7a7002a4349dbe8193d3139addc9444d45690ba2c1ef4618ee2c6a`
 - Build #636 (run ID `50860257643`) also completed successfully on the same branch head.
 - These are Debug/Test APKs, not production-signed releases. Physical-device acceptance and all production no-go gates remain outstanding. PR #14 remains Draft and unmerged.
+
+
+## Final preparation gaps and Owner-provided decisions — 2026-12-21
+
+The following are not safe to invent in source code or legal documents. They must be confirmed before a public release. This is a preparation register, not a request to share passwords or private signing keys in chat.
+
+### Business identity and customer-facing legal information
+- [ ] Confirm the legal business/operator name to display in policies and invoices (brand remains **NAJAKAT EXPRESS**).
+- [ ] Confirm the public support phone/email and postal business address for customer complaints and privacy requests.
+- [ ] Confirm who is the data controller/operator and the process for account/data deletion, correction, retention, and grievance handling.
+- [ ] Have an India-qualified legal reviewer check the privacy notice, Terms of Service, parcel prohibited-items policy, cancellation/return/refund policy, Seller/Delivery Partner terms, and complaint escalation process.
+- [ ] Publish the reviewed policy URLs and make them accessible in each app and the Play Store listing. A source-code checklist is not a published privacy policy.
+
+### Pricing and field operations
+- [ ] Approve the parcel tariff table: base charge, distance bands, weight bands, extra-weight surcharge, remote-area surcharge (if any), cancellation/return charges, and who bears each charge.
+- [ ] Confirm the exact non-perishable item acceptance/rejection list, packaging standard, declared-value handling, damage/loss complaint process, and prohibited/unsafe goods.
+- [ ] Confirm operating hours, pickup cut-off, delivery attempts, cash collection/settlement schedule, and Seller/Delivery Partner payout cycle.
+- [ ] Complete village/ward/post-office/PIN mapping and Owner-approved service coverage. A PIN-only allowlist is unsafe because one PIN can serve more than one locality.
+- [ ] Confirm pilot staffing and a manual fallback for missed pickup, failed delivery, payment dispute, damaged parcel, and service outage.
+
+### External service and cost decisions
+- [ ] Select hosting provider, region, persistent storage size, backup destination/retention, monitoring, and domain. Obtain a current written quote before activating a paid plan.
+- [ ] Select UPI provider and complete merchant KYC, webhook/signature verification, settlement reconciliation, refund workflow, and test transactions. Do not accept a QR screenshot as payment proof.
+- [ ] Select SMS/WhatsApp provider and complete business verification/template approval, consent wording, sender identity, OTP delivery and failure tests. Do not promise automated OTP until tested.
+- [ ] Decide whether customer support is Owner-operated or staffed, and publish support hours and escalation response targets.
+- [ ] Obtain current Play Console account/registration requirements and confirm the account owner before any payment or app submission.
+
+### Security and release operations
+- [ ] Configure trusted reverse-proxy IP handling for the actual hosting provider; do not enable unrestricted `trust proxy`.
+- [ ] Move rate-limit counters to a shared store if more than one backend instance is used; test rate-limit behavior across restarts/instances.
+- [ ] Configure alerting, log access/retention, secret rotation, database backup automation, and a successful staging restore drill.
+- [ ] Create and securely back up the Android upload keystore offline. Add only the four required protected GitHub secrets through GitHub Settings; never send secrets to the assistant/chat.
+- [ ] Set the production HTTPS API origin and verify it with a staging release build. Confirm versionCode against any previously uploaded Play Store version.
+- [ ] Perform physical-device acceptance for all four APKs and retain redacted test evidence. CI success does not replace device tests.
+- [ ] Complete a security/privacy review and Play Console declarations against the actual app behavior and SDK data collection.
+
+### Guardrails
+- No production Owner account has been bootstrapped; wait until production hosting, secrets, database, and security controls are ready, then obtain explicit Owner approval.
+- No paid hosting, domain, UPI, SMS/WhatsApp, or Play Console service has been activated by this repository work.
+- No production deployment, public release, or PR merge is authorized by this checklist.
+- **Release status remains NOT READY FOR PUBLIC RELEASE** until every applicable gate is evidenced and explicitly approved.
