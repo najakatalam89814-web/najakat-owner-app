@@ -1985,7 +1985,7 @@ class MainActivity : Activity() {
             text = "पार्सल QR कैमरा से स्कैन करें"
             setTextColor(white)
             backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
-            setOnClickListener { startOwnerHubQrScan { loadHubParcels(); loadHubHistory() } }
+            setOnClickListener { startOwnerHubQrScan(null) }
         }
         page.addView(qrScanButton, itemParams())
         page.addView(makeText(
