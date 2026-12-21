@@ -95,14 +95,16 @@ jobs:
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
           test -s "$KEYSTORE_PATH"
           keytool -list -keystore "$KEYSTORE_PATH" -storepass "$STORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null
+          # Only persist the temporary file path between steps. Keep signing
+          # passwords in step-scoped environment variables, not GITHUB_ENV.
           echo "NAJAKAT_UPLOAD_STORE_FILE=$KEYSTORE_PATH" >> "$GITHUB_ENV"
-          echo "NAJAKAT_UPLOAD_STORE_PASSWORD=$STORE_PASSWORD" >> "$GITHUB_ENV"
-          echo "NAJAKAT_UPLOAD_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
-          echo "NAJAKAT_UPLOAD_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
       - name: Build all four signed Release APKs and Play Store bundles
         shell: bash
         env:
           API_BASE_URL: ${{ vars.NAJAKAT_PRODUCTION_API_BASE_URL }}
+          NAJAKAT_UPLOAD_STORE_PASSWORD: ${{ secrets.NAJAKAT_UPLOAD_STORE_PASSWORD }}
+          NAJAKAT_UPLOAD_KEY_ALIAS: ${{ secrets.NAJAKAT_UPLOAD_KEY_ALIAS }}
+          NAJAKAT_UPLOAD_KEY_PASSWORD: ${{ secrets.NAJAKAT_UPLOAD_KEY_PASSWORD }}
           INPUT_VERSION_CODE: ${{ inputs.version_code }}
           INPUT_VERSION_NAME: ${{ inputs.version_name }}
         run: |
