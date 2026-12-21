@@ -2973,12 +2973,78 @@ class MainActivity : Activity() {
             }
             page.addView(button, itemParams())
         }
+        val companyRevenue = Button(this).apply {
+            text = "NAJAKAT EXPRESS कंपनी की कमाई देखें"
+            setOnClickListener { showOwnerCompanyRevenueScreen() }
+        }
+        page.addView(companyRevenue, itemParams())
         val dashboard = Button(this).apply {
             text = "Owner Dashboard और Reports देखें"
             setOnClickListener { showOwnerDashboardScreen() }
         }
         page.addView(dashboard, itemParams())
         if (accessToken.isNullOrBlank()) status.text = "पहले Owner लॉगिन करें।" else loadEntries()
+    }
+
+    private fun showOwnerCompanyRevenueScreen() {
+        val scroll = ScrollView(this).apply { setBackgroundColor(backgroundColor); isFillViewport = true }
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(22), dp(20), dp(30))
+        }
+        scroll.addView(page)
+        addHeader(page, "NAJAKAT EXPRESS — Company Revenue")
+        val summary = makeText("कंपनी कमीशन रिकॉर्ड लोड हो रहे हैं...", 15, muted, false)
+        page.addView(summary)
+        setContentView(scroll)
+
+        fun loadRevenue() {
+            summary.text = "कंपनी कमीशन रिकॉर्ड लोड हो रहे हैं..."
+            page.removeViews(3, (page.childCount - 3).coerceAtLeast(0))
+            ApiClient.request("owner/company-revenue?limit=100&offset=0", accessToken = accessToken) { result ->
+                result.fold(
+                    onSuccess = { response ->
+                        val totals = response.optJSONObject("totals")
+                        val entries = response.optJSONArray("entries")
+                        val totalPaise = totals?.optLong("totalCommissionPaise") ?: 0L
+                        val count = totals?.optInt("entryCount") ?: 0
+                        summary.text = "कुल दर्ज कंपनी कमीशन: ₹\${String.format("%.2f", totalPaise / 100.0)}\nकुल रिकॉर्ड: $count\nयह दर्ज कमीशन का हिसाब है; इसे बैंक में प्राप्त रकम न समझें।"
+                        if (entries == null || entries.length() == 0) {
+                            page.addView(makeText("अभी कंपनी कमीशन का कोई रिकॉर्ड नहीं है।", 14, muted, false))
+                        } else {
+                            for (index in 0 until entries.length()) {
+                                val entry = entries.optJSONObject(index) ?: continue
+                                val card = LinearLayout(this).apply {
+                                    orientation = LinearLayout.VERTICAL
+                                    setPadding(dp(14), dp(12), dp(14), dp(12))
+                                    background = rounded(white, 12)
+                                    elevation = dp(1).toFloat()
+                                }
+                                card.addView(makeText("₹\${String.format("%.2f", entry.optLong("amount_paise") / 100.0)}", 16, navy, true))
+                                card.addView(makeText(
+                                    "Tracking: \${entry.optString("tracking_id", "—")}\nस्थिति: \${entry.optString("status")}\nतारीख: \${entry.optString("created_at")}\nनोट: \${entry.optString("reference_note", "—")}",
+                                    14, muted, false
+                                ))
+                                page.addView(card, itemParams())
+                            }
+                        }
+                    },
+                    onFailure = { error -> summary.text = error.message ?: "कंपनी कमीशन रिकॉर्ड लोड नहीं हुए।" }
+                )
+            }
+        }
+
+        val refresh = Button(this).apply {
+            text = "कमीशन रिकॉर्ड Refresh करें"
+            setOnClickListener { loadRevenue() }
+        }
+        page.addView(refresh, itemParams())
+        val back = Button(this).apply {
+            text = "Payout Review पर वापस जाएँ"
+            setOnClickListener { showOwnerPayoutReviewScreen() }
+        }
+        page.addView(back, itemParams())
+        if (accessToken.isNullOrBlank()) summary.text = "पहले Owner लॉगिन करें।" else loadRevenue()
     }
 
     private fun showOwnerOtpScreen() {
