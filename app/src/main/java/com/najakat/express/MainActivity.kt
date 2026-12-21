@@ -2091,7 +2091,7 @@ class MainActivity : Activity() {
                             list.addView(card, itemParams())
                         }
                         limitNote.text = if (parcels != null && parcels.length() >= 100) {
-                            "नोट: कार्रवाई वाली Hub सूची में नवीनतम 100 पार्सल जाँचे गए हैं। Hub Scan History में अलग से नवीनतम 100 स्कैन रिकॉर्ड दिखते हैं।"
+                            "नोट: कार्रवाई वाली Hub सूची में नवीनतम 100 पार्सल जाँचे गए हैं। History में खोज और पेज के हिसाब से पुराने रिकॉर्ड भी देख सकते हैं।"
                         } else ""
                     },
                     onFailure = { error -> status.text = error.message ?: "हब के पार्सल लोड नहीं हुए।" }
