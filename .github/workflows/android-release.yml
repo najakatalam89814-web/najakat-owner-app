@@ -1,0 +1,148 @@
+name: NAJAKAT EXPRESS Production Android Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_code:
+        description: "Android versionCode (must be greater than the last Play Store release)"
+        required: false
+        type: string
+      version_name:
+        description: "Release version, for example 1.0.0"
+        required: false
+        type: string
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: najakat-production-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Verify backend and Android source
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - name: Install backend dependencies
+        working-directory: backend
+        run: npm ci --no-audit --no-fund
+      - name: Check backend JavaScript
+        working-directory: backend
+        run: find src test -name '*.js' -print0 | xargs -0 -n1 node --check
+      - name: Run backend tests
+        working-directory: backend
+        run: npm test
+
+  signed-release:
+    name: Build four signed Release APKs and AABs
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Validate protected release configuration
+        shell: bash
+        env:
+          API_BASE_URL: ${{ vars.NAJAKAT_PRODUCTION_API_BASE_URL }}
+          KEYSTORE_BASE64: ${{ secrets.NAJAKAT_UPLOAD_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.NAJAKAT_UPLOAD_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.NAJAKAT_UPLOAD_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.NAJAKAT_UPLOAD_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$API_BASE_URL" || { echo "Missing repository variable NAJAKAT_PRODUCTION_API_BASE_URL"; exit 1; }
+          [[ "$API_BASE_URL" == https://* ]] || { echo "Production API URL must use HTTPS"; exit 1; }
+          [[ "$API_BASE_URL" != *free-test.onrender.com* ]] || { echo "Test backend URL cannot be used for a production release"; exit 1; }
+          test -n "$KEYSTORE_BASE64" || { echo "Missing protected upload keystore secret"; exit 1; }
+          test -n "$STORE_PASSWORD" || { echo "Missing upload keystore password"; exit 1; }
+          test -n "$KEY_ALIAS" || { echo "Missing upload key alias"; exit 1; }
+          test -n "$KEY_PASSWORD" || { echo "Missing upload key password"; exit 1; }
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+      - name: Install Android SDK
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Prepare protected upload keystore
+        shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.NAJAKAT_UPLOAD_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.NAJAKAT_UPLOAD_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.NAJAKAT_UPLOAD_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.NAJAKAT_UPLOAD_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          KEYSTORE_PATH="$RUNNER_TEMP/najakat-upload-key.jks"
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+          test -s "$KEYSTORE_PATH"
+          keytool -list -keystore "$KEYSTORE_PATH" -storepass "$STORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null
+          echo "NAJAKAT_UPLOAD_STORE_FILE=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+          echo "NAJAKAT_UPLOAD_STORE_PASSWORD=$STORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "NAJAKAT_UPLOAD_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "NAJAKAT_UPLOAD_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
+      - name: Build all four signed Release APKs and Play Store bundles
+        shell: bash
+        env:
+          API_BASE_URL: ${{ vars.NAJAKAT_PRODUCTION_API_BASE_URL }}
+          INPUT_VERSION_CODE: ${{ inputs.version_code }}
+          INPUT_VERSION_NAME: ${{ inputs.version_name }}
+        run: |
+          set -euo pipefail
+          VERSION_CODE="${INPUT_VERSION_CODE:-$GITHUB_RUN_NUMBER}"
+          VERSION_NAME="${INPUT_VERSION_NAME:-${GITHUB_REF_NAME#v}}"
+          [[ "$VERSION_CODE" =~ ^[1-9][0-9]*$ ]] || { echo "versionCode must be a positive integer"; exit 1; }
+          [[ "$VERSION_NAME" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9.-]+)?$ ]] || { echo "versionName must look like 1.0.0"; exit 1; }
+          gradle assembleOwnerRelease assembleCustomerRelease assembleSellerRelease assembleDeliveryRelease bundleOwnerRelease bundleCustomerRelease bundleSellerRelease bundleDeliveryRelease \
+            -PNAJAKAT_VERSION_CODE="$VERSION_CODE" \
+            -PNAJAKAT_VERSION_NAME="$VERSION_NAME" \
+            -PNAJAKAT_API_BASE_URL="$API_BASE_URL"
+      - name: Verify APK and AAB counts and create checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p release-output
+          find app/build/outputs/apk -type f -name '*-release.apk' -exec cp {} release-output/ \;
+          find app/build/outputs/bundle -type f -name '*.aab' -exec cp {} release-output/ \;
+          APK_COUNT=$(find release-output -maxdepth 1 -name '*.apk' | wc -l)
+          AAB_COUNT=$(find release-output -maxdepth 1 -name '*.aab' | wc -l)
+          test "$APK_COUNT" -eq 4
+          test "$AAB_COUNT" -eq 4
+          {
+            echo "NAJAKAT EXPRESS - SIGNED RELEASE CANDIDATE"
+            echo "Commit: $GITHUB_SHA"
+            echo "Version code: ${{ inputs.version_code }}"
+            echo "Ref: $GITHUB_REF"
+            echo "APK count: $APK_COUNT"
+            echo "AAB count: $AAB_COUNT"
+            echo "Signing: protected Android upload key"
+            echo "Note: signing/build success does not by itself approve production launch."
+          } > release-output/RELEASE-INFO.txt
+          (cd release-output && sha256sum *.apk *.aab > SHA256SUMS.txt)
+      - name: Upload signed release candidate
+        uses: actions/upload-artifact@v4
+        with:
+          name: NAJAKAT-EXPRESS-SIGNED-RELEASE-${{ github.run_number }}
+          path: release-output/*
+          if-no-files-found: error
+          retention-days: 30
