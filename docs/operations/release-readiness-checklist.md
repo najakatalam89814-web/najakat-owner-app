@@ -120,3 +120,16 @@ Do not run this workflow with a placeholder/test backend or throwaway signing ke
 - Build #591 manifest records PR validation merge commit `6a0dd27b0033b774ea810e9cc41262e344d95657`, which merges PR head `08e9bdbf3cec0c55a44ba93d3dc156da301a736c` into base `22f6e5f789c816df80b0bc66f1d7836db234b495`. This is CI validation only; PR #14 remains unmerged.
 - Build #590 artifact ID `17456659169` also uploaded successfully (ZIP SHA-256 `7cd950006e713078ac082399368b65e4bc5b2a2a7f5eb309b3ebc3b3c94c8ce3`); it was not separately downloaded because Build #591's artifact was inspected.
 - These are Debug/Test APKs, not production-signed releases. Production hosting, durable database/restore, UPI reconciliation, OTP provider, physical-device acceptance, signing, and legal/store gates remain outstanding.
+
+## Verified Build #592 and #593 — 2026-12-21
+
+- Both GitHub Actions runs completed successfully on branch head `49ac5879fa39e80041f786fdcb7e74d745b80726`: Build #592 push run `50848907271` and Build #593 pull-request run `50848915606`.
+- Both runs passed the backend-test job (Node.js 20 dependency install, JavaScript syntax, backend tests, and production Docker container build) and Android build job (Java 17, Gradle, Android SDK, four Debug APK builds, manifest/checksum creation, and artifact upload).
+- Build #593 artifact `Najakat-Express-Test-APKs` (ID `17457333883`, 9,048,798 bytes) was downloaded and inspected. ZIP SHA-256: `c0c3f2f0a1379a0b50325eb8b0549f406c2255559a16cfd0c00d028af76f4552`; it matches the GitHub artifact digest.
+- All four APK checksum entries in `SHA256SUMS.txt` verified successfully:
+  - Customer: 2,416,868 bytes
+  - Delivery: 2,416,790 bytes
+  - Owner: 2,416,537 bytes
+  - Seller: 2,416,928 bytes
+- Build #592 artifact ID `17458137386` also uploaded successfully (9,048,793 bytes; ZIP digest `90e141a042c3c48ed8a6ad80e692dd568f3caf0fecc5f4813bfcb48934a780fa`); it was not separately downloaded/inspected because Build #593's archive was inspected.
+- These are Debug/Test APKs, not production-signed releases. PR #14 remains Draft and unmerged. Production backend hosting, durable database/restore, UPI reconciliation, OTP provider, physical-device acceptance, production signing, and legal/store gates remain outstanding.
