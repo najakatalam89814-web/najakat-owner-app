@@ -131,6 +131,22 @@ jobs:
           AAB_COUNT=$(find release-output -maxdepth 1 -name '*.aab' | wc -l)
           test "$APK_COUNT" -eq 4
           test "$AAB_COUNT" -eq 4
+
+          # Do not package a candidate unless every APK has a valid Android
+          # signature and every Play Store bundle has a valid JAR signature.
+          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          test -x "$APKSIGNER"
+          for apk in release-output/*.apk; do
+            echo "Verifying APK signature: $(basename "$apk")"
+            "$APKSIGNER" verify --verbose "$apk"
+          done
+          for bundle in release-output/*.aab; do
+            echo "Verifying AAB signature: $(basename "$bundle")"
+            VERIFY_LOG="$RUNNER_TEMP/aab-signature-$(basename "$bundle").log"
+            jarsigner -verify "$bundle" > "$VERIFY_LOG" 2>&1
+            grep -qi "jar verified" "$VERIFY_LOG"
+          done
+
           {
             echo "NAJAKAT EXPRESS - SIGNED RELEASE CANDIDATE"
             echo "Commit: $GITHUB_SHA"
