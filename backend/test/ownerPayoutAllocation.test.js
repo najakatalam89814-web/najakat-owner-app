@@ -102,6 +102,31 @@ test("Owner can record pending payout amounts only after paid delivery, without 
   assert.equal(duplicate.status, 409);
 });
 
+test("simultaneous Owner payout allocation requests create only one ledger allocation", async () => {
+  const trackingId = "NRK-2026-000705";
+  createParcel({ trackingId });
+  const body = {
+    sellerEarningPaise: 2500,
+    deliveryEarningPaise: 1500,
+    note: "Concurrent allocation protection",
+  };
+
+  const responses = await Promise.all([
+    allocate(trackingId, body),
+    allocate(trackingId, body),
+  ]);
+  const statuses = responses.map((response) => response.status).sort((a, b) => a - b);
+  assert.deepEqual(statuses, [201, 409]);
+
+  const rows = db.prepare(
+    "SELECT entry_type, amount_paise FROM payout_ledger WHERE parcel_id = (SELECT id FROM parcels WHERE tracking_id = ?)",
+  ).all(trackingId);
+  assert.equal(rows.length, 3);
+  assert.equal(rows.find((row) => row.entry_type === "SELLER_EARNING").amount_paise, 2500);
+  assert.equal(rows.find((row) => row.entry_type === "DELIVERY_EARNING").amount_paise, 1500);
+  assert.equal(rows.find((row) => row.entry_type === "COMPANY_COMMISSION").amount_paise, 6000);
+});
+
 test("Owner cannot allocate payouts for unpaid or undelivered parcels", async () => {
   const unpaidTracking = "NRK-2026-000702";
   createParcel({ trackingId: unpaidTracking, paymentStatus: "PENDING" });
