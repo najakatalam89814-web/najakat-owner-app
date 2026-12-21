@@ -15,7 +15,7 @@ Reviewed commit: `e04b2d3e66a8b733eae218e6a50edaab9021172f`
 
 1. **Reverse-proxy IP handling:** `backend/src/server.js` does not configure Express `trust proxy`. Behind a reverse proxy, Express may see the proxy address as `req.ip`, causing unrelated clients to share a rate-limit bucket. Do not set `trust proxy=true` blindly: trusting arbitrary forwarded headers can let clients spoof their IP and bypass limits. Before production, identify the hosting provider's documented proxy topology and configure only its trusted proxy addresses/hops, then verify the observed client IP in a controlled deployment test.
 2. **In-memory counters:** the default rate-limit store is process-local. Counters reset on restart and are not shared across multiple API instances. A production multi-instance deployment should use a supported shared store and verify its failure behavior.
-3. **Registration abuse:** customer, seller, and delivery registration routes currently rely on the global API limit; they do not have a dedicated registration limiter or phone-verification challenge. Add suitable throttling and abuse monitoring before opening registration publicly.
+3. **Registration abuse:** commit `78c3099` adds a shared per-IP registration limiter across customer, seller, and delivery sign-up endpoints (10 attempts per 15 minutes) and commit `70faeba` adds a regression test proving the shared limit. This is still an in-memory per-process limiter; phone verification, distributed abuse monitoring, and shared-store behavior remain open before public launch.
 4. **Operational monitoring:** monitor repeated 429 responses and authentication failures without logging passwords, access tokens, or other credentials.
 
 ## Release decision
