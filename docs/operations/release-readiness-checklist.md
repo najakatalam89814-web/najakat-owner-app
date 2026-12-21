@@ -133,3 +133,16 @@ Do not run this workflow with a placeholder/test backend or throwaway signing ke
   - Seller: 2,416,928 bytes
 - Build #592 artifact ID `17458137386` also uploaded successfully (9,048,793 bytes; ZIP digest `90e141a042c3c48ed8a6ad80e692dd568f3caf0fecc5f4813bfcb48934a780fa`); it was not separately downloaded/inspected because Build #593's archive was inspected.
 - These are Debug/Test APKs, not production-signed releases. PR #14 remains Draft and unmerged. Production backend hosting, durable database/restore, UPI reconciliation, OTP provider, physical-device acceptance, production signing, and legal/store gates remain outstanding.
+
+
+## Verified Build #602 — 2026-12-21
+
+- GitHub Actions PR run #602 (run ID `50851758631`) completed successfully on branch head `4a6ebb086f9d66f7c341a69045f1e7b385fefb6d`.
+- Both jobs passed: backend JavaScript syntax, complete backend tests, production-container build, and Android build of all four Debug/Test APKs.
+- Artifact `Najakat-Express-Test-APKs` (ID `17460840342`, ZIP size 9,048,809 bytes, GitHub SHA-256 `6909ddfe28f327bfcbf81fc20ff4d0517adbfdb5bc22a722fa2f41a7a8445360`) was downloaded and inspected. ZIP integrity passed and all four APK checksums in `SHA256SUMS.txt` matched:
+  - Customer: 2,416,870 bytes
+  - Delivery: 2,416,790 bytes
+  - Owner: 2,416,538 bytes
+  - Seller: 2,416,928 bytes
+- This build includes the Support status-only update regression test: updating a case status without submitting a new Owner note preserves the existing private note. Backend tests passed.
+- These are Debug/Test APKs, not production-signed releases. Physical-device acceptance and all production no-go gates above remain outstanding. PR #14 remains Draft and unmerged.
