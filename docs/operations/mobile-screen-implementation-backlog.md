@@ -89,3 +89,10 @@ GitHub Actions run [50753541829](https://github.com/najakatalam89814-web/najakat
 - Backend syntax checks and tests passed in the failed run; the Android build failure was isolated to that property reference.
 - GitHub Actions push run [50755686355](https://github.com/najakatalam89814-web/najakat-owner-app/actions/runs/50755686355) and pull-request run [50755693887](https://github.com/najakatalam89814-web/najakat-owner-app/actions/runs/50755693887) were both running after the correction. Do not mark the Android UI build verified until at least one complete run succeeds and uploads all four Debug APKs.
 - The History screen requests 25 rows per page and supports Tracking ID/Hub name search. The separate actionable Hub parcel list remains limited to its first 100 API results.
+
+## Owner Hub actionable queue pagination — 2026-12-21
+
+- Added Owner-only `GET /api/v1/parcels?hubQueue=true` to return only `PICKED_UP`, `HUB_RECEIVED`, and `OUT_FOR_DELIVERY` parcels, with the existing bounded page/limit controls plus `pagination.total` and `pagination.hasMore`.
+- The dedicated Owner Hub Management screen now requests 25 actionable parcels per page and provides Previous/Next controls. Hub Scan History search and pagination remain separate.
+- The hub queue filter rejects invalid values and denies non-Owner roles. A backend regression test covers the three statuses, page separation, invalid filter, and non-Owner denial.
+- GitHub Actions runs [50756081703](https://github.com/najakatalam89814-web/najakat-owner-app/actions/runs/50756081703), [50756111531](https://github.com/najakatalam89814-web/najakat-owner-app/actions/runs/50756111531), and [50756137951](https://github.com/najakatalam89814-web/najakat-owner-app/actions/runs/50756137951) were queued or running when this note was added. Do not call the new queue UI or tests verified until the latest run for the branch head completes successfully.
