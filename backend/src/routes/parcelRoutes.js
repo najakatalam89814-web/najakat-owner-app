@@ -398,8 +398,22 @@ router.get(
   requireAuth,
   allowRoles(USER_ROLES.OWNER),
   (req, res) => {
-    const requestedLimit = Number.parseInt(String(req.query.limit ?? "100"), 10);
-    const limit = Number.isInteger(requestedLimit) ? Math.min(Math.max(requestedLimit, 1), 200) : 100;
+    const parsed = z.object({
+      limit: z.coerce.number().int().min(1).max(200).default(50),
+      offset: z.coerce.number().int().min(0).max(1000000).default(0),
+      q: z.string().trim().max(80).default(""),
+    }).strict().safeParse(req.query);
+    if (!parsed.success) {
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({
+        success: false,
+        message: "Invalid Hub Scan History filters.",
+      });
+    }
+
+    const { limit, offset, q } = parsed.data;
+    const search = q ? `AND (p.tracking_id LIKE ? ESCAPE '\\\\' OR hs.hub_name LIKE ? ESCAPE '\\\\')` : "";
+    const searchTerm = `%${q.replace(/[\\\\%_]/g, (character) => `\\\\${character}`)}%`;
+    const parameters = q ? [searchTerm, searchTerm] : [];
     const scans = db.prepare(`
       SELECT
         hs.id,
@@ -413,17 +427,30 @@ router.get(
       FROM hub_scans hs
       INNER JOIN parcels p ON p.id = hs.parcel_id
       INNER JOIN users u ON u.id = hs.scanned_by
+      WHERE 1 = 1 ${search}
       ORDER BY hs.id DESC
-      LIMIT ?
-    `).all(limit);
+      LIMIT ? OFFSET ?
+    `).all(...parameters, limit, offset);
+
+    const total = db.prepare(`
+      SELECT COUNT(*) AS count
+      FROM hub_scans hs
+      INNER JOIN parcels p ON p.id = hs.parcel_id
+      WHERE 1 = 1 ${search}
+    `).get(...parameters).count;
 
     return res.status(HTTP_STATUS.OK).json({
       success: true,
       scans,
-      limit,
+      pagination: {
+        limit,
+        offset,
+        total,
+        hasMore: offset + scans.length < total,
+      },
       message: scans.length
         ? "Hub scan history loaded."
-        : "अभी Hub Scan History में कोई रिकॉर्ड नहीं है।",
+        : "अभी इस खोज में Hub Scan History का कोई रिकॉर्ड नहीं है।",
     });
   },
 );
