@@ -146,3 +146,17 @@ Do not run this workflow with a placeholder/test backend or throwaway signing ke
   - Seller: 2,416,928 bytes
 - This build includes the Support status-only update regression test: updating a case status without submitting a new Owner note preserves the existing private note. Backend tests passed.
 - These are Debug/Test APKs, not production-signed releases. Physical-device acceptance and all production no-go gates above remain outstanding. PR #14 remains Draft and unmerged.
+
+
+## Verified Build #635 — 2026-12-21
+
+- GitHub Actions PR run #635 (run ID `50859655904`) completed successfully on branch head `678c04e0edfdf833dd6cbc014bde295f8954a2c3`.
+- Backend job passed dependency installation, JavaScript syntax checks, the complete backend test suite (including the corrected Support pagination regression test), and the production-container build.
+- Android job passed Java 17/Gradle/Android SDK setup, all four Debug APK builds, test manifest/checksum creation, and artifact upload.
+- Artifact: `Najakat-Express-Test-APKs` (ID `17461953676`, ZIP size 9,057,489 bytes; GitHub artifact digest `sha256:7d767f216368eeec4a6dcf791dca92dba800c9ba0faad3ace9e1895a5b400724`).
+- Downloaded ZIP integrity passed. All four APK checksums in `SHA256SUMS.txt` verified successfully:
+  - Customer: 2,419,223 bytes; SHA-256 `d9153b7729d92f6b6d640a853e5c23a9dfe9fd01d1ea42f2a711a3dcf4945034`
+  - Delivery: 2,419,227 bytes; SHA-256 `b56d0cff5a94cfbba589093305790e7b0420af50e8866ea931026458563e78fb`
+  - Owner: 2,418,852 bytes; SHA-256 `b29cab7bf52bbaeb2faba28b31adb1e995f05163c93c4c7c42036a873e3def72`
+  - Seller: 2,419,303 bytes; SHA-256 `188a091b91f4a23a6a2ebd01d8943128f05e3dbf8a5d5f6fbd9d96467b98406c`
+- These are Debug/Test APKs, not production-signed releases. CI success does not replace physical-device acceptance. PR #14 remains Draft and unmerged; all production no-go gates above remain in force.
