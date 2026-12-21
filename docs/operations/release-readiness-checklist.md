@@ -217,3 +217,18 @@ The following are not safe to invent in source code or legal documents. They mus
 - No paid hosting, domain, UPI, SMS/WhatsApp, or Play Console service has been activated by this repository work.
 - No production deployment, public release, or PR merge is authorized by this checklist.
 - **Release status remains NOT READY FOR PUBLIC RELEASE** until every applicable gate is evidenced and explicitly approved.
+
+
+## Verified Build #642 and #643 — 2026-12-21
+
+- Both GitHub Actions runs completed successfully on branch head `89a2c3015755a013452267aeda15c1259775b9fe`: Build #642 push run `50861088691` and Build #643 pull-request run `50861098765`.
+- Both runs passed both jobs: backend-test (JavaScript syntax, complete backend test suite, and production Docker container build) and Android build (four Debug/Test APKs, manifest/checksum generation, and artifact upload).
+- Build #643 artifact `Najakat-Express-Test-APKs` (ID `17463478165`, 9,057,481 bytes) was downloaded and inspected. ZIP SHA-256: `00826ec04b0e754b901f51d7a577f0c5b044ada7d9f86509b2be83879b62ffac`, matching the GitHub artifact digest. ZIP integrity check passed.
+- All four APK checksums in `SHA256SUMS.txt` verified successfully:
+  - Customer: 2,419,224 bytes; SHA-256 `a8183ec922375da96a31cfe0f3cdc450bb1701398fa9f271c6c3ebccb55f9ee5`
+  - Delivery: 2,419,229 bytes; SHA-256 `323e9529e9d05c3c4a824646802c54a130e1178c2694be5f7f7bf735bc21e80b`
+  - Owner: 2,418,856 bytes; SHA-256 `c3b1b70fb9687ba50426525b82b43d7bc385218f7d7e30421c5bd4f7f1278023`
+  - Seller: 2,419,304 bytes; SHA-256 `b9cd98f8635852f96f57c8c878d97fae158ecc6dee2f1f665c79f2905162aa04`
+- Build #643 manifest records validation merge commit `f3bc6f82a77f0585e6005fbf0f7913ed99fdfbfc`; this is a PR validation ref, not a merge of PR #14 into `main`.
+- Build #642 artifact ID `17463813082` also uploaded successfully (9,057,480 bytes; GitHub digest `sha256:2c40dfa3553c994ec22f3a67572adbb99aebb52e011e34f71cbc753ff63cf932`); it was not separately downloaded/inspected because Build #643's archive was inspected.
+- These remain Debug/Test APKs, not production-signed releases. Physical-device acceptance and all production no-go gates above remain outstanding. PR #14 remains Draft and unmerged.
