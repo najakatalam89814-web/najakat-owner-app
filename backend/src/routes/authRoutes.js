@@ -1,5 +1,6 @@
 import { Router } from "express";
 import jwt from "jsonwebtoken";
+import rateLimit from "express-rate-limit";
 import { z } from "zod";
 
 import { db } from "../config/database.js";
@@ -8,6 +9,18 @@ import { requireAuth } from "../middleware/auth.js";
 import { hashPassword, verifyPassword } from "../services/passwordService.js";
 
 const router = Router();
+
+// Apply a stricter per-IP limit to password login attempts in addition to the API-wide limit.
+const loginRateLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: "Too many login attempts. Please try again in 15 minutes.",
+  },
+});
 
 const phoneSchema = z.string().trim().regex(/^[6-9]\d{9}$/, "Enter a valid 10-digit Indian mobile number.");
 const registerSchema = z.object({
@@ -194,7 +207,7 @@ router.post("/register-delivery", async (req, res, next) => {
   }
 });
 
-router.post("/login", async (req, res, next) => {
+router.post("/login", loginRateLimit, async (req, res, next) => {
   try {
     const parsed = loginSchema.safeParse(req.body);
     if (!parsed.success) {
