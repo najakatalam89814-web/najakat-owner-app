@@ -61,3 +61,19 @@ Do not run this workflow with a placeholder/test backend or throwaway signing ke
 ## Release decision
 
 **Status: NOT READY FOR PUBLIC RELEASE.** The codebase has a passing Debug CI build and a prepared signed-release workflow. The no-go gates above must be closed and evidenced before a signed candidate is approved for internal testing, and public rollout requires a separate explicit Owner approval.
+
+
+## Company commission ledger and verified Build #576 — 2026-12-21
+
+- Added an explicit `COMPANY_COMMISSION` ledger entry during Owner payout allocation. The company-retained amount is calculated as the collected parcel amount minus Seller and Delivery Partner earnings; existing validation prevents the combined partner payouts from exceeding the collected amount.
+- The company commission entry is recorded as `APPROVED` to represent retained company revenue. Seller and Delivery Partner earnings remain `PENDING`; this ledger record does not claim that an external bank transfer occurred.
+- Expanded `backend/test/ownerPayoutAllocation.test.js` to verify Seller-originated and Customer-originated allocation amounts, statuses, owner attribution, and duplicate-allocation protection.
+- Source commits: `6c4d171315b4a59c45f0d1c9295465283e15dbde` (route) and `8095e193c853144cd6da37d70d4ed5d252d28065` (tests).
+- GitHub Actions Build #576 (run `50842484326`) completed successfully on the PR validation merge commit `a1638c4aaef21c599fcd44cef982721a3a414c4c`. Both backend-test and Android build jobs passed. The manifest confirms that this validation commit includes PR head `8095e193c853144cd6da37d70d4ed5d252d28065`.
+- Downloaded artifact `Najakat-Express-Test-APKs` (ID `17454883181`; ZIP SHA-256 `6c11253fba579c79eff576c050a6eb46081c41bc52b606c5c112dd3e538c6caf`). It contains Owner, Customer, Seller, and Delivery Debug/Test APKs. All four APK checksums verified successfully:
+  - Customer: `8f61520a72c2e83dbea0d2ba8248e1321aab495258a22ca6af74bc6bc7f281d2` (2,413,548 bytes)
+  - Delivery: `6e88b1cad02b2a6d538df5b2dec5fa7fab59fcb163b115f699f1edf492551c34` (2,413,614 bytes)
+  - Owner: `fcfcea5a33789fadbae0123d4906b07a650f3236a4415dea4256409abe4cc3ef` (2,414,166 bytes)
+  - Seller: `3d1b6d9c8fd30a3245f85d2cc6d4d95d4fed15a40fe44495d61664fbbb9631e5` (2,413,611 bytes)
+- These are Debug/Test APKs, not production-signed releases. Build #575 remains a stale push run and is not used as the verification evidence; Build #576 is the successful PR validation run.
+- PR #14 remains Draft and unmerged. Production hosting, durable database/restore, UPI reconciliation, OTP provider, physical-device acceptance, signing, and legal/store gates remain outstanding.
