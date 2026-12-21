@@ -91,3 +91,18 @@ Do not run this workflow with a placeholder/test backend or throwaway signing ke
   - Owner: 2,414,166 bytes
   - Seller: 2,413,610 bytes
 - APKs are not production-signed. Build #577 does not constitute a public release.
+
+
+## Verified Build #589 — 2026-12-21
+
+- GitHub Actions PR validation run: `50847767501` (Build #589), head `b12c9b4e4afdf391e11beb59042c7a73d6bbb0bf`; both backend-test and Android build jobs completed successfully.
+- Backend JavaScript syntax, complete backend test suite, and production Docker container build passed.
+- Android build produced Owner, Customer, Seller, and Delivery Debug/Test APKs; manifest and SHA-256 checksum generation passed.
+- Artifact: `Najakat-Express-Test-APKs` (ID `17458715636`), ZIP SHA-256 `293507ffe8f63d1abd0bd1c9105a1a27f97da3c1ba5855b4ded464eb531949e2`.
+- Manifest records validation merge commit `7ce55553d82ad88c33ac7d995c2f0c1a753a1bef`. This is a PR validation merge ref, not a merge of PR #14 into `main`.
+- Downloaded and verified all four APK checksum entries in `SHA256SUMS.txt`:
+  - Customer: 2,416,867 bytes
+  - Delivery: 2,416,787 bytes
+  - Owner: 2,416,536 bytes
+  - Seller: 2,416,926 bytes
+- These APKs are Debug/Test builds, not production-signed releases. PR #14 remains Draft and unmerged. Production deployment, signing, physical-device acceptance, UPI reconciliation, OTP provider, and legal/store gates remain outstanding.
