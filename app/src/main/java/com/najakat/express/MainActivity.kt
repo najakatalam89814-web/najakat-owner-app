@@ -21,6 +21,9 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import org.json.JSONObject
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 
 class MainActivity : Activity() {
 
@@ -1856,6 +1859,48 @@ class MainActivity : Activity() {
             .show()
     }
 
+    private fun startOwnerHubQrScan(refresh: (() -> Unit)?) {
+        if (BuildConfig.APP_ROLE != "owner" || accessToken.isNullOrBlank()) {
+            showMessage("QR स्कैन केवल लॉगिन किए हुए Owner के लिए उपलब्ध है।")
+            return
+        }
+        val options = GmsBarcodeScannerOptions.Builder()
+            .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
+            .enableAutoZoom()
+            .build()
+        GmsBarcodeScanning.getClient(this, options)
+            .startScan()
+            .addOnSuccessListener { barcode ->
+                val trackingId = barcode.rawValue?.trim().orEmpty()
+                if (!trackingId.matches(Regex("^NRK-\\d{4}-\\d{6}$"))) {
+                    showMessage("QR में मान्य NAJAKAT EXPRESS Tracking ID नहीं मिली।")
+                    return@addOnSuccessListener
+                }
+                ApiClient.request("parcels/$trackingId", accessToken = accessToken) { result ->
+                    result.fold(
+                        onSuccess = { response ->
+                            val parcel = response.optJSONObject("parcel")
+                            if (parcel == null) {
+                                showMessage("इस Tracking ID का पार्सल रिकॉर्ड नहीं मिला।")
+                            } else {
+                                val currentStatus = parcel.optString("status")
+                                if (currentStatus !in setOf("PICKED_UP", "HUB_RECEIVED")) {
+                                    showMessage("यह पार्सल Hub कार्रवाई के लिए उपलब्ध नहीं है। मौजूदा स्थिति: $currentStatus")
+                                } else {
+                                    showOwnerHubScanDialog(trackingId, currentStatus, refresh)
+                                }
+                            }
+                        },
+                        onFailure = { error -> showMessage(error.message ?: "पार्सल रिकॉर्ड नहीं खुला।") }
+                    )
+                }
+            }
+            .addOnCanceledListener { }
+            .addOnFailureListener { error ->
+                showMessage(error.message ?: "QR स्कैनर शुरू नहीं हो सका। Google Play services जाँचें।")
+            }
+    }
+
     private fun showOwnerHubScanDialog(
         trackingId: String,
         currentStatus: String,
@@ -1936,6 +1981,13 @@ class MainActivity : Activity() {
         }
         scroll.addView(page)
         addHeader(page, "Hub Management")
+        val qrScanButton = Button(this).apply {
+            text = "पार्सल QR कैमरा से स्कैन करें"
+            setTextColor(white)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
+            setOnClickListener { startOwnerHubQrScan { loadHubParcels(); loadHubHistory() } }
+        }
+        page.addView(qrScanButton, itemParams())
         page.addView(makeText(
             "हब पर आए और हब से रवाना हुए पार्सल यहाँ अलग सूची में देखें। वास्तविक वजन और पैकेज की स्थिति दर्ज किए बिना स्कैन पूरा नहीं होगा।",
             14, muted, false
