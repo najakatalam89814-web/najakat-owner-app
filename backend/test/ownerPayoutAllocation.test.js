@@ -82,16 +82,19 @@ test("Owner can record pending payout amounts only after paid delivery, without 
   const body = await response.json();
   assert.equal(response.status, 201);
   assert.equal(body.success, true);
-  assert.equal(body.entries.length, 2);
-  assert.ok(body.entries.every((entry) => entry.amountPaise > 0));
+  assert.equal(body.entries.length, 3);
+  assert.equal(body.entries.find((entry) => entry.entryType === "COMPANY_COMMISSION").amountPaise, 5000);
 
   const rows = db.prepare(
     "SELECT user_id, entry_type, amount_paise, status FROM payout_ledger WHERE parcel_id = (SELECT id FROM parcels WHERE tracking_id = ?)",
   ).all(trackingId);
-  assert.equal(rows.length, 2);
+  assert.equal(rows.length, 3);
   assert.equal(rows.find((row) => row.entry_type === "SELLER_EARNING").amount_paise, 3000);
   assert.equal(rows.find((row) => row.entry_type === "DELIVERY_EARNING").amount_paise, 2000);
-  assert.ok(rows.every((row) => row.status === "PENDING"));
+  assert.equal(rows.find((row) => row.entry_type === "COMPANY_COMMISSION").amount_paise, 5000);
+  assert.equal(rows.find((row) => row.entry_type === "COMPANY_COMMISSION").user_id, ownerId);
+  assert.equal(rows.find((row) => row.entry_type === "COMPANY_COMMISSION").status, "APPROVED");
+  assert.ok(rows.filter((row) => row.entry_type !== "COMPANY_COMMISSION").every((row) => row.status === "PENDING"));
 
   const duplicate = await allocate(trackingId, {
     sellerEarningPaise: 3000, deliveryEarningPaise: 2000, note: "Duplicate allocation attempt",
@@ -123,8 +126,9 @@ test("Customer-originated parcel records Delivery earning without inventing Sell
   });
   const body = await response.json();
   assert.equal(response.status, 201);
-  assert.equal(body.entries.length, 1);
-  assert.equal(body.entries[0].entryType, "DELIVERY_EARNING");
+  assert.equal(body.entries.length, 2);
+  assert.equal(body.entries.find((entry) => entry.entryType === "DELIVERY_EARNING").amountPaise, 1500);
+  assert.equal(body.entries.find((entry) => entry.entryType === "COMPANY_COMMISSION").amountPaise, 8500);
 });
  
 test.after(() => {
