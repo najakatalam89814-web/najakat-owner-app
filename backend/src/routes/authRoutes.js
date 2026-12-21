@@ -22,6 +22,18 @@ const loginRateLimit = rateLimit({
   },
 });
 
+ // Share one registration bucket across customer, seller, and delivery sign-up endpoints.
+const registrationRateLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: "Too many registration attempts. Please try again in 15 minutes.",
+  },
+});
+
 const phoneSchema = z.string().trim().regex(/^[6-9]\d{9}$/, "Enter a valid 10-digit Indian mobile number.");
 const registerSchema = z.object({
   fullName: z.string().trim().min(2).max(80),
@@ -80,7 +92,7 @@ function publicUser(user) {
 
 // Public self-registration is CUSTOMER only.
 // Seller and delivery accounts require owner review and are created through controlled onboarding.
-router.post("/register", async (req, res, next) => {
+router.post("/register", registrationRateLimit, async (req, res, next) => {
   try {
     const parsed = registerSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -124,7 +136,7 @@ router.post("/register", async (req, res, next) => {
 });
 
 // Seller self-registration creates an inactive account until Owner approval.
-router.post("/register-seller", async (req, res, next) => {
+router.post("/register-seller", registrationRateLimit, async (req, res, next) => {
   try {
     const parsed = sellerRegistrationSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -166,7 +178,7 @@ router.post("/register-seller", async (req, res, next) => {
 });
 
 // Delivery Partner self-registration creates an inactive account until Owner approval.
-router.post("/register-delivery", async (req, res, next) => {
+router.post("/register-delivery", registrationRateLimit, async (req, res, next) => {
   try {
     const parsed = deliveryRegistrationSchema.safeParse(req.body);
     if (!parsed.success) {
