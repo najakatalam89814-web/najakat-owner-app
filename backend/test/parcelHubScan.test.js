@@ -188,6 +188,38 @@ test("Owner Hub Scan History supports bounded pagination and tracking or hub-nam
   assert.equal(invalid.status, 400);
 });
 
+test("Owner hub action queue returns only hub-relevant parcels with safe pagination", async () => {
+  const firstPage = await fetch(`${baseUrl}/api/v1/parcels?hubQueue=true&limit=2&page=1`, {
+    headers: auth(ownerId, "OWNER"),
+  });
+  assert.equal(firstPage.status, 200);
+  const firstPayload = await firstPage.json();
+  assert.equal(firstPayload.pagination.total, 3);
+  assert.equal(firstPayload.pagination.hasMore, true);
+  assert.equal(firstPayload.parcels.length, 2);
+  assert.ok(firstPayload.parcels.every((parcel) =>
+    ["PICKED_UP", "HUB_RECEIVED", "OUT_FOR_DELIVERY"].includes(parcel.status)
+  ));
+
+  const secondPage = await fetch(`${baseUrl}/api/v1/parcels?hubQueue=true&limit=2&page=2`, {
+    headers: auth(ownerId, "OWNER"),
+  });
+  assert.equal(secondPage.status, 200);
+  const secondPayload = await secondPage.json();
+  assert.equal(secondPayload.parcels.length, 1);
+  assert.notEqual(secondPayload.parcels[0].tracking_id, firstPayload.parcels[0].tracking_id);
+
+  const forbidden = await fetch(`${baseUrl}/api/v1/parcels?hubQueue=true`, {
+    headers: auth(customerId, "CUSTOMER"),
+  });
+  assert.equal(forbidden.status, 403);
+
+  const invalid = await fetch(`${baseUrl}/api/v1/parcels?hubQueue=maybe`, {
+    headers: auth(ownerId, "OWNER"),
+  });
+  assert.equal(invalid.status, 400);
+});
+
 test.after(async () => {
   await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   closeDatabase();
