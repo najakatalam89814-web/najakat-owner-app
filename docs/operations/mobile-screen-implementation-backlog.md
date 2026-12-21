@@ -26,7 +26,7 @@ The four app flavors share MainActivity.kt and select role-specific menus using 
 
 - Owner Hub Management has a dedicated screen (`showOwnerHubManagementScreen`) with a separate actionable hub parcel list and scan history. Both lists now use 25-record pagination; scan history also searches Tracking ID or Hub name. Physical QR-camera scanning remains a follow-up item. Hub receipt/dispatch actions use server-validated status transitions and package-condition checks.
 - Owner AI Manager remains informational only. No voice assistant, AI action execution, or owner audit conversation workflow is integrated.
-- Customer Help & Support, Seller Help & Support, and Delivery Help & Support remain informational pages. No support case endpoint or live helpline is integrated.
+- Customer Help & Support, Seller Help & Support, and Delivery Help & Support use the authenticated support-case API: users can submit a categorized case, optionally link an owned parcel by NRK Tracking ID, and view their own case statuses. Owner Support Cases lists all cases and can move them to IN_REVIEW or RESOLVED with an audit-logged Owner note. There is no live helpline, provider-backed chat, or automatic customer notification.
 - Seller Tutor is an offline written lesson screen, not a voice tutor or AI tutor.
 - Seller Pickup Address is connected to authenticated GET/PATCH backend endpoints. Changing an address or service area moves the Seller profile to PENDING, disables Seller login, and requires Owner re-approval.
 - A damaged or repack-required parcel received at the hub remains held; no approved repair/reinspection workflow is implemented. It must not be dispatched by simply changing the condition.
@@ -34,7 +34,7 @@ The four app flavors share MainActivity.kt and select role-specific menus using 
 ## Next implementation order
 
 1. Dedicated Owner Hub Management screen: expose hub receipt/dispatch and scan history clearly; retain backend state validation, damaged/repack hold, and audit trail.
-2. Help & Support: implement only after an authenticated support endpoint, case status, and Owner review workflow exist. Do not invent a phone number or claim live support.
+2. Help & Support follow-up: verify support-case creation, role isolation, Owner review, status refresh, and error handling on physical devices. Consider pagination/search and a customer-visible resolution message before claiming a complete support operation. Do not invent a phone number or claim live support.
 3. Owner AI Manager: keep Owner-only and informational until a real, audited AI action service with explicit confirmation is integrated.
 4. Review end-to-end Seller packing and Owner discrepancy handling on a test backend, including stale/repeated submissions and parcel state transitions.
 
@@ -210,3 +210,12 @@ This section supersedes the older Help & Support statements above that said supp
 - Correction to the older follow-up note: camera QR scanning is implemented in source and included in the current four-flavor Debug build. Physical camera permission/Play services behavior, invalid QR handling, and end-to-end hub scan remain unverified until tested on a real Android device. Do not mark physical-device acceptance complete based on CI alone.
 - Build #595 (PR run `50849672044`) completed successfully on commit `9bab036b97c8b1b0d8e4746cc117498eb3f37df2`; both Android four-variant build and backend test/Docker jobs passed. Artifact ID `17458098334` was downloaded; ZIP SHA-256 `3e000ce8e6d6c0c60d8005bba316cab1880f4ec7f460bbcc78f477fbe6001e0e` matched GitHub's artifact digest, and all four APK entries matched `SHA256SUMS.txt`.
 - Build #595 is a Debug/Test artifact, not a production-signed release.
+
+## Support case workflow source audit — 2026-12-21
+
+- Rechecked `MainActivity.kt`, `backend/src/routes/supportRoutes.js`, `backend/src/server.js`, and `backend/test/supportRoutes.test.js`.
+- Support cases are already connected end-to-end at the basic API/UI level: authenticated Customer/Seller/Delivery users can create cases and list only their own; Owner can list cases and change status to IN_REVIEW or RESOLVED.
+- Optional parcel linkage is checked against the signed-in user's parcel relationship. Owner-only notes are excluded from ordinary user responses. Create/update actions are audit logged. Backend tests cover invalid fields, foreign-parcel denial, per-user visibility, Owner-only review, and Owner-note privacy.
+- Android support screen is shared by the non-Owner roles and Owner; it provides category/title/description/optional NRK Tracking ID, case list, refresh, and Owner status buttons.
+- Remaining support limitations: no live helpline/chat provider, no push/SMS/WhatsApp status notification, no user-visible resolution note, and no explicit pagination/search in the support list. Physical-device workflow verification is still pending.
+- Do not describe Help & Support as informational-only or claim a live helpline; the earlier backlog wording was stale and is corrected above.
