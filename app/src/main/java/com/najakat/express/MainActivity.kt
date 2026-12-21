@@ -1949,7 +1949,7 @@ class MainActivity : Activity() {
         page.addView(makeText("Hub Scan History", 18, navy, true).apply { setPadding(0, dp(24), 0, dp(8)) })
         val historySearch = EditText(this).apply {
             hint = "Tracking ID या Hub का नाम खोजें"
-            singleLine = true
+            isSingleLine = true
             setTextSize(14f)
         }
         page.addView(historySearch, itemParams())
