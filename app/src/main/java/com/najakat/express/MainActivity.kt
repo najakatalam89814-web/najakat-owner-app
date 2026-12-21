@@ -3315,6 +3315,22 @@ class MainActivity : Activity() {
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         page.addView(list, itemParams())
 
+        val actionFilter = EditText(this).apply {
+            hint = "Action नाम से खोजें (जैसे LOGIN)"
+            setSingleLine(true)
+            textSize = 14f
+        }
+        page.addView(actionFilter, itemParams())
+        var appliedActionFilter = ""
+        val filterButtons = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+        val applyFilter = Button(this).apply { text = "Filter लागू करें" }
+        val clearFilter = Button(this).apply { text = "Filter हटाएँ" }
+        filterButtons.addView(applyFilter, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(6) })
+        filterButtons.addView(clearFilter, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginStart = dp(6) })
+        page.addView(filterButtons, itemParams())
+
         val pageSize = 25
         var currentOffset = 0
         var totalEntries = 0
@@ -3334,8 +3350,10 @@ class MainActivity : Activity() {
             status.text = "गतिविधियाँ लोड हो रही हैं..."
             previous.isEnabled = false
             next.isEnabled = false
+            val encodedAction = if (appliedActionFilter.isBlank()) "" else
+                "&action=" + java.net.URLEncoder.encode(appliedActionFilter, "UTF-8")
             ApiClient.request(
-                "owner/audit-logs?limit=$pageSize&offset=$currentOffset",
+                "owner/audit-logs?limit=$pageSize&offset=$currentOffset$encodedAction",
                 accessToken = accessToken
             ) { result ->
                 result.fold(
@@ -3377,6 +3395,17 @@ class MainActivity : Activity() {
             }
         }
 
+        applyFilter.setOnClickListener {
+            appliedActionFilter = actionFilter.text.toString().trim()
+            currentOffset = 0
+            loadLogs()
+        }
+        clearFilter.setOnClickListener {
+            actionFilter.setText("")
+            appliedActionFilter = ""
+            currentOffset = 0
+            loadLogs()
+        }
         previous.setOnClickListener {
             if (currentOffset >= pageSize) {
                 currentOffset -= pageSize
