@@ -1,21 +1,21 @@
 # NAJAKAT EXPRESS — Physical Android Device Acceptance Checklist
 
 Status: pending physical-device execution. CI build success is not device acceptance.
-Build under test: GitHub Actions run `50861098765` (Build #643), source branch head `89a2c3015755a013452267aeda15c1259775b9fe`.
-Artifact: `Najakat-Express-Test-APKs` (artifact ID `17463478165`) — Debug/Test builds only; ZIP SHA-256 `00826ec04b0e754b901f51d7a577f0c5b044ada7d9f86509b2be83879b62ffac`.
+Build under test: GitHub Actions run `50861857813` (Build #648), source branch head `33cafc10101acd92b88686528cdf3f9d046a17e8`.
+Artifact: `Najakat-Express-Test-APKs` (artifact ID `17465076103`) — Debug/Test builds only; ZIP SHA-256 `bddf5539be9a02db6b8f1caff12acadd70b917ab9b2895d031a0d3a11163bb47`.
 
-Build #643 APK SHA-256 values (verify against the downloaded ZIP's `SHA256SUMS.txt` before installation):
-- Customer: `a8183ec922375da96a31cfe0f3cdc450bb1701398fa9f271c6c3ebccb55f9ee5`
-- Delivery: `323e9529e9d05c3c4a824646802c54a130e1178c2694be5f7f7bf735bc21e80b`
-- Owner: `c3b1b70fb9687ba50426525b82b43d7bc385218f7d7e30421c5bd4f7f1278023`
-- Seller: `b9cd98f8635852f96f57c8c878d97fae158ecc6dee2f1f665c79f2905162aa04`
+Build #648 APK SHA-256 values (verified against the downloaded ZIP's `SHA256SUMS.txt`):
+- Customer: `665e43874ea909945f245f73f9d9afc9b4f130977bf445dbafa4f2c40d60e0df`
+- Delivery: `291e9e82b541ab64460e357581c4fc838f375f3afa8919876b507b5bd9b98813`
+- Owner: `24a877b6fb95ea4ec46d207c1162f3ce71ec6557ba698b72a396bf51b1f5bc3d`
+- Seller: `79f8bc0259b4ff031492954c5e2e72502159a77876b1222f8e34d5abba13a1bf`
 
 Physical-device execution remains pending; updating this reference does not mark any test as passed.
 
 ## 1. Test setup and evidence
 
 - Record device manufacturer/model, Android version, available storage, date, tester, and APK SHA-256.
-- Install each APK from the same Build #643 artifact. Do not mix builds.
+- Install each APK from the same Build #648 artifact. Do not mix builds.
 - Confirm all four apps can coexist:
   - Owner: `com.najakat.express.owner`
   - Customer: `com.najakat.express.customer`
@@ -75,7 +75,7 @@ Physical-device execution remains pending; updating this reference does not mark
 
 ## 7. Current limitations
 
-- Build #538 is a Debug/Test artifact, not a production-signed release.
+- Build #648 is a Debug/Test artifact, not a production-signed release.
 - CI cannot validate camera hardware, Android installation behavior, push/OTP delivery, live UPI settlement, or real-world parcel operations.
 - This checklist does not claim that physical-device tests have been performed.
 - Do not use real customer data, collect real payments, or launch public bookings with this test build.
