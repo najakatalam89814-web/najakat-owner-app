@@ -135,3 +135,17 @@ This section supersedes earlier statements in this document that physical QR sca
 3. Implement authenticated Help & Support case creation, role-scoped case visibility, Owner review/status workflow, and audit events before exposing operational support UI. Do not invent a helpline number or imply live support.
 4. Keep Owner AI Manager informational and Owner-only until a real confirmation-gated, audited service is integrated.
 5. Review production blockers separately: persistent database and backups, verifiable UPI reconciliation, OTP/notification provider, removal or completion of placeholder screens, security/privacy and operational review, and signed-release validation.
+
+
+## Authenticated Help & Support implementation — 2026-12-21
+
+- Added persistent `support_cases` storage with status and user/parcel ownership indexes.
+- Added authenticated `/api/v1/support` endpoints:
+  - `POST /`: create a support request with category, title, description, and optional NRK tracking ID. A linked parcel must belong to the authenticated customer, seller, or delivery partner.
+  - `GET /`: users see only their own cases; Owner sees the company-wide queue. Owner-only internal notes are never returned to non-Owner accounts.
+  - `PATCH /:caseId`: Owner-only status and internal-note updates.
+- Creation and Owner updates write audit-log entries. Categories include parcel delay, pickup, delivery, payment, app technical issue, and other.
+- Added Customer/Seller/Delivery Help & Support screen with request submission and own-case history, and Owner Support Cases screen with review/resolve actions.
+- No live helpline, WhatsApp automation, email/SMS notification, or staffed support service is claimed or configured. Case screens require the backend to be deployed with persistent SQLite storage.
+- Commits: `da830b4` (schema), `420e7f9` (route mount), `7e3f90d` (API), `3e457a5` (tests), `5702de9` and `b38ac95` (Android screens and refresh fix).
+- CI for the support API and Android screen changes is running; do not mark these new screens build-verified until the latest Android and backend jobs pass.
