@@ -3,12 +3,14 @@
 Audit date: 2026-12-21
 Scope: parcel-only launch; Owner, Customer, Seller, and Delivery Android apps.
 Current branch: `work/owner-delivery-finance-operations`
-Current verified source head: `7decda09a3bb3b0407a6409fb5bb737a02e220c8`
+Current branch head at this review: `08db866c31bf4d91360ecb488a71081fb8b3e2d6`
 
 ## Current evidence
 
-- GitHub Actions Build #536 (run `50761671095`) passed both jobs: backend syntax/tests/container build and all four Android Debug APK builds.
-- Artifact `Najakat-Express-Test-APKs` (ID `17420524572`) contains four Debug/Test APKs and a SHA-256 manifest. All four APK checksum entries were verified.
+- GitHub Actions Build #563 (run `50772828971`) passed both jobs: backend dependency install, JavaScript syntax, full backend tests, production-container build, Android SDK setup, and all four Android Debug APK builds.
+- Artifact `Najakat-Express-Test-APKs` (ID `17424393757`, SHA-256 `7c9baec1d197f424b5cf8c03d3f3c37a35a94be16332b26d5ca818d19589ecb3`) contains four Debug/Test APKs, `TEST-INFO.txt`, and `SHA256SUMS.txt`. The downloaded ZIP was inspected and all four APK checksum entries verified successfully.
+- Build #563 was triggered by the PR validation merge ref; its manifest records merge commit `de0f595aa0e8f22cd12cf18b01b9754b8195c3f9`, which includes the branch head above. This was not a merge of PR #14 into `main`.
+- Verified APK sizes: Customer 2,413,551 bytes; Delivery 2,413,619 bytes; Owner 2,414,170 bytes; Seller 2,413,615 bytes. These are Debug/Test builds, not production-signed releases.
 - Four installable Android application IDs are configured:
   - Owner: `com.najakat.express.owner`
   - Customer: `com.najakat.express.customer`
