@@ -158,6 +158,51 @@ test("only Owner can review cases and user sees status without private Owner not
   assert.equal(audit.count, 4);
 });
 
+
+test("support case listing paginates records and returns accurate totals", async () => {
+  for (const suffix of ["one", "two", "three"]) {
+    const response = await fetch(`${baseUrl}/api/v1/support`, {
+      method: "POST",
+      headers: { ...auth(customerId, "CUSTOMER"), "Content-Type": "application/json" },
+      body: JSON.stringify({
+        category: "OTHER",
+        title: `Support case ${suffix}`,
+        description: `Pagination test case ${suffix} has enough detail.`,
+      }),
+    });
+    assert.equal(response.status, 201);
+  }
+
+  const firstResponse = await fetch(`${baseUrl}/api/v1/support?limit=2&offset=0`, {
+    headers: auth(ownerId, "OWNER"),
+  });
+  const first = await firstResponse.json();
+  assert.equal(firstResponse.status, 200);
+  assert.equal(first.supportCases.length, 2);
+  assert.equal(first.pagination.total, 3);
+  assert.equal(first.pagination.offset, 0);
+  assert.equal(first.pagination.hasMore, true);
+
+  const secondResponse = await fetch(`${baseUrl}/api/v1/support?limit=2&offset=2`, {
+    headers: auth(ownerId, "OWNER"),
+  });
+  const second = await secondResponse.json();
+  assert.equal(secondResponse.status, 200);
+  assert.equal(second.supportCases.length, 1);
+  assert.equal(second.pagination.total, 3);
+  assert.equal(second.pagination.offset, 2);
+  assert.equal(second.pagination.hasMore, false);
+  assert.equal(
+    new Set([...first.supportCases, ...second.supportCases].map((item) => item.id)).size,
+    3,
+  );
+
+  const invalidOffset = await fetch(`${baseUrl}/api/v1/support?offset=1000001`, {
+    headers: auth(ownerId, "OWNER"),
+  });
+  assert.equal(invalidOffset.status, 400);
+});
+
 test.after(async () => {
   await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   closeDatabase();
