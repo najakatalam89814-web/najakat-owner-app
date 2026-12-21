@@ -44,13 +44,13 @@ const registerSchema = z.object({
 const sellerRegistrationSchema = registerSchema.extend({
   businessName: z.string().trim().min(2).max(120),
   pickupAddress: z.string().trim().min(8).max(500),
-  serviceArea: z.string().trim().min(2).max(120),
+  serviceArea: serviceAreaSchema,
 }).strict();
 
 const deliveryRegistrationSchema = registerSchema.extend({
   vehicleType: z.enum(["TWO_WHEELER", "THREE_WHEELER", "FOUR_WHEELER"]),
   vehicleNumber: z.string().trim().max(20).optional(),
-  serviceArea: z.string().trim().min(2).max(120),
+  serviceArea: serviceAreaSchema,
 }).strict();
 
 const loginSchema = z.object({
