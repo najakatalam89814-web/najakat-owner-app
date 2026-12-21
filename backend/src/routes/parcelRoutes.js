@@ -205,8 +205,30 @@ router.get(
     const limit = Math.min(Math.max(1, requestedLimit), DEFAULT_PAGINATION.MAX_LIMIT);
     const offset = (page - 1) * limit;
 
+    const hubQueueRequested = req.query.hubQueue === "true";
+    if (req.query.hubQueue !== undefined && !["true", "false"].includes(String(req.query.hubQueue))) {
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({ success: false, message: "Invalid hubQueue filter." });
+    }
+    if (hubQueueRequested && req.auth.role !== USER_ROLES.OWNER) {
+      return res.status(HTTP_STATUS.FORBIDDEN).json({ success: false, message: "Only Owner can view the hub action queue." });
+    }
+
     let rows;
-    if (req.auth.role === USER_ROLES.OWNER) {
+    let hubQueueTotal;
+    if (req.auth.role === USER_ROLES.OWNER && hubQueueRequested) {
+      const hubStatuses = [
+        PARCEL_STATUSES.PICKED_UP,
+        PARCEL_STATUSES.HUB_RECEIVED,
+        PARCEL_STATUSES.OUT_FOR_DELIVERY,
+      ];
+      const placeholders = hubStatuses.map(() => "?").join(", ");
+      hubQueueTotal = db.prepare(
+        `SELECT COUNT(*) AS total FROM parcels WHERE status IN (${placeholders})`,
+      ).get(...hubStatuses).total;
+      rows = db.prepare(
+        `SELECT tracking_id, sender_name, receiver_name, item_category, weight_kg, status, payment_method, payment_status, final_amount_paise, seller_id, delivery_partner_id, created_at FROM parcels WHERE status IN (${placeholders}) ORDER BY id DESC LIMIT ? OFFSET ?`,
+      ).all(...hubStatuses, limit, offset);
+    } else if (req.auth.role === USER_ROLES.OWNER) {
       rows = db.prepare(
         "SELECT tracking_id, sender_name, receiver_name, item_category, weight_kg, status, payment_method, payment_status, final_amount_paise, seller_id, delivery_partner_id, created_at FROM parcels ORDER BY id DESC LIMIT ? OFFSET ?",
       ).all(limit, offset);
@@ -228,6 +250,12 @@ router.get(
       success: true,
       page,
       limit,
+      ...(hubQueueRequested ? {
+        pagination: {
+          total: hubQueueTotal,
+          hasMore: offset + rows.length < hubQueueTotal,
+        },
+      } : {}),
       parcels: rows,
     });
   },
