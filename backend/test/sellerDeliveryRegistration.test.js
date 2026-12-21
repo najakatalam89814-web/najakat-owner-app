@@ -171,18 +171,22 @@ test("Seller and Delivery registrations stay inactive until Owner approval", asy
   assert.equal(assignmentBeforePayment.status, 409);
   assert.equal((await assignmentBeforePayment.json()).permissionGranted, false);
 
-  const cashConfirmation = await fetch(`${baseUrl}/api/v1/owner/parcels/${sellerBookingBody.trackingId}/cash-payment-confirmation`, {
-    method: "PATCH",
-    headers: ownerHeaders,
-  });
-  assert.equal(cashConfirmation.status, 200);
-  assert.equal((await cashConfirmation.json()).paymentStatus, "PAID");
-
-  const duplicateCashConfirmation = await fetch(`${baseUrl}/api/v1/owner/parcels/${sellerBookingBody.trackingId}/cash-payment-confirmation`, {
-    method: "PATCH",
-    headers: ownerHeaders,
-  });
-  assert.equal(duplicateCashConfirmation.status, 409);
+  const cashConfirmationRequests = await Promise.all([
+    fetch(`${baseUrl}/api/v1/owner/parcels/${sellerBookingBody.trackingId}/cash-payment-confirmation`, {
+      method: "PATCH",
+      headers: ownerHeaders,
+    }),
+    fetch(`${baseUrl}/api/v1/owner/parcels/${sellerBookingBody.trackingId}/cash-payment-confirmation`, {
+      method: "PATCH",
+      headers: ownerHeaders,
+    }),
+  ]);
+  assert.deepEqual(
+    cashConfirmationRequests.map((response) => response.status).sort(),
+    [200, 409],
+  );
+  const successfulCashConfirmation = cashConfirmationRequests.find((response) => response.status === 200);
+  assert.equal((await successfulCashConfirmation.json()).paymentStatus, "PAID");
   const cashPaymentRows = db.prepare(
     "SELECT COUNT(*) AS count FROM payments WHERE parcel_id = (SELECT id FROM parcels WHERE tracking_id = ?)",
   ).get(sellerBookingBody.trackingId);
