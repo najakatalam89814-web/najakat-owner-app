@@ -3,7 +3,7 @@
 Audit date: 2026-12-21
 Scope: parcel-only launch; Owner, Customer, Seller, and Delivery Android apps.
 Current branch: `work/owner-delivery-finance-operations`
-Current PR branch head at this review: `111a2684b9a8b1bf0a93ced6ca054e403c12670e`
+Current PR branch head at this review: `08e9bdbf3cec0c55a44ba93d3dc156da301a736c`
 
 ## Current evidence
 
@@ -106,3 +106,17 @@ Do not run this workflow with a placeholder/test backend or throwaway signing ke
   - Owner: 2,416,536 bytes
   - Seller: 2,416,926 bytes
 - These APKs are Debug/Test builds, not production-signed releases. PR #14 remains Draft and unmerged. Production deployment, signing, physical-device acceptance, UPI reconciliation, OTP provider, and legal/store gates remain outstanding.
+
+
+## Verified Build #591 and #590 — 2026-12-21
+
+- GitHub Actions Build #591 (PR run `50848231596`) and Build #590 (push run `50848224527`) both completed successfully on PR branch head `08e9bdbf3cec0c55a44ba93d3dc156da301a736c`.
+- Both runs passed backend JavaScript syntax, the complete backend test suite, and production Docker container build. Both Android builds completed all four Debug APKs and generated manifests/checksums; artifact upload succeeded.
+- Build #591 artifact `Najakat-Express-Test-APKs` (ID `17458392791`, ZIP size 9,048,800 bytes, ZIP SHA-256 `21e2fc5fbe999f7591e8648e092e51cbdd24b239c33ddcb6e4100b119fa5f722`) was downloaded and inspected. All four APK entries in `SHA256SUMS.txt` verified successfully:
+  - Customer: `44b96d462f5f313d47cd5f1e9b6a12bfb6f7b98d09b3482f8e4d6f21d897307e` (2,416,869 bytes)
+  - Delivery: `25ed4f479f8eec7771d80ce1608bf718393afeb7306cae0891f1a3585b48d46c` (2,416,787 bytes)
+  - Owner: `8680349ce1e59fa05258a5d66acaaba81ef333b69839ca9a2d309829b89ccad8` (2,416,536 bytes)
+  - Seller: `5f988676cc53428bade67d7a25d90cea3830748a7a7c77dba197af951792491a` (2,416,925 bytes)
+- Build #591 manifest records PR validation merge commit `6a0dd27b0033b774ea810e9cc41262e344d95657`, which merges PR head `08e9bdbf3cec0c55a44ba93d3dc156da301a736c` into base `22f6e5f789c816df80b0bc66f1d7836db234b495`. This is CI validation only; PR #14 remains unmerged.
+- Build #590 artifact ID `17456659169` also uploaded successfully (ZIP SHA-256 `7cd950006e713078ac082399368b65e4bc5b2a2a7f5eb309b3ebc3b3c94c8ce3`); it was not separately downloaded because Build #591's artifact was inspected.
+- These are Debug/Test APKs, not production-signed releases. Production hosting, durable database/restore, UPI reconciliation, OTP provider, physical-device acceptance, signing, and legal/store gates remain outstanding.
