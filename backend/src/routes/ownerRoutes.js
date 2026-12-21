@@ -1059,6 +1059,48 @@ router.get(
   },
 );
 
+router.get(
+  "/company-revenue",
+  requireAuth,
+  allowRoles(USER_ROLES.OWNER),
+  (req, res) => {
+    const parsed = z.object({
+      limit: z.coerce.number().int().min(1).max(100).default(50),
+      offset: z.coerce.number().int().min(0).max(100000).default(0),
+    }).strict().safeParse(req.query);
+    if (!parsed.success) {
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({ success: false, message: "Invalid company revenue filters." });
+    }
+
+    const { limit, offset } = parsed.data;
+    const totals = db.prepare(`
+      SELECT COALESCE(SUM(amount_paise), 0) AS total_commission_paise,
+        COUNT(*) AS entry_count
+      FROM payout_ledger
+      WHERE entry_type = 'COMPANY_COMMISSION'
+    `).get();
+    const rows = db.prepare(`
+      SELECT l.id, l.parcel_id, p.tracking_id, l.amount_paise, l.status,
+        l.reference_note, l.created_at, l.settled_at
+      FROM payout_ledger l
+      LEFT JOIN parcels p ON p.id = l.parcel_id
+      WHERE l.entry_type = 'COMPANY_COMMISSION'
+      ORDER BY l.id DESC
+      LIMIT ? OFFSET ?
+    `).all(limit, offset);
+
+    return res.status(HTTP_STATUS.OK).json({
+      success: true,
+      totals: {
+        totalCommissionPaise: totals.total_commission_paise,
+        entryCount: totals.entry_count,
+      },
+      pagination: { limit, offset, total: totals.entry_count, hasMore: offset + rows.length < totals.entry_count },
+      entries: rows,
+    });
+  },
+);
+
 router.patch(
   "/payout-ledger/:id/approval",
   requireAuth,
