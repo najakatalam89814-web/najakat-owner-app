@@ -978,6 +978,7 @@ class MainActivity : Activity() {
         )
 
         val fields = linkedMapOf<String, EditText>()
+        var registrationServiceArea: Spinner? = null
         fun addField(key: String, hint: String, password: Boolean = false) {
             val input = EditText(this).apply {
                 this.hint = hint
@@ -1010,11 +1011,25 @@ class MainActivity : Activity() {
         if (register && role == "seller") {
             addField("businessName", "दुकान / घर के व्यवसाय का नाम")
             addField("pickupAddress", "पूरा Pickup पता")
-            addField("serviceArea", "सेवा क्षेत्र (जैसे Kasba, Purnia)")
+            page.addView(makeText("सेवा क्षेत्र चुनें", 14, navy, true))
+            registrationServiceArea = Spinner(this).apply {
+                adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item,
+                    listOf("Kasba, Purnia", "Amour, Purnia", "Jalalgarh, Purnia", "Purnia"))
+                setPadding(dp(8), dp(8), dp(8), dp(8))
+                background = rounded(white, 10)
+            }
+            page.addView(registrationServiceArea, itemParams())
         } else if (register && role == "delivery") {
             addField("vehicleType", "वाहन प्रकार: TWO_WHEELER / THREE_WHEELER / FOUR_WHEELER")
             addField("vehicleNumber", "वाहन नंबर (वैकल्पिक)")
-            addField("serviceArea", "सेवा क्षेत्र (जैसे Amour, Purnia)")
+            page.addView(makeText("सेवा क्षेत्र चुनें", 14, navy, true))
+            registrationServiceArea = Spinner(this).apply {
+                adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item,
+                    listOf("Kasba, Purnia", "Amour, Purnia", "Jalalgarh, Purnia", "Purnia"))
+                setPadding(dp(8), dp(8), dp(8), dp(8))
+                background = rounded(white, 10)
+            }
+            page.addView(registrationServiceArea, itemParams())
         }
 
         val status = makeText("", 14, muted, false).apply {
@@ -1039,12 +1054,12 @@ class MainActivity : Activity() {
                 if (role == "seller") {
                     payload.put("businessName", fields["businessName"]?.text?.toString()?.trim().orEmpty())
                     payload.put("pickupAddress", fields["pickupAddress"]?.text?.toString()?.trim().orEmpty())
-                    payload.put("serviceArea", fields["serviceArea"]?.text?.toString()?.trim().orEmpty())
+                    payload.put("serviceArea", registrationServiceArea?.selectedItem?.toString().orEmpty())
                 } else if (role == "delivery") {
                     payload.put("vehicleType", fields["vehicleType"]?.text?.toString()?.trim()?.uppercase().orEmpty())
                     val vehicleNumber = fields["vehicleNumber"]?.text?.toString()?.trim().orEmpty()
                     if (vehicleNumber.isNotBlank()) payload.put("vehicleNumber", vehicleNumber)
-                    payload.put("serviceArea", fields["serviceArea"]?.text?.toString()?.trim().orEmpty())
+                    payload.put("serviceArea", registrationServiceArea?.selectedItem?.toString().orEmpty())
                 }
             }
 
