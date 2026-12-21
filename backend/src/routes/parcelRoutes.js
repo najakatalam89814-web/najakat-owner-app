@@ -394,6 +394,41 @@ router.post(
 );
 
 router.get(
+  "/hub-scans",
+  requireAuth,
+  allowRoles(USER_ROLES.OWNER),
+  (req, res) => {
+    const requestedLimit = Number.parseInt(String(req.query.limit ?? "100"), 10);
+    const limit = Number.isInteger(requestedLimit) ? Math.min(Math.max(requestedLimit, 1), 200) : 100;
+    const scans = db.prepare(`
+      SELECT
+        hs.id,
+        p.tracking_id,
+        hs.scan_type,
+        hs.hub_name,
+        hs.weight_kg,
+        hs.package_condition,
+        hs.created_at,
+        u.name AS scanned_by_name
+      FROM hub_scans hs
+      INNER JOIN parcels p ON p.id = hs.parcel_id
+      INNER JOIN users u ON u.id = hs.scanned_by
+      ORDER BY hs.id DESC
+      LIMIT ?
+    `).all(limit);
+
+    return res.status(HTTP_STATUS.OK).json({
+      success: true,
+      scans,
+      limit,
+      message: scans.length
+        ? "Hub scan history loaded."
+        : "अभी Hub Scan History में कोई रिकॉर्ड नहीं है।",
+    });
+  },
+);
+
+router.get(
   "/delivery-earnings",
   requireAuth,
   allowRoles(USER_ROLES.DELIVERY),
