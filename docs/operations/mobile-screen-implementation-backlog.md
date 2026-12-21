@@ -124,7 +124,8 @@ This section supersedes earlier statements in this document that physical QR sca
 - Commit `d43a29b` fixed a Kotlin local-function callback scope compilation issue by removing the invalid forward reference.
 - Commit `a71f3f2` added a safe nullable callback holder so the Hub actionable list and scan history refresh after a successful saved scan.
 - Google Play services Code Scanner availability and first-use module download still require physical-device testing.
-- GitHub Actions runs #494 and #495 (run IDs `50757502638` and `50757513344`) are the latest runs for this code. Backend syntax checks/tests passed in the observed active jobs; Android build completion and artifact upload are not yet confirmed. Do not mark the scanner build-verified until an Android job succeeds.
+- GitHub Actions runs #492 and #493 (run IDs `50757351159` and `50757360971`) completed successfully for commit `d43a29b`: backend-test and four-app Android build jobs both succeeded. Run #493 uploaded artifact `Najakat-Express-Test-APKs` (ID `17419321974`); its ZIP was downloaded, and all four APK SHA-256 checks passed. This verifies the scanner code before the later automatic-refresh callback correction.
+- Runs #494 and #495 (run IDs `50757502638` and `50757513344`) cover commit `a71f3f2`, which adds automatic refresh after a saved hub scan. Their backend jobs succeeded, but Android build jobs were still running at the last check; no artifact was available yet. The automatic-refresh correction is not yet build-verified.
 - These are Debug/test builds, not production-signed release APKs. PR #14 remains Draft and unmerged.
 
 ## Current next implementation priorities
