@@ -63,3 +63,12 @@ GitHub Actions run [50753541829](https://github.com/najakatalam89814-web/najakat
 - Hub screen has separate action list and scan history but currently caps each view at 100 records. Physical camera QR scanning is not confirmed by this source audit; do not claim it is implemented.
 - Next safe implementation priority: add pagination and search to Owner Hub lists, then implement a real support-case backend and role-specific screens. Keep AI Manager informational until an auditable, confirmation-gated service is integrated.
 - Build #453 confirms the normal backend-test and four-variant Debug build pipeline only. It does not validate production signing, Play Store readiness, or live service providers.
+
+
+## Hub Scan History API pagination and search — 2026-12-21
+
+- Added Owner-only `GET /api/v1/parcels/hub-scans` query support for `limit` (1–200, default 50), `offset` (0–1,000,000), and optional `q` (maximum 80 characters).
+- Search matches parcel tracking ID or hub name. The response now includes `pagination.limit`, `offset`, `total`, and `hasMore`.
+- Added backend tests for first/second page separation, tracking-ID search, hub-name search, and rejecting an over-limit request.
+- Important: this commit updates the backend API and its tests. The Android Hub Scan History screen still requests its previous fixed first page and has not yet been wired to the new search/pagination controls. Do not claim the Android screen has removed its 100-record limitation yet.
+- GitHub Actions run [50755279348](https://github.com/najakatalam89814-web/najakat-owner-app/actions/runs/50755279348) was queued for commit `b85e9a46a281b99ccc3b509b1eabc7ed31489813`; its result must be checked before treating the changes as verified.
