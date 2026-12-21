@@ -184,6 +184,80 @@ test("financial summary rejects invalid or missing tracking IDs", async () => {
   assert.equal(missing.status, 404);
 });
 
+test("Owner activity log is restricted to authenticated Owner accounts", async () => {
+  const unauthenticated = await fetch(`${baseUrl}/api/v1/owner/audit-logs`);
+  assert.equal(unauthenticated.status, 401);
+
+  const customer = await fetch(`${baseUrl}/api/v1/owner/audit-logs`, {
+    headers: auth(customerId, "CUSTOMER"),
+  });
+  assert.equal(customer.status, 403);
+});
+
+test("Owner activity log supports action filtering and bounded pagination", async () => {
+  const insertLog = db.prepare(`
+    INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details_json)
+    VALUES (?, ?, ?, ?, ?)
+  `);
+  insertLog.run(ownerId, "AUDIT_TEST_MATCH", "TEST_ENTITY", "test-1", JSON.stringify({ source: "first" }));
+  insertLog.run(ownerId, "AUDIT_TEST_OTHER", "TEST_ENTITY", "test-2", JSON.stringify({ source: "second" }));
+  insertLog.run(ownerId, "AUDIT_TEST_MATCH", "TEST_ENTITY", "test-3", JSON.stringify({ source: "third" }));
+
+  const first = await fetch(
+    `${baseUrl}/api/v1/owner/audit-logs?limit=2&offset=0`,
+    { headers: auth() },
+  );
+  const firstBody = await first.json();
+  assert.equal(first.status, 200);
+  assert.equal(firstBody.success, true);
+  assert.equal(firstBody.auditLogs.length, 2);
+  assert.equal(firstBody.pagination.limit, 2);
+  assert.equal(firstBody.pagination.offset, 0);
+  assert.equal(firstBody.pagination.total, 3);
+  assert.equal(firstBody.pagination.hasMore, true);
+  assert.equal(typeof firstBody.auditLogs[0].createdAt, "string");
+  assert.equal(typeof firstBody.auditLogs[0].details, "object");
+
+  const second = await fetch(
+    `${baseUrl}/api/v1/owner/audit-logs?limit=2&offset=2`,
+    { headers: auth() },
+  );
+  const secondBody = await second.json();
+  assert.equal(second.status, 200);
+  assert.equal(secondBody.auditLogs.length, 1);
+  assert.equal(secondBody.pagination.offset, 2);
+  assert.equal(secondBody.pagination.total, 3);
+  assert.equal(secondBody.pagination.hasMore, false);
+
+  const filtered = await fetch(
+    `${baseUrl}/api/v1/owner/audit-logs?action=AUDIT_TEST_MATCH&limit=10`,
+    { headers: auth() },
+  );
+  const filteredBody = await filtered.json();
+  assert.equal(filtered.status, 200);
+  assert.equal(filteredBody.pagination.total, 2);
+  assert.equal(filteredBody.auditLogs.length, 2);
+  assert.ok(filteredBody.auditLogs.every((entry) => entry.action === "AUDIT_TEST_MATCH"));
+
+  const invalidLimit = await fetch(
+    `${baseUrl}/api/v1/owner/audit-logs?limit=101`,
+    { headers: auth() },
+  );
+  assert.equal(invalidLimit.status, 400);
+
+  const invalidOffset = await fetch(
+    `${baseUrl}/api/v1/owner/audit-logs?offset=-1`,
+    { headers: auth() },
+  );
+  assert.equal(invalidOffset.status, 400);
+
+  const unknownFilter = await fetch(
+    `${baseUrl}/api/v1/owner/audit-logs?unexpected=value`,
+    { headers: auth() },
+  );
+  assert.equal(unknownFilter.status, 400);
+});
+
 test.after(async () => {
   await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   closeDatabase();
