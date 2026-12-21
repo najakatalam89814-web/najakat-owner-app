@@ -24,7 +24,7 @@ The four app flavors share MainActivity.kt and select role-specific menus using 
 
 ## Remaining functional gaps
 
-- Owner Hub Management has a dedicated screen (`showOwnerHubManagementScreen`) with a separate actionable hub parcel list and latest scan history. The screen currently limits each list to the latest 100 records; pagination/search and physical QR-camera scanning remain follow-up work. Hub receipt/dispatch actions use server-validated status transitions and package-condition checks.
+- Owner Hub Management has a dedicated screen (`showOwnerHubManagementScreen`) with a separate actionable hub parcel list and scan history. Both lists now use 25-record pagination; scan history also searches Tracking ID or Hub name. Physical QR-camera scanning remains a follow-up item. Hub receipt/dispatch actions use server-validated status transitions and package-condition checks.
 - Owner AI Manager remains informational only. No voice assistant, AI action execution, or owner audit conversation workflow is integrated.
 - Customer Help & Support, Seller Help & Support, and Delivery Help & Support remain informational pages. No support case endpoint or live helpline is integrated.
 - Seller Tutor is an offline written lesson screen, not a voice tutor or AI tutor.
@@ -61,7 +61,7 @@ GitHub Actions run [50753541829](https://github.com/najakatalam89814-web/najakat
 - Customer, Seller, and Delivery Help & Support remain informational only; no live support case or helpline provider is connected.
 - Seller Tutor remains written/offline lessons, not AI or voice tutoring.
 - Hub screen has separate action list and scan history but currently caps each view at 100 records. Physical camera QR scanning is not confirmed by this source audit; do not claim it is implemented.
-- Next safe implementation priority: add pagination and search to Owner Hub lists, then implement a real support-case backend and role-specific screens. Keep AI Manager informational until an auditable, confirmation-gated service is integrated.
+- Next safe implementation priority: implement physical QR-camera scanning with a maintained Android scanner dependency and explicit camera permission, then implement a real support-case backend and role-specific screens. Keep AI Manager informational until an auditable, confirmation-gated service is integrated.
 - Build #453 confirms the normal backend-test and four-variant Debug build pipeline only. It does not validate production signing, Play Store readiness, or live service providers.
 
 
@@ -105,3 +105,11 @@ GitHub Actions run [50753541829](https://github.com/najakatalam89814-web/najakat
 - GitHub Actions run [50756182705](https://github.com/najakatalam89814-web/najakat-owner-app/actions/runs/50756182705), for head commit `8038b8bce3240f0145cc63c8ca9352567c4a5680`, completed successfully. Both `backend-test` and Android `build` jobs succeeded. The Android job built all four Debug variants and uploaded the test APK artifact (ID `17418587695`, SHA-256 `7e5b91446a19959efaf24e348046ac073501c5b436bde20ae032332fa71267c2`).
 - This verifies CI compilation and the backend automated tests; it is not a substitute for installing and manually testing the APKs on Android devices, production signing, or production service integration.
 - Remaining Hub gap: physical QR-camera scanning is not verified. Do not describe it as implemented.
+
+
+## Latest Hub pagination verification — 2026-12-21
+
+- The prior Owner Hub actionable queue pagination work is verified by GitHub Actions run [50756182705](https://github.com/najakatalam89814-web/najakat-owner-app/actions/runs/50756182705), head `8038b8bce3240f0145cc63c8ca9352567c4a5680`.
+- Both backend-test and Android build jobs completed successfully. The Android workflow built Owner, Customer, Seller, and Delivery Debug APKs and uploaded artifact ID `17418587695`.
+- This CI run verifies the code at that head. The follow-up documentation-only commit is `6a546b290ba9076d086c5d787c81d92e6bc7a0f3`; its own CI status must be checked separately.
+- Physical QR camera scanning is still not implemented or verified.
