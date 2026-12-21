@@ -27,7 +27,7 @@ The workflow deliberately fails closed unless the production API URL and all And
 Set these under repository Settings -> Secrets and variables -> Actions.
 
 Repository variable:
-- `NAJAKAT_PRODUCTION_API_BASE_URL`: the final, live HTTPS API base URL, including the API root expected by the Android client. Never point this at the free test service.
+- `NAJAKAT_PRODUCTION_API_BASE_URL`: the final live HTTPS backend origin only (example: `https://api.example.com`, without `/api/v1`; the Android client appends `/api/v1/` itself). Never point this at the free test service.
 
 Repository secrets:
 - `NAJAKAT_UPLOAD_KEYSTORE_BASE64`: base64 text of the Android upload keystore file.
