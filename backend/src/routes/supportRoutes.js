@@ -155,10 +155,18 @@ router.patch(
 
     db.prepare(`
       UPDATE support_cases
-      SET status = ?, owner_note = ?, reviewed_by = ?, reviewed_at = datetime('now'),
+      SET status = ?,
+          owner_note = CASE WHEN ? THEN ? ELSE owner_note END,
+          reviewed_by = ?, reviewed_at = datetime('now'),
           updated_at = datetime('now')
       WHERE id = ?
-    `).run(parsed.data.status, parsed.data.ownerNote ?? null, req.auth.userId, id.data);
+    `).run(
+      parsed.data.status,
+      parsed.data.ownerNote !== undefined ? 1 : 0,
+      parsed.data.ownerNote ?? null,
+      req.auth.userId,
+      id.data,
+    );
 
     db.prepare(`
       INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details_json, ip_address)
