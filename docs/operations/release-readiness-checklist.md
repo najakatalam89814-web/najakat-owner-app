@@ -77,3 +77,17 @@ Do not run this workflow with a placeholder/test backend or throwaway signing ke
   - Seller: `3d1b6d9c8fd30a3245f85d2cc6d4d95d4fed15a40fe44495d61664fbbb9631e5` (2,413,611 bytes)
 - These are Debug/Test APKs, not production-signed releases. Build #575 remains a stale push run and is not used as the verification evidence; Build #576 is the successful PR validation run.
 - PR #14 remains Draft and unmerged. Production hosting, durable database/restore, UPI reconciliation, OTP provider, physical-device acceptance, signing, and legal/store gates remain outstanding.
+
+
+## Verified Build #577 — 2026-12-21
+
+- GitHub Actions run: `50842904528` (Build #577), PR validation event; backend-test and Android build jobs completed successfully.
+- Backend JavaScript syntax, backend tests, and production Docker container build all passed.
+- Artifact `Najakat-Express-Test-APKs` (ID `17455647243`), ZIP SHA-256 `c934a69a180b64c0aafaa7ed9d65e072046eb014786a999443de49049403559f`.
+- Artifact manifest commit: `551c85b5f5fea0e65de204ca97e725cf9b807656`.
+- Downloaded and checked all four Debug/Test APK checksums successfully:
+  - Customer: 2,413,548 bytes
+  - Delivery: 2,413,614 bytes
+  - Owner: 2,414,166 bytes
+  - Seller: 2,413,610 bytes
+- APKs are not production-signed. Build #577 does not constitute a public release.
