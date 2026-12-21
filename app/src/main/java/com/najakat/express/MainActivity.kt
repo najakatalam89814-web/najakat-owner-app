@@ -1946,6 +1946,20 @@ class MainActivity : Activity() {
         page.addView(list, itemParams())
         val limitNote = makeText("", 12, muted, false)
         page.addView(limitNote, itemParams())
+        var hubPage = 1
+        val hubPageSize = 25
+        var hubTotal = 0
+        val hubNavigation = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+        }
+        val previousHubPage = Button(this).apply { text = "पिछला पेज"; isEnabled = false }
+        val nextHubPage = Button(this).apply { text = "अगला पेज"; isEnabled = false }
+        val hubPageLabel = makeText("", 12, muted, false)
+        hubNavigation.addView(previousHubPage, LinearLayout.LayoutParams(0, dp(48), 1f))
+        hubNavigation.addView(hubPageLabel, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        hubNavigation.addView(nextHubPage, LinearLayout.LayoutParams(0, dp(48), 1f))
+        page.addView(hubNavigation, itemParams())
         page.addView(makeText("Hub Scan History", 18, navy, true).apply { setPadding(0, dp(24), 0, dp(8)) })
         val historySearch = EditText(this).apply {
             hint = "Tracking ID या Hub का नाम खोजें"
@@ -2045,57 +2059,73 @@ class MainActivity : Activity() {
         fun loadHubParcels() {
             list.removeAllViews()
             status.text = "हब के पार्सल लोड हो रहे हैं..."
-            ApiClient.request("parcels?limit=100&page=1", accessToken = accessToken) { result ->
+            previousHubPage.isEnabled = false
+            nextHubPage.isEnabled = false
+            ApiClient.request("parcels?hubQueue=true&limit=$hubPageSize&page=$hubPage", accessToken = accessToken) { result ->
                 result.fold(
                     onSuccess = { response ->
                         val parcels = response.optJSONArray("parcels")
-                        val relevant = mutableListOf<JSONObject>()
-                        if (parcels != null) {
-                            for (index in 0 until parcels.length()) {
-                                val parcel = parcels.optJSONObject(index) ?: continue
-                                if (parcel.optString("status") in setOf("PICKED_UP", "HUB_RECEIVED", "OUT_FOR_DELIVERY")) relevant.add(parcel)
+                        val pagination = response.optJSONObject("pagination")
+                        hubTotal = pagination?.optInt("total", parcels?.length() ?: 0) ?: (parcels?.length() ?: 0)
+                        val count = parcels?.length() ?: 0
+                        if (count == 0) {
+                            status.text = if (hubTotal == 0) "अभी हब पर कार्रवाई वाला या हब से रवाना कोई पार्सल नहीं है।" else "इस पेज पर कोई पार्सल नहीं है।"
+                        } else {
+                            val needsAction = (0 until count).count { index ->
+                                parcels?.optJSONObject(index)?.optString("status") in setOf("PICKED_UP", "HUB_RECEIVED")
                             }
-                        }
-                        if (relevant.isEmpty()) {
-                            status.text = "अभी हब पर कार्रवाई वाला या हब से रवाना कोई पार्सल नहीं है।"
-                            return@fold
-                        }
-                        val needsAction = relevant.count { it.optString("status") in setOf("PICKED_UP", "HUB_RECEIVED") }
-                        status.text = "हब से संबंधित पार्सल: ${relevant.size}  •  कार्रवाई बाकी: $needsAction"
-                        relevant.forEach { parcel ->
-                            val trackingId = parcel.optString("tracking_id")
-                            val parcelStatus = parcel.optString("status")
-                            val card = LinearLayout(this).apply {
-                                orientation = LinearLayout.VERTICAL
-                                setPadding(dp(14), dp(14), dp(14), dp(14))
-                                background = rounded(white, 12)
-                                elevation = dp(1).toFloat()
-                            }
-                            card.addView(makeText(trackingId, 16, navy, true))
-                            val statusLabel = when (parcelStatus) {
-                                "PICKED_UP" -> "Pickup हो चुका — हब पर प्राप्ति दर्ज करें"
-                                "HUB_RECEIVED" -> "हब पर प्राप्त — जाँच के बाद Delivery के लिए भेजें"
-                                else -> "हब से Delivery के लिए रवाना"
-                            }
-                            card.addView(makeText(
-                                "$statusLabel\nभुगतान: ${parcel.optString("payment_status")}\nबुकिंग वजन: ${parcel.optDouble("weight_kg")} kg",
-                                14, muted, false
-                            ).apply { setPadding(0, dp(7), 0, dp(8)) })
-                            if (parcelStatus == "PICKED_UP" || parcelStatus == "HUB_RECEIVED") {
-                                val scan = Button(this).apply {
-                                    text = if (parcelStatus == "PICKED_UP") "हब पर प्राप्ति और पैकेज जाँच" else "हब से Delivery के लिए रवाना करें"
-                                    setOnClickListener { showOwnerHubScanDialog(trackingId, parcelStatus) { loadHubParcels() } }
+                            status.text = "हब से संबंधित कुल पार्सल: $hubTotal  •  इस पेज पर: $count  •  कार्रवाई बाकी: $needsAction"
+                            for (index in 0 until count) {
+                                val parcel = parcels?.optJSONObject(index) ?: continue
+                                val trackingId = parcel.optString("tracking_id")
+                                val parcelStatus = parcel.optString("status")
+                                val card = LinearLayout(this).apply {
+                                    orientation = LinearLayout.VERTICAL
+                                    setPadding(dp(14), dp(14), dp(14), dp(14))
+                                    background = rounded(white, 12)
+                                    elevation = dp(1).toFloat()
                                 }
-                                card.addView(scan, itemParams())
+                                card.addView(makeText(trackingId, 16, navy, true))
+                                val statusLabel = when (parcelStatus) {
+                                    "PICKED_UP" -> "Pickup हो चुका — हब पर प्राप्ति दर्ज करें"
+                                    "HUB_RECEIVED" -> "हब पर प्राप्त — जाँच के बाद Delivery के लिए भेजें"
+                                    else -> "हब से Delivery के लिए रवाना"
+                                }
+                                card.addView(makeText(
+                                    "$statusLabel\nभुगतान: ${parcel.optString("payment_status")}\nबुकिंग वजन: ${parcel.optDouble("weight_kg")} kg",
+                                    14, muted, false
+                                ).apply { setPadding(0, dp(7), 0, dp(8)) })
+                                if (parcelStatus == "PICKED_UP" || parcelStatus == "HUB_RECEIVED") {
+                                    val scan = Button(this).apply {
+                                        text = if (parcelStatus == "PICKED_UP") "हब पर प्राप्ति और पैकेज जाँच" else "हब से Delivery के लिए रवाना करें"
+                                        setOnClickListener { showOwnerHubScanDialog(trackingId, parcelStatus) { loadHubParcels() } }
+                                    }
+                                    card.addView(scan, itemParams())
+                                }
+                                list.addView(card, itemParams())
                             }
-                            list.addView(card, itemParams())
                         }
-                        limitNote.text = if (parcels != null && parcels.length() >= 100) {
-                            "नोट: कार्रवाई वाली Hub सूची में नवीनतम 100 पार्सल जाँचे गए हैं। History में खोज और पेज के हिसाब से पुराने रिकॉर्ड भी देख सकते हैं।"
-                        } else ""
+                        val totalPages = if (hubTotal == 0) 1 else (hubTotal + hubPageSize - 1) / hubPageSize
+                        hubPageLabel.text = "पेज $hubPage / $totalPages"
+                        previousHubPage.isEnabled = hubPage > 1
+                        nextHubPage.isEnabled = hubPage * hubPageSize < hubTotal
+                        limitNote.text = "हर पेज पर अधिकतम $hubPageSize पार्सल दिखेंगे।"
                     },
-                    onFailure = { error -> status.text = error.message ?: "हब के पार्सल लोड नहीं हुए।" }
+                    onFailure = { error ->
+                        status.text = error.message ?: "हब के पार्सल लोड नहीं हुए।"
+                        hubPageLabel.text = ""
+                    }
                 )
+            }
+        }
+        previousHubPage.setOnClickListener {
+            hubPage = (hubPage - 1).coerceAtLeast(1)
+            loadHubParcels()
+        }
+        nextHubPage.setOnClickListener {
+            if (hubPage * hubPageSize < hubTotal) {
+                hubPage += 1
+                loadHubParcels()
             }
         }
         val refresh = Button(this).apply { text = "Hub सूची और History Refresh करें"; setOnClickListener { loadHubParcels(); loadHubHistory() } }
