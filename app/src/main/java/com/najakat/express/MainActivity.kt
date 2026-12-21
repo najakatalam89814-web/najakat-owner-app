@@ -105,6 +105,11 @@ class MainActivity : Activity() {
                     "Owner AI Manager",
                     "Owner के लिए अलग AI प्रबंधन सुविधा।",
                     "यह सुविधा केवल Owner के लिए होगी। महत्वपूर्ण कार्रवाई से पहले आपकी पुष्टि ली जाएगी और गतिविधियों का रिकॉर्ड रखा जाएगा।"
+                ),
+                MenuItem(
+                    "Support Cases",
+                    "ग्राहक, Seller और Delivery की सहायता रिक्वेस्ट।",
+                    "सभी सहायता रिक्वेस्ट देखें, जाँच की स्थिति बदलें और कार्रवाई का ऑडिट रिकॉर्ड रखें।"
                 )
             )
 
@@ -321,6 +326,10 @@ class MainActivity : Activity() {
     }
 
     private fun showDetail(item: MenuItem) {
+        if (item.title == "Help & Support" || (BuildConfig.APP_ROLE == "owner" && item.title == "Support Cases")) {
+            showSupportScreen()
+            return
+        }
         if (item.title == "Parcel Tracking") {
             showTrackingPage()
             return
@@ -490,6 +499,153 @@ class MainActivity : Activity() {
     }
 
 
+
+    private fun showSupportScreen() {
+        val isOwner = BuildConfig.APP_ROLE == "owner"
+        val token = accessToken
+        val scroll = ScrollView(this).apply { setBackgroundColor(backgroundColor); isFillViewport = true }
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(22), dp(20), dp(30))
+        }
+        scroll.addView(page)
+        addHeader(page, if (isOwner) "Support Cases" else "Help & Support")
+
+        val status = makeText("सहायता रिक्वेस्ट लोड हो रही है।", 14, muted, false)
+        page.addView(status, itemParams())
+
+        fun refreshCases() {
+            val currentToken = token
+            if (currentToken.isNullOrBlank()) {
+                status.text = "लॉगिन दोबारा करें।"
+                return
+            }
+            ApiClient.request("support", accessToken = currentToken) { result ->
+                result.fold(
+                    onSuccess = { response ->
+                        val cases = response.optJSONArray("supportCases")
+                        page.removeViews(2, (page.childCount - 2).coerceAtLeast(0))
+                        if (cases == null || cases.length() == 0) {
+                            page.addView(makeText("अभी कोई सहायता रिक्वेस्ट नहीं है।", 14, muted, false), itemParams())
+                        } else {
+                            for (index in 0 until cases.length()) {
+                                val item = cases.optJSONObject(index) ?: continue
+                                val card = LinearLayout(this).apply {
+                                    orientation = LinearLayout.VERTICAL
+                                    setPadding(dp(14), dp(14), dp(14), dp(14))
+                                    background = rounded(white, 12)
+                                    elevation = dp(2).toFloat()
+                                }
+                                card.addView(makeText(item.optString("caseNumber"), 15, navy, true))
+                                card.addView(makeText(item.optString("title"), 15, navy, true).apply { setPadding(0, dp(6), 0, 0) })
+                                card.addView(makeText(item.optString("description"), 13, muted, false).apply { setPadding(0, dp(4), 0, 0) })
+                                card.addView(makeText("स्थिति: " + item.optString("status") + " | Tracking: " + item.optString("trackingId", "नहीं दिया गया"), 13, muted, true).apply { setPadding(0, dp(8), 0, 0) })
+                                if (isOwner) {
+                                    val note = item.optString("ownerNote")
+                                    if (note.isNotBlank() && note != "null") {
+                                        card.addView(makeText("Owner नोट: $note", 13, muted, false).apply { setPadding(0, dp(5), 0, 0) })
+                                    }
+                                    val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                                    val review = Button(this).apply {
+                                        text = "जाँच में लें"
+                                        isEnabled = item.optString("status") == "OPEN"
+                                        setOnClickListener { updateSupportCase(item.optInt("id"), "IN_REVIEW", "Owner द्वारा जाँच शुरू") { refreshCases() } }
+                                    }
+                                    val resolve = Button(this).apply {
+                                        text = "हल हो गया"
+                                        isEnabled = item.optString("status") != "RESOLVED" && item.optString("status") != "CLOSED"
+                                        setOnClickListener { updateSupportCase(item.optInt("id"), "RESOLVED", "Owner द्वारा समाधान दर्ज") { refreshCases() } }
+                                    }
+                                    actions.addView(review, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                                    actions.addView(resolve, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                                    card.addView(actions, itemParams())
+                                }
+                                page.addView(card, itemParams())
+                            }
+                        }
+                        status.text = if (isOwner) "सभी सहायता रिक्वेस्ट" else "आपकी सहायता रिक्वेस्ट"
+                    },
+                    onFailure = { error -> status.text = error.message ?: "रिक्वेस्ट लोड नहीं हुई।" }
+                )
+            }
+        }
+
+        if (!isOwner) {
+            val categories = listOf(
+                "पार्सल में देरी" to "PARCEL_DELAY",
+                "Pickup समस्या" to "PICKUP",
+                "Delivery समस्या" to "DELIVERY",
+                "भुगतान समस्या" to "PAYMENT",
+                "ऐप समस्या" to "APP_TECHNICAL",
+                "अन्य" to "OTHER"
+            )
+            val category = Spinner(this).apply {
+                adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, categories.map { it.first })
+            }
+            val title = EditText(this).apply { hint = "समस्या का छोटा शीर्षक"; singleLine = true }
+            val tracking = EditText(this).apply { hint = "NRK Tracking ID (वैकल्पिक)"; singleLine = true }
+            val description = EditText(this).apply {
+                hint = "समस्या पूरी तरह लिखें"
+                minLines = 3
+                gravity = Gravity.TOP
+                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            }
+            page.addView(makeText("नई सहायता रिक्वेस्ट", 17, navy, true), itemParams())
+            page.addView(category, itemParams())
+            page.addView(title, itemParams())
+            page.addView(tracking, itemParams())
+            page.addView(description, itemParams())
+            val submit = Button(this).apply {
+                text = "सहायता रिक्वेस्ट भेजें"
+                setOnClickListener {
+                    val selectedTracking = tracking.text.toString().trim()
+                    val body = JSONObject()
+                        .put("category", categories[category.selectedItemPosition].second)
+                        .put("title", title.text.toString().trim())
+                        .put("description", description.text.toString().trim())
+                    if (selectedTracking.isNotBlank()) body.put("trackingId", selectedTracking)
+                    isEnabled = false
+                    ApiClient.request("support", "POST", token, body) { result ->
+                        isEnabled = true
+                        result.fold(
+                            onSuccess = {
+                                status.text = "आपकी सहायता रिक्वेस्ट जमा हो गई।"
+                                title.text.clear()
+                                tracking.text.clear()
+                                description.text.clear()
+                                refreshCases()
+                            },
+                            onFailure = { error -> status.text = error.message ?: "रिक्वेस्ट जमा नहीं हुई।" }
+                        )
+                    }
+                }
+            }
+            page.addView(submit, itemParams())
+        }
+
+        val refresh = Button(this).apply { text = "रिक्वेस्ट Refresh करें"; setOnClickListener { refreshCases() } }
+        page.addView(refresh, itemParams())
+        val back = Button(this).apply { text = "मुख्य पेज पर वापस जाएँ"; setOnClickListener { showHome() } }
+        page.addView(back, itemParams())
+        setContentView(scroll)
+        refreshCases()
+    }
+
+    private fun updateSupportCase(caseId: Int, newStatus: String, note: String, onComplete: () -> Unit) {
+        val token = accessToken ?: return
+        val body = JSONObject().put("status", newStatus).put("ownerNote", note)
+        ApiClient.request("support/$caseId", "PATCH", token, body) { result ->
+            result.fold(
+                onSuccess = { onComplete() },
+                onFailure = { error ->
+                    AlertDialog.Builder(this)
+                        .setMessage(error.message ?: "सहायता रिक्वेस्ट अपडेट नहीं हुई।")
+                        .setPositiveButton("ठीक है", null)
+                        .show()
+                }
+            )
+        }
+    }
 
     private fun showSellerPickupAddressScreen() {
         val scroll = ScrollView(this).apply { setBackgroundColor(backgroundColor); isFillViewport = true }
