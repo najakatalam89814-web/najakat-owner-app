@@ -1,8 +1,8 @@
 # Mobile screen implementation backlog
 
-Audit date: 2026-12-20
+Audit date: 2026-12-21
 Branch: work/owner-delivery-finance-operations
-Verified implementation through commit a44f89c7b04784a811307af82f198ae410e97360.
+Verified implementation through commit 249691853ef3600e64a3b2d76b296db719e5dbf3.
 
 ## Current verified screen routing
 
@@ -24,7 +24,7 @@ The four app flavors share MainActivity.kt and select role-specific menus using 
 
 ## Remaining functional gaps
 
-- Owner Hub Management does not yet have a dedicated hub screen; it reuses Owner Parcel Management and exposes server-validated hub receipt/dispatch actions for eligible parcel statuses.
+- Owner Hub Management has a dedicated screen (`showOwnerHubManagementScreen`) with a separate actionable hub parcel list and latest scan history. The screen currently limits each list to the latest 100 records; pagination/search and physical QR-camera scanning remain follow-up work. Hub receipt/dispatch actions use server-validated status transitions and package-condition checks.
 - Owner AI Manager remains informational only. No voice assistant, AI action execution, or owner audit conversation workflow is integrated.
 - Customer Help & Support, Seller Help & Support, and Delivery Help & Support remain informational pages. No support case endpoint or live helpline is integrated.
 - Seller Tutor is an offline written lesson screen, not a voice tutor or AI tutor.
@@ -40,10 +40,10 @@ The four app flavors share MainActivity.kt and select role-specific menus using 
 
 ## Latest CI verification
 
-GitHub Actions run [50654338671](https://github.com/najakatalam89814-web/najakat-owner-app/actions/runs/50654338671), for commit a44f89c7b04784a811307af82f198ae410e97360, completed successfully:
+GitHub Actions run [50753541829](https://github.com/najakatalam89814-web/najakat-owner-app/actions/runs/50753541829), for commit 249691853ef3600e64a3b2d76b296db719e5dbf3, completed successfully:
 - Backend tests: success.
 - Android build: success for Owner, Seller, Customer, and Delivery Debug variants.
-- The workflow produced artifact `Najakat-Express-Test-APKs` (artifact ID `17377402819`). Downloaded ZIP contains the manifest, SHA-256 file, and four APKs. Local `sha256sum -c SHA256SUMS.txt` passed for all four APKs. Manifest identifies the PR merge-ref build commit `3c74261bfc0b3e94c3d2f1a50cf607cd45296039`; the workflow run head commit is `a44f89c7b04784a811307af82f198ae410e97360`.
+- The workflow produced artifact `Najakat-Express-Test-APKs` (artifact ID `17417736875`). The downloaded ZIP passed archive integrity verification and contains the manifest, SHA-256 file, and four Debug APKs. These are test builds, not production-signed releases.
 
 ## Release safety
 
@@ -52,3 +52,14 @@ GitHub Actions run [50654338671](https://github.com/najakatalam89814-web/najakat
 - Do not label informational or local-only screens as server-backed operational features.
 - Do not claim live voice tutoring, WhatsApp, payment gateway, or customer support without an integrated and tested provider.
 - Debug APKs are test artifacts, not production releases.
+
+
+## Follow-up audit on 2026-12-21
+
+- Rechecked the current `MainActivity.kt`: Owner Hub Management is routed to its dedicated screen; the earlier backlog statement that it reused Parcel Management was stale and has been corrected above.
+- Owner AI Manager remains a menu item whose click falls through to the generic informational detail dialog. It is not a voice assistant, does not execute AI actions, and does not yet provide conversation/action audit history. Keep it Owner-only and do not present it as operational AI.
+- Customer, Seller, and Delivery Help & Support remain informational only; no live support case or helpline provider is connected.
+- Seller Tutor remains written/offline lessons, not AI or voice tutoring.
+- Hub screen has separate action list and scan history but currently caps each view at 100 records. Physical camera QR scanning is not confirmed by this source audit; do not claim it is implemented.
+- Next safe implementation priority: add pagination and search to Owner Hub lists, then implement a real support-case backend and role-specific screens. Keep AI Manager informational until an auditable, confirmation-gated service is integrated.
+- Build #453 confirms the normal backend-test and four-variant Debug build pipeline only. It does not validate production signing, Play Store readiness, or live service providers.
