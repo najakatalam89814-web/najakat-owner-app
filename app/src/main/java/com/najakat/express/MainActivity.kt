@@ -522,8 +522,24 @@ class MainActivity : Activity() {
 
         val status = makeText("सहायता रिक्वेस्ट लोड हो रही है।", 14, muted, false)
         page.addView(status, itemParams())
+        val pageSize = 25
+        var pageOffset = 0
+        val pageInfo = makeText("", 13, muted, true)
         val caseContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val pageControls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val previousPage = Button(this).apply {
+            text = "पिछला पेज"
+            isEnabled = false
+        }
+        val nextPage = Button(this).apply {
+            text = "अगला पेज"
+            isEnabled = false
+        }
+        pageControls.addView(previousPage, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        pageControls.addView(nextPage, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        page.addView(pageInfo, itemParams())
         page.addView(caseContainer, itemParams())
+        page.addView(pageControls, itemParams())
 
         fun refreshCases() {
             val currentToken = token
@@ -531,10 +547,13 @@ class MainActivity : Activity() {
                 status.text = "लॉगिन दोबारा करें।"
                 return
             }
-            ApiClient.request("support", accessToken = currentToken) { result ->
+            ApiClient.request("support?limit=$pageSize&offset=$pageOffset", accessToken = currentToken) { result ->
                 result.fold(
                     onSuccess = { response ->
                         val cases = response.optJSONArray("supportCases")
+                        val pagination = response.optJSONObject("pagination")
+                        val total = pagination?.optInt("total", 0) ?: 0
+                        val hasMore = pagination?.optBoolean("hasMore", false) ?: false
                         caseContainer.removeAllViews()
                         if (cases == null || cases.length() == 0) {
                             caseContainer.addView(makeText("अभी कोई सहायता रिक्वेस्ट नहीं है।", 14, muted, false), itemParams())
@@ -574,11 +593,25 @@ class MainActivity : Activity() {
                                 caseContainer.addView(card, itemParams())
                             }
                         }
+                        val shownFrom = if (total == 0) 0 else pageOffset + 1
+                        val shownTo = pageOffset + (cases?.length() ?: 0)
+                        pageInfo.text = "कुल $total में से $shownFrom–$shownTo"
+                        previousPage.isEnabled = pageOffset > 0
+                        nextPage.isEnabled = hasMore
                         status.text = if (isOwner) "सभी सहायता रिक्वेस्ट" else "आपकी सहायता रिक्वेस्ट"
                     },
                     onFailure = { error -> status.text = error.message ?: "रिक्वेस्ट लोड नहीं हुई।" }
                 )
             }
+        }
+
+        previousPage.setOnClickListener {
+            pageOffset = (pageOffset - pageSize).coerceAtLeast(0)
+            refreshCases()
+        }
+        nextPage.setOnClickListener {
+            pageOffset += pageSize
+            refreshCases()
         }
 
         if (!isOwner) {
@@ -634,7 +667,7 @@ class MainActivity : Activity() {
             page.addView(submit, itemParams())
         }
 
-        val refresh = Button(this).apply { text = "रिक्वेस्ट Refresh करें"; setOnClickListener { refreshCases() } }
+        val refresh = Button(this).apply { text = "रिक्वेस्ट Refresh करें"; setOnClickListener { pageOffset = 0; refreshCases() } }
         page.addView(refresh, itemParams())
         val back = Button(this).apply { text = "मुख्य पेज पर वापस जाएँ"; setOnClickListener { showHome() } }
         page.addView(back, itemParams())
