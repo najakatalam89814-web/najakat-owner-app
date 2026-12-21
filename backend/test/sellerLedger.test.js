@@ -190,6 +190,9 @@ test("Owner can review and approve a pending payout ledger entry with audit trai
 });
 
 test("Owner company revenue view lists commission separately and cannot approve it as a partner payout", async () => {
+  const before = db.prepare(
+    "SELECT COALESCE(SUM(amount_paise), 0) AS total, COUNT(*) AS count FROM payout_ledger WHERE entry_type = 'COMPANY_COMMISSION'",
+  ).get();
   const inserted = db.prepare(
     "INSERT INTO payout_ledger (user_id, entry_type, amount_paise, status, reference_note) VALUES (?, 'COMPANY_COMMISSION', 4321, 'APPROVED', 'Company retained revenue')",
   ).run(ownerId);
@@ -200,8 +203,8 @@ test("Owner company revenue view lists commission separately and cannot approve 
   const body = await response.json();
   assert.equal(response.status, 200);
   assert.equal(body.success, true);
-  assert.equal(body.totals.totalCommissionPaise, 4321);
-  assert.equal(body.totals.entryCount, 1);
+  assert.equal(body.totals.totalCommissionPaise, before.total + 4321);
+  assert.equal(body.totals.entryCount, before.count + 1);
   assert.equal(body.pagination.hasMore, false);
   assert.ok(body.entries.some((entry) => entry.id === entryId && entry.amount_paise === 4321));
 
