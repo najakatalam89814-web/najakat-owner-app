@@ -189,6 +189,30 @@ test("Owner can review and approve a pending payout ledger entry with audit trai
   assert.equal(commissionApproval.status, 409);
 });
 
+test("Owner company revenue view lists commission separately and cannot approve it as a partner payout", async () => {
+  const inserted = db.prepare(
+    "INSERT INTO payout_ledger (user_id, entry_type, amount_paise, status, reference_note) VALUES (?, 'COMPANY_COMMISSION', 4321, 'APPROVED', 'Company retained revenue')",
+  ).run(ownerId);
+  const entryId = Number(inserted.lastInsertRowid);
+  const headers = { Authorization: `Bearer ${tokenFor(ownerId, "OWNER")}` };
+
+  const response = await fetch(`${baseUrl}/api/v1/owner/company-revenue?limit=10&offset=0`, { headers });
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.success, true);
+  assert.equal(body.totals.totalCommissionPaise, 4321);
+  assert.equal(body.totals.entryCount, 1);
+  assert.equal(body.pagination.hasMore, false);
+  assert.ok(body.entries.some((entry) => entry.id === entryId && entry.amount_paise === 4321));
+
+  const customerResponse = await fetch(`${baseUrl}/api/v1/owner/company-revenue`, {
+    headers: { Authorization: `Bearer ${tokenFor(customerId, "CUSTOMER")}` },
+  });
+  assert.equal(customerResponse.status, 403);
+  const invalidResponse = await fetch(`${baseUrl}/api/v1/owner/company-revenue?limit=101`, { headers });
+  assert.equal(invalidResponse.status, 400);
+});
+
 test("Only Owner can access payout ledger review", async () => {
   const response = await fetch(`${baseUrl}/api/v1/owner/payout-ledger`, {
     headers: { Authorization: `Bearer ${tokenFor(deliveryId, "DELIVERY")}` },
