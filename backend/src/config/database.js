@@ -210,6 +210,26 @@ export function initializeDatabase() {
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
+    CREATE TABLE IF NOT EXISTS support_cases (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      case_number TEXT NOT NULL UNIQUE,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+      parcel_id INTEGER REFERENCES parcels(id) ON DELETE RESTRICT,
+      category TEXT NOT NULL CHECK (category IN ('PARCEL_DELAY', 'PICKUP', 'DELIVERY', 'PAYMENT', 'APP_TECHNICAL', 'OTHER')),
+      title TEXT NOT NULL CHECK (length(title) BETWEEN 4 AND 120),
+      description TEXT NOT NULL CHECK (length(description) BETWEEN 10 AND 2000),
+      status TEXT NOT NULL DEFAULT 'OPEN' CHECK (status IN ('OPEN', 'IN_REVIEW', 'RESOLVED', 'CLOSED')),
+      owner_note TEXT,
+      reviewed_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      reviewed_at TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_support_cases_user_created
+      ON support_cases(user_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_support_cases_status_created
+      ON support_cases(status, created_at DESC);
+
     CREATE INDEX IF NOT EXISTS idx_users_role_active
       ON users(role, is_active);
     CREATE INDEX IF NOT EXISTS idx_parcels_customer_created
