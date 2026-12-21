@@ -2,7 +2,7 @@
 
 Review date: 2026-12-21
 Repository branch: `work/owner-delivery-finance-operations`
-Reviewed commit: `295c553c41e178c802947cab109aab588370cf14`
+Reviewed PR branch head: `39976441934f20e8b5efc8ea073934b64a291408`
 
 ## Verified controls
 
@@ -20,9 +20,11 @@ Reviewed commit: `295c553c41e178c802947cab109aab588370cf14`
 
 ## Latest CI status (2026-12-21)
 
-- Registration limiter and its shared-route regression test are included in the latest branch. The backend test step passed in runs #553, #555, #556, #557, and #558; the production-container step and/or Android APK build were still running when this review was refreshed.
-- Run #558 was cancelled when the newer same-branch run started, as configured by the new concurrency rule; it produced no APK artifact. The documentation refresh commit `104fd97` triggered Build #561 (run `50772736324`), which is queued/in progress. Its final backend/Docker and Android build results, plus APK artifact/checksum verification, remain pending.
-- The Android build workflow now cancels stale runs for the same Git ref when a newer run starts. This reduces duplicate runner work but does not replace checking the newest run's final result.
+- GitHub Actions Build #564 (run `50840645738`) completed successfully: backend test/container job and Android build job both passed. The artifact listing returned no artifact for this run, so no APK deliverable is claimed from it.
+- GitHub Actions Build #565 (run `50840653264`) completed successfully: backend syntax, all backend tests, production-container build, and Android build all passed.
+- Build #565 artifact `Najakat-Express-Test-APKs` (ID `17454318454`) was downloaded and inspected. Its ZIP digest is `sha256:22904fa8a2505e26fc637d68cb58c83e3c423b67943f2f3816d539f18433697a`; all four APK checksum entries in `SHA256SUMS.txt` verified successfully.
+- Build #565 manifest records validation commit `cab7c068ddb2200756357083ed8676647f58258d`; the PR branch head at review is `39976441934f20e8b5efc8ea073934b64a291408`. PR #14 remains open, Draft, and unmerged.
+- The Android workflow concurrency rule remains enabled to cancel stale runs for the same Git ref. Always inspect the newest run's final result and artifact; an in-progress run is not a release artifact.
 
 ## Release decision
 
