@@ -15,7 +15,7 @@ Physical-device execution remains pending; updating this reference does not mark
 ## 1. Test setup and evidence
 
 - Record device manufacturer/model, Android version, available storage, date, tester, and APK SHA-256.
-- Install each APK from the same Build #538 artifact. Do not mix builds.
+- Install each APK from the same Build #643 artifact. Do not mix builds.
 - Confirm all four apps can coexist:
   - Owner: `com.najakat.express.owner`
   - Customer: `com.najakat.express.customer`
