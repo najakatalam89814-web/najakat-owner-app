@@ -163,11 +163,16 @@ Do not run this workflow with a placeholder/test backend or throwaway signing ke
 
 
 
+
 ## Verified Build #637 — 2026-12-21
 
-- GitHub Actions PR run #637 (run ID `50860275313`) completed successfully on branch head `dbf6e96f5cbc4f5ef2f3fd293142d392af042c39`.
-- Both jobs passed: backend dependency installation, JavaScript syntax checks, the complete backend test suite, production Docker container build, Java 17/Gradle/Android SDK setup, four Debug APK builds, manifest/checksum generation, and artifact upload.
+- GitHub Actions PR run #637 (run ID `50860275313`) completed successfully. PR branch head was `dbf6e96f5cbc4f5ef2f3fd293142d392af042c39`; the artifact manifest records validation merge commit `4ec80e431da9079efd7d4c351302ee1955d21a06`. This is a PR validation merge ref, not a merge of PR #14 into `main`.
+- Both jobs passed: backend dependency installation, JavaScript syntax checks, complete backend tests, production Docker container build, Java 17/Gradle/Android SDK setup, four Debug APK builds, manifest/checksum generation, and artifact upload.
 - Artifact: `Najakat-Express-Test-APKs` (ID `17463307575`, ZIP size 9,057,479 bytes; GitHub digest `sha256:ea81052b02c84be822e1051bd586a833156fde3eb6904a2e5fc543969e4ed957`).
-- Build #636 (run ID `50860257643`) also completed successfully on the same commit; Build #637 is the recorded verification run for the artifact below.
-- The artifact was downloaded to the working environment as `najakat-express-build-637.zip`. CI reported successful manifest/checksum creation and artifact upload. A local archive integrity and per-APK checksum inspection is still to be completed before calling the four files individually verified.
+- The downloaded ZIP passed `unzip -t`; its four APK checksums in `SHA256SUMS.txt` all verified successfully:
+  - Customer: 2,419,226 bytes; SHA-256 `851753e224d23b80b30069574728e9c7f0d574051fc80a45e0f65d8bb6d322b5`
+  - Delivery: 2,419,228 bytes; SHA-256 `d5b3d1b92c4e36c3710c2ffaf523db257ff0cb7499f652c71678f17baea2ab50`
+  - Owner: 2,418,855 bytes; SHA-256 `80b041a94e4d65903a5d64e813bc9820fc1171d05712f7fba0b77648ae96c350`
+  - Seller: 2,419,302 bytes; SHA-256 `e639ac028c7a7002a4349dbe8193d3139addc9444d45690ba2c1ef4618ee2c6a`
+- Build #636 (run ID `50860257643`) also completed successfully on the same branch head.
 - These are Debug/Test APKs, not production-signed releases. Physical-device acceptance and all production no-go gates remain outstanding. PR #14 remains Draft and unmerged.
