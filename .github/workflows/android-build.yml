@@ -10,6 +10,11 @@ on:
       - main
       - 'work/**'
 
+# Keep only the newest validation run for this branch; stale APK builds waste runner capacity.
+concurrency:
+  group: najakat-android-ci-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
