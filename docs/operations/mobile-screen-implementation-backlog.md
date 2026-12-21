@@ -172,3 +172,13 @@ This section supersedes the older Help & Support statements above that said supp
 2. Run physical-device smoke tests for login/session, booking, tracking, Seller pickup address/packing, Delivery task/OTP, Owner approvals/Hub QR/support review.
 3. Keep Owner AI Manager disabled/informational until a confirmation-gated service and audit trail exist.
 4. Close production infrastructure, UPI reconciliation, OTP/notification, privacy/legal, and signed-release gates before public launch.
+
+
+## Role menu route audit — 2026-12-21
+
+- Reviewed all 31 distinct menu titles declared in the current `MainActivity.kt` and compared them with `showDetail()` routing.
+- 29 menu titles have explicit routing or are grouped into a shared live screen; two titles fall through to the generic informational page: `Owner AI Manager` and `Seller Registration`.
+- Important distinction: Seller registration is nevertheless available from the unauthenticated Seller login screen through the existing `auth/register-seller` flow. The post-login `Seller Registration` menu entry is redundant/informational and should not be mistaken for a second registration workflow.
+- Owner AI Manager is informational only and must not be presented as an operational assistant.
+- Several routed screens consolidate multiple menu actions into a common screen (for example Delivery task actions and Customer booking/payment/status history). A route existing does not prove every underlying operation is end-to-end complete; each must be physically tested against the deployed backend.
+- This is a source-level route audit, not a full functional acceptance test. Production readiness remains blocked by the items in `production-release-runbook.md`.
