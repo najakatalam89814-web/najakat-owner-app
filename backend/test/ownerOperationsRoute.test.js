@@ -239,6 +239,24 @@ test("Owner activity log supports action filtering and bounded pagination", asyn
   assert.equal(filteredBody.auditLogs.length, 2);
   assert.ok(filteredBody.auditLogs.every((entry) => entry.action === "AUDIT_TEST_MATCH"));
 
+  const partialMatch = await fetch(
+    `${baseUrl}/api/v1/owner/audit-logs?action=AUDIT_TEST&limit=10`,
+    { headers: auth() },
+  );
+  const partialMatchBody = await partialMatch.json();
+  assert.equal(partialMatch.status, 200);
+  assert.equal(partialMatchBody.pagination.total, 0);
+  assert.equal(partialMatchBody.auditLogs.length, 0);
+
+  const injectionLike = await fetch(
+    `${baseUrl}/api/v1/owner/audit-logs?action=AUDIT_TEST_MATCH%27%20OR%201%3D1--&limit=10`,
+    { headers: auth() },
+  );
+  const injectionLikeBody = await injectionLike.json();
+  assert.equal(injectionLike.status, 200);
+  assert.equal(injectionLikeBody.pagination.total, 0);
+  assert.equal(injectionLikeBody.auditLogs.length, 0);
+
   const invalidLimit = await fetch(
     `${baseUrl}/api/v1/owner/audit-logs?limit=101`,
     { headers: auth() },
