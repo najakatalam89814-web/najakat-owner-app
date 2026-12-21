@@ -3,7 +3,7 @@
 Audit date: 2026-12-21
 Scope: parcel-only launch; Owner, Customer, Seller, and Delivery Android apps.
 Current branch: `work/owner-delivery-finance-operations`
-Current branch head at this review: `08db866c31bf4d91360ecb488a71081fb8b3e2d6`
+Current PR branch head at this review: `39976441934f20e8b5efc8ea073934b64a291408`
 
 ## Current evidence
 
@@ -17,6 +17,9 @@ Current branch head at this review: `08db866c31bf4d91360ecb488a71081fb8b3e2d6`
   - Seller: `com.najakat.express.seller`
   - Delivery: `com.najakat.express.delivery`
 - The apps share one Android module and role-specific product flavors. They are separately installable, not four independently maintained source repositories.
+- GitHub Actions Build #565 (run `50840653264`) passed both jobs: backend dependency install, JavaScript syntax, backend tests, production-container build, Android SDK setup, four Android Debug APK builds, manifest/checksum creation, and artifact upload.
+- Artifact `Najakat-Express-Test-APKs` (ID `17454318454`, ZIP size 9,036,029 bytes, SHA-256 `22904fa8a2505e26fc637d68cb58c83e3c423b67943f2f3816d539f18433697a`) was downloaded and inspected. All four entries in `SHA256SUMS.txt` verified successfully. The archive contains Customer (2,413,548 bytes), Delivery (2,413,617 bytes), Owner (2,414,167 bytes), and Seller (2,413,612 bytes) Debug/Test APKs.
+- Build #565 manifest records validation commit `cab7c068ddb2200756357083ed8676647f58258d`; the PR head remains `39976441934f20e8b5efc8ea073934b64a291408`. This is a PR validation build, not a merge into `main`.
 - PR #14 is open, Draft, mergeable, and unmerged.
 
 ## No-go gates before signed release
