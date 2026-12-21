@@ -160,3 +160,14 @@ Do not run this workflow with a placeholder/test backend or throwaway signing ke
   - Owner: 2,418,852 bytes; SHA-256 `b29cab7bf52bbaeb2faba28b31adb1e995f05163c93c4c7c42036a873e3def72`
   - Seller: 2,419,303 bytes; SHA-256 `188a091b91f4a23a6a2ebd01d8943128f05e3dbf8a5d5f6fbd9d96467b98406c`
 - These are Debug/Test APKs, not production-signed releases. CI success does not replace physical-device acceptance. PR #14 remains Draft and unmerged; all production no-go gates above remain in force.
+
+
+
+## Verified Build #637 — 2026-12-21
+
+- GitHub Actions PR run #637 (run ID `50860275313`) completed successfully on branch head `dbf6e96f5cbc4f5ef2f3fd293142d392af042c39`.
+- Both jobs passed: backend dependency installation, JavaScript syntax checks, the complete backend test suite, production Docker container build, Java 17/Gradle/Android SDK setup, four Debug APK builds, manifest/checksum generation, and artifact upload.
+- Artifact: `Najakat-Express-Test-APKs` (ID `17463307575`, ZIP size 9,057,479 bytes; GitHub digest `sha256:ea81052b02c84be822e1051bd586a833156fde3eb6904a2e5fc543969e4ed957`).
+- Build #636 (run ID `50860257643`) also completed successfully on the same commit; Build #637 is the recorded verification run for the artifact below.
+- The artifact was downloaded to the working environment as `najakat-express-build-637.zip`. CI reported successful manifest/checksum creation and artifact upload. A local archive integrity and per-APK checksum inspection is still to be completed before calling the four files individually verified.
+- These are Debug/Test APKs, not production-signed releases. Physical-device acceptance and all production no-go gates remain outstanding. PR #14 remains Draft and unmerged.
