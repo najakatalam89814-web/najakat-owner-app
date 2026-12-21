@@ -96,3 +96,12 @@ GitHub Actions run [50753541829](https://github.com/najakatalam89814-web/najakat
 - The dedicated Owner Hub Management screen now requests 25 actionable parcels per page and provides Previous/Next controls. Hub Scan History search and pagination remain separate.
 - The hub queue filter rejects invalid values and denies non-Owner roles. A backend regression test covers the three statuses, page separation, invalid filter, and non-Owner denial.
 - GitHub Actions runs [50756081703](https://github.com/najakatalam89814-web/najakat-owner-app/actions/runs/50756081703), [50756111531](https://github.com/najakatalam89814-web/najakat-owner-app/actions/runs/50756111531), and [50756137951](https://github.com/najakatalam89814-web/najakat-owner-app/actions/runs/50756137951) were queued or running when this note was added. Do not call the new queue UI or tests verified until the latest run for the branch head completes successfully.
+
+## Verified Owner Hub pagination follow-up — 2026-12-21
+
+- The prior note saying the actionable Hub parcel list was still limited to the first 100 records is superseded by the Owner Hub actionable queue pagination change.
+- Owner Hub actionable queue now requests 25 records per page from the Owner-only `hubQueue=true` API, which filters to `PICKED_UP`, `HUB_RECEIVED`, and `OUT_FOR_DELIVERY` and returns total/hasMore pagination metadata.
+- Hub Scan History independently supports Tracking ID/Hub name search and 25-record pages.
+- GitHub Actions run [50756182705](https://github.com/najakatalam89814-web/najakat-owner-app/actions/runs/50756182705), for head commit `8038b8bce3240f0145cc63c8ca9352567c4a5680`, completed successfully. Both `backend-test` and Android `build` jobs succeeded. The Android job built all four Debug variants and uploaded the test APK artifact (ID `17418587695`, SHA-256 `7e5b91446a19959efaf24e348046ac073501c5b436bde20ae032332fa71267c2`).
+- This verifies CI compilation and the backend automated tests; it is not a substitute for installing and manually testing the APKs on Android devices, production signing, or production service integration.
+- Remaining Hub gap: physical QR-camera scanning is not verified. Do not describe it as implemented.
