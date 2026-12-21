@@ -1944,6 +1944,8 @@ class MainActivity : Activity() {
         page.addView(status, itemParams())
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         page.addView(list, itemParams())
+        val limitNote = makeText("", 12, muted, false)
+        page.addView(limitNote, itemParams())
         fun loadHubParcels() {
             list.removeAllViews()
             status.text = "हब के पार्सल लोड हो रहे हैं..."
@@ -1992,12 +1994,9 @@ class MainActivity : Activity() {
                             }
                             list.addView(card, itemParams())
                         }
-                        if (parcels != null && parcels.length() >= 100) {
-                            page.addView(makeText(
-                                "नोट: अभी नवीनतम 100 पार्सल जाँचे गए हैं। पूरी पुरानी Hub Scan History इस स्क्रीन में अभी उपलब्ध नहीं है।",
-                                12, muted, false
-                            ).apply { setPadding(0, dp(10), 0, dp(10)) })
-                        }
+                        limitNote.text = if (parcels != null && parcels.length() >= 100) {
+                            "नोट: अभी नवीनतम 100 पार्सल जाँचे गए हैं। पूरी पुरानी Hub Scan History इस स्क्रीन में अभी उपलब्ध नहीं है।"
+                        } else ""
                     },
                     onFailure = { error -> status.text = error.message ?: "हब के पार्सल लोड नहीं हुए।" }
                 )
