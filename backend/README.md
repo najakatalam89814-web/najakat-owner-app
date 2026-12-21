@@ -95,6 +95,10 @@ This prepares a deployable container, but it does not deploy the service or prov
 - SMS/WhatsApp delivery is not connected yet. Until an approved messaging provider is integrated and tested, the Owner must securely pass the OTP to the receiver; do not treat this as automated customer notification.
 
 
+### Owner hub scan history
+
+The Owner can read the latest hub scan records with `GET /api/v1/parcels/hub-scans?limit=100`. The endpoint is Owner-only, returns at most 200 newest records, and includes the tracking ID, scan type, hub name, measured weight, package condition, scanner name, and timestamp. Delivery Partners and Customers cannot read the cross-parcel hub history.
+
 ### Hub receipt and dispatch scanning
 
 The Owner or the Delivery Partner assigned to a parcel can submit a hub scan using `POST /api/v1/parcels/:trackingId/hub-scan`. The request requires `scanType` (`HUB_RECEIVED` or `HUB_DISPATCHED`), `hubName`, measured `weightKg`, and `packageCondition` (`GOOD`, `DAMAGED`, or `REPACK_REQUIRED`). A Delivery Partner can scan only parcels assigned to their own account. The parcel must first be in `PICKED_UP` state to be received at the hub; dispatch is allowed only after a recorded receipt scan and only when the package condition is `GOOD`. Each accepted scan writes a hub scan record, parcel event and audit entry. A separate hub-staff account/role has not been introduced; hub scans currently use Owner or assigned Delivery Partner accounts.
