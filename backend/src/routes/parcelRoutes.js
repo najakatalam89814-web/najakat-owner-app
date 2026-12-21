@@ -409,7 +409,7 @@ router.get(
         hs.weight_kg,
         hs.package_condition,
         hs.created_at,
-        u.name AS scanned_by_name
+        u.full_name AS scanned_by_name
       FROM hub_scans hs
       INNER JOIN parcels p ON p.id = hs.parcel_id
       INNER JOIN users u ON u.id = hs.scanned_by
