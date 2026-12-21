@@ -200,3 +200,13 @@ This section supersedes the older Help & Support statements above that said supp
 - Added backend test coverage for a bounded first page, total/hasMore metadata, and rejection of a limit above 100.
 - Commits: `87049cb` (route) and `e22c96b` (test).
 - CI for this latest change has not yet been observed; treat this as implemented in source but not build/test verified until GitHub Actions reports success.
+
+## Follow-up QR scanner source audit — 2026-12-21
+
+- Rechecked `app/build.gradle.kts`, `app/src/main/AndroidManifest.xml`, and `MainActivity.kt` at the current PR branch head.
+- The Owner Hub Management screen already exposes a camera QR scan button and calls Google ML Kit's Google Play services barcode scanner through `GmsBarcodeScanning`, restricted to QR codes.
+- The manifest declares the ML Kit barcode dependency metadata. The app does not directly request the Android CAMERA permission because the Google Play services scanner provides its scanning UI.
+- Scanned content is checked for a valid NAJAKAT EXPRESS tracking ID; the app then fetches parcel status and opens the Owner hub scan dialog only for supported parcel states.
+- Correction to the older follow-up note: camera QR scanning is implemented in source and included in the current four-flavor Debug build. Physical camera permission/Play services behavior, invalid QR handling, and end-to-end hub scan remain unverified until tested on a real Android device. Do not mark physical-device acceptance complete based on CI alone.
+- Build #595 (PR run `50849672044`) completed successfully on commit `9bab036b97c8b1b0d8e4746cc117498eb3f37df2`; both Android four-variant build and backend test/Docker jobs passed. Artifact ID `17458098334` was downloaded; ZIP SHA-256 `3e000ce8e6d6c0c60d8005bba316cab1880f4ec7f460bbcc78f477fbe6001e0e` matched GitHub's artifact digest, and all four APK entries matched `SHA256SUMS.txt`.
+- Build #595 is a Debug/Test artifact, not a production-signed release.
