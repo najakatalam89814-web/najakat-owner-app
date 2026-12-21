@@ -584,8 +584,8 @@ class MainActivity : Activity() {
             val category = Spinner(this).apply {
                 adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, categories.map { it.first })
             }
-            val title = EditText(this).apply { hint = "समस्या का छोटा शीर्षक"; singleLine = true }
-            val tracking = EditText(this).apply { hint = "NRK Tracking ID (वैकल्पिक)"; singleLine = true }
+            val title = EditText(this).apply { hint = "समस्या का छोटा शीर्षक"; isSingleLine = true }
+            val tracking = EditText(this).apply { hint = "NRK Tracking ID (वैकल्पिक)"; isSingleLine = true }
             val description = EditText(this).apply {
                 hint = "समस्या पूरी तरह लिखें"
                 minLines = 3
