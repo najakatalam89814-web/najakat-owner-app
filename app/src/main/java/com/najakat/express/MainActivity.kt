@@ -1946,6 +1946,37 @@ class MainActivity : Activity() {
         page.addView(list, itemParams())
         val limitNote = makeText("", 12, muted, false)
         page.addView(limitNote, itemParams())
+        page.addView(makeText("Hub Scan History", 18, navy, true).apply { setPadding(0, dp(24), 0, dp(8)) })
+        val historyStatus = makeText("पुरानी Hub Scan History लोड हो रही है...", 13, muted, false)
+        page.addView(historyStatus, itemParams())
+        val historyList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        page.addView(historyList, itemParams())
+        fun loadHubHistory() {
+            historyList.removeAllViews()
+            historyStatus.text = "पुरानी Hub Scan History लोड हो रही है..."
+            ApiClient.request("parcels/hub-scans?limit=100", accessToken = accessToken) { result ->
+                result.fold(
+                    onSuccess = { response ->
+                        val scans = response.optJSONArray("scans")
+                        if (scans == null || scans.length() == 0) historyStatus.text = "अभी कोई Hub Scan History उपलब्ध नहीं है।"
+                        else {
+                            historyStatus.text = "हाल के ${scans.length()} Hub Scan रिकॉर्ड"
+                            for (index in 0 until scans.length()) {
+                                val scan = scans.optJSONObject(index) ?: continue
+                                val received = scan.optString("scan_type") == "HUB_RECEIVED"
+                                val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(12), dp(12), dp(12)); background = rounded(white, 10); elevation = dp(1).toFloat() }
+                                card.addView(makeText(scan.optString("tracking_id"), 15, navy, true))
+                                val action = if (received) "हब पर प्राप्त" else "हब से रवाना"
+                                val condition = when (scan.optString("package_condition")) { "GOOD" -> "सही"; "DAMAGED" -> "क्षतिग्रस्त"; "REPACK_REQUIRED" -> "दोबारा पैक जरूरी"; else -> scan.optString("package_condition", "दर्ज नहीं") }
+                                card.addView(makeText("$action • ${scan.optString("hub_name")}\nवजन: ${scan.optDouble("weight_kg")} kg • पैकेज: $condition\nकर्मचारी: ${scan.optString("scanned_by_name")}\nसमय: ${scan.optString("created_at")}", 13, muted, false).apply { setPadding(0, dp(6), 0, 0) })
+                                historyList.addView(card, itemParams())
+                            }
+                        }
+                    },
+                    onFailure = { error -> historyStatus.text = error.message ?: "Hub Scan History लोड नहीं हुई।" }
+                )
+            }
+        }
         fun loadHubParcels() {
             list.removeAllViews()
             status.text = "हब के पार्सल लोड हो रहे हैं..."
@@ -2002,7 +2033,7 @@ class MainActivity : Activity() {
                 )
             }
         }
-        val refresh = Button(this).apply { text = "Hub सूची Refresh करें"; setOnClickListener { loadHubParcels() } }
+        val refresh = Button(this).apply { text = "Hub सूची और History Refresh करें"; setOnClickListener { loadHubParcels(); loadHubHistory() } }
         page.addView(refresh, itemParams())
         val back = Button(this).apply {
             text = "मुख्य पेज पर वापस जाएँ"
@@ -2015,7 +2046,10 @@ class MainActivity : Activity() {
         if (accessToken.isNullOrBlank() || !ApiClient.isConfigured()) {
             status.text = "Owner लॉगिन और Backend HTTPS सर्वर जरूरी है।"
             refresh.isEnabled = false
-        } else loadHubParcels()
+        } else {
+            loadHubParcels()
+            loadHubHistory()
+        }
     }
     private fun showOwnerParcelsScreen() {
         val scroll = ScrollView(this).apply { setBackgroundColor(backgroundColor); isFillViewport = true }
