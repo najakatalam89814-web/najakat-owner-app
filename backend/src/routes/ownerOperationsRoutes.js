@@ -9,6 +9,8 @@ const router = Router();
 
 const partnerFilters = z.object({
   serviceArea: z.string().trim().min(1).max(120).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  offset: z.coerce.number().int().min(0).max(100000).default(0),
 }).strict();
 
 router.get(
@@ -36,14 +38,20 @@ router.get(
         AND d.approval_status = 'APPROVED'
         ${parsed.data.serviceArea ? "AND d.service_area = ?" : ""}
       ORDER BY active_parcels ASC, u.full_name COLLATE NOCASE ASC
+      LIMIT ? OFFSET ?
     `;
-    const partners = parsed.data.serviceArea
-      ? db.prepare(sql).all(parsed.data.serviceArea)
-      : db.prepare(sql).all();
+    const { serviceArea, limit, offset } = parsed.data;
+    const partners = serviceArea
+      ? db.prepare(sql).all(serviceArea, limit, offset)
+      : db.prepare(sql).all(limit, offset);
+    const total = serviceArea
+      ? db.prepare("SELECT COUNT(*) AS count FROM users u JOIN delivery_profiles d ON d.user_id = u.id WHERE u.role = 'DELIVERY' AND u.is_active = 1 AND d.approval_status = 'APPROVED' AND d.service_area = ?").get(serviceArea).count
+      : db.prepare("SELECT COUNT(*) AS count FROM users u JOIN delivery_profiles d ON d.user_id = u.id WHERE u.role = 'DELIVERY' AND u.is_active = 1 AND d.approval_status = 'APPROVED'").get().count;
 
     return res.status(HTTP_STATUS.OK).json({
       success: true,
       deliveryPartners: partners,
+      pagination: { limit, offset, total, hasMore: offset + partners.length < total },
     });
   },
 );
