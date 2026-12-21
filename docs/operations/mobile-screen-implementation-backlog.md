@@ -81,3 +81,11 @@ GitHub Actions run [50753541829](https://github.com/najakatalam89814-web/najakat
 - Updated the old note that incorrectly said Hub Scan History was permanently limited to the latest 100 records.
 - The actionable Hub parcel list still reads the first 100 parcels from the existing parcels endpoint; its own pagination is not part of this change.
 - Backend CI for API pagination/search commit `b85e9a46a281b99ccc3b509b1eabc7ed31489813` completed successfully. The Android job for that earlier commit was still building when last checked; it does not include the later Android screen change. A CI run that includes the Android UI change is still required before calling this UI verified.
+
+## Hub History Android build correction — 2026-12-21
+
+- The first CI run including the Hub History Android search/pagination UI failed at Kotlin compilation because the new Android `EditText` used the unresolved property `singleLine`.
+- Corrected the property to Android's `isSingleLine` in `MainActivity.kt` (commit `85ba526ecfef6062d268469bb1f715f04598732c`).
+- Backend syntax checks and tests passed in the failed run; the Android build failure was isolated to that property reference.
+- GitHub Actions push run [50755686355](https://github.com/najakatalam89814-web/najakat-owner-app/actions/runs/50755686355) and pull-request run [50755693887](https://github.com/najakatalam89814-web/najakat-owner-app/actions/runs/50755693887) were both running after the correction. Do not mark the Android UI build verified until at least one complete run succeeds and uploads all four Debug APKs.
+- The History screen requests 25 rows per page and supports Tracking ID/Hub name search. The separate actionable Hub parcel list remains limited to its first 100 API results.
