@@ -106,6 +106,26 @@ test("Owner sees only active approved partners and can filter by service area", 
   assert.equal(body.deliveryPartners[0].id, approvedPartnerId);
 });
 
+test("delivery partner directory supports bounded pagination", async () => {
+  const first = await fetch(
+    `${baseUrl}/api/v1/owner-operations/delivery-partners?limit=1&offset=0`,
+    { headers: auth() },
+  );
+  const firstBody = await first.json();
+  assert.equal(first.status, 200);
+  assert.equal(firstBody.deliveryPartners.length, 1);
+  assert.equal(firstBody.pagination.limit, 1);
+  assert.equal(firstBody.pagination.offset, 0);
+  assert.equal(firstBody.pagination.total, 1);
+  assert.equal(firstBody.pagination.hasMore, false);
+
+  const invalid = await fetch(
+    `${baseUrl}/api/v1/owner-operations/delivery-partners?limit=101`,
+    { headers: auth() },
+  );
+  assert.equal(invalid.status, 400);
+});
+
 test("delivery partner directory rejects unknown filters", async () => {
   const response = await fetch(
     `${baseUrl}/api/v1/owner-operations/delivery-partners?unknown=value`,
