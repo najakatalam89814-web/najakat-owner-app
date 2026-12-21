@@ -3313,19 +3313,44 @@ class MainActivity : Activity() {
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         page.addView(list, itemParams())
 
+        val pageSize = 20
+        var currentOffset = 0
+        var totalPartners = 0
+        val previous = Button(this).apply { text = "पिछला पेज"; isEnabled = false }
+        val next = Button(this).apply { text = "अगला पेज"; isEnabled = false }
+        val pageInfo = makeText("", 13, muted, false)
+        val navigation = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(previous, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(6) })
+            addView(next, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginStart = dp(6) })
+        }
+        page.addView(navigation, itemParams())
+        page.addView(pageInfo, itemParams())
+
         fun loadPartners() {
             list.removeAllViews()
             status.text = "सूची लोड हो रही है..."
+            previous.isEnabled = false
+            next.isEnabled = false
             val serviceArea = area.text.toString().trim()
-            val query = if (serviceArea.isBlank()) "" else "?serviceArea=" + java.net.URLEncoder.encode(serviceArea, "UTF-8")
-            ApiClient.request("owner-operations/delivery-partners$query", accessToken = accessToken) { result ->
+            val queryParts = mutableListOf("limit=$pageSize", "offset=$currentOffset")
+            if (serviceArea.isNotBlank()) {
+                queryParts.add("serviceArea=" + java.net.URLEncoder.encode(serviceArea, "UTF-8"))
+            }
+            ApiClient.request("owner-operations/delivery-partners?${queryParts.joinToString("&")}", accessToken = accessToken) { result ->
                 result.fold(
                     onSuccess = { response ->
                         val partners = response.optJSONArray("deliveryPartners")
+                        val pagination = response.optJSONObject("pagination")
+                        totalPartners = pagination?.optInt("total", partners?.length() ?: 0) ?: (partners?.length() ?: 0)
+                        val hasMore = pagination?.optBoolean("hasMore", false) ?: false
                         if (partners == null || partners.length() == 0) {
-                            status.text = "इस सेवा क्षेत्र में कोई सक्रिय और मंजूर Delivery Partner नहीं मिला।"
+                            status.text = if (currentOffset == 0) "इस सेवा क्षेत्र में कोई सक्रिय और मंजूर Delivery Partner नहीं मिला।" else "इस पेज पर कोई Partner नहीं मिला।"
                         } else {
-                            status.text = "कुल सक्रिय और मंजूर Partner: ${partners.length()}"
+                            val firstNumber = currentOffset + 1
+                            val lastNumber = currentOffset + partners.length()
+                            status.text = "कुल सक्रिय और मंजूर Partner: $totalPartners"
+                            pageInfo.text = "दिखाए जा रहे हैं: $firstNumber–$lastNumber / $totalPartners"
                             for (i in 0 until partners.length()) {
                                 val partner = partners.optJSONObject(i) ?: continue
                                 val card = LinearLayout(this).apply {
@@ -3341,15 +3366,37 @@ class MainActivity : Activity() {
                                 list.addView(card, itemParams())
                             }
                         }
+                        previous.isEnabled = currentOffset > 0
+                        next.isEnabled = hasMore
                     },
-                    onFailure = { error -> status.text = error.message ?: "सूची लोड नहीं हो सकी।" }
+                    onFailure = { error ->
+                        status.text = error.message ?: "सूची नहीं लोड हो सकी।"
+                        pageInfo.text = ""
+                    }
                 )
             }
         }
 
+        previous.setOnClickListener {
+            if (currentOffset >= pageSize) {
+                currentOffset -= pageSize
+                loadPartners()
+            }
+        }
+        next.setOnClickListener {
+            if (currentOffset + pageSize < totalPartners) {
+                currentOffset += pageSize
+                loadPartners()
+            }
+        }
         val refresh = Button(this).apply {
             text = "सूची Refresh करें"
-            setOnClickListener { loadPartners() }
+            setOnClickListener { currentOffset = 0; loadPartners() }
+        }
+        area.setOnEditorActionListener { _, _, _ ->
+            currentOffset = 0
+            loadPartners()
+            true
         }
         page.addView(refresh, itemParams())
         val back = Button(this).apply {
