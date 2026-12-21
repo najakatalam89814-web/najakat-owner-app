@@ -38,6 +38,21 @@ async function login(phone, password) {
   return post("/api/v1/auth/login", { phone, password });
 }
 
+test("Seller and Delivery registration reject service areas outside launch coverage", async () => {
+  const sellerResponse = await post("/api/v1/auth/register-seller", {
+    fullName: "Out of Area Seller", phone: "9110000191", password: "SellerPass123",
+    businessName: "Outside Store", pickupAddress: "Market Road, Outside District",
+    serviceArea: "Outside District",
+  });
+  assert.equal(sellerResponse.status, 400);
+
+  const deliveryResponse = await post("/api/v1/auth/register-delivery", {
+    fullName: "Out of Area Delivery", phone: "9110000192", password: "DeliveryPass123",
+    vehicleType: "TWO_WHEELER", serviceArea: "Outside District",
+  });
+  assert.equal(deliveryResponse.status, 400);
+});
+
 test("Seller and Delivery registrations stay inactive until Owner approval", async () => {
   const sellerResponse = await post("/api/v1/auth/register-seller", {
     fullName: "Home Seller", phone: "9110000101", password: "SellerPass123",
