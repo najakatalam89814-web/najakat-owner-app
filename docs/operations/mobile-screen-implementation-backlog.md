@@ -113,3 +113,24 @@ GitHub Actions run [50753541829](https://github.com/najakatalam89814-web/najakat
 - Both backend-test and Android build jobs completed successfully. The Android workflow built Owner, Customer, Seller, and Delivery Debug APKs and uploaded artifact ID `17418587695`.
 - This CI run verifies the code at that head. The follow-up documentation-only commit is `6a546b290ba9076d086c5d787c81d92e6bc7a0f3`; its own CI status must be checked separately.
 - Physical QR camera scanning is still not implemented or verified.
+
+
+## Authoritative Owner Hub QR scanner status — 2026-12-21
+
+This section supersedes earlier statements in this document that physical QR scanning was not implemented.
+
+- Owner Hub Management now includes a Google Play services Code Scanner QR entry point (commits `2adc09b`, `1f51d2f`, and `d7ac0a9`). It accepts only QR values matching `NRK-YYYY-XXXXXX`, fetches the parcel using the authenticated Owner API, and opens the existing hub confirmation dialog only for `PICKED_UP` or `HUB_RECEIVED`.
+- A QR scan alone does not record hub receipt or dispatch. The existing server action still validates parcel status and requires measured weight and package condition. Cancelling the scanner makes no parcel change.
+- Commit `d43a29b` fixed a Kotlin local-function callback scope compilation issue by removing the invalid forward reference.
+- Commit `a71f3f2` added a safe nullable callback holder so the Hub actionable list and scan history refresh after a successful saved scan.
+- Google Play services Code Scanner availability and first-use module download still require physical-device testing.
+- GitHub Actions runs #494 and #495 (run IDs `50757502638` and `50757513344`) are the latest runs for this code. Backend syntax checks/tests passed in the observed active jobs; Android build completion and artifact upload are not yet confirmed. Do not mark the scanner build-verified until an Android job succeeds.
+- These are Debug/test builds, not production-signed release APKs. PR #14 remains Draft and unmerged.
+
+## Current next implementation priorities
+
+1. Finish CI verification for the Owner Hub QR scanner and its automatic refresh callback.
+2. After CI passes, install and test the scanner on supported Android devices, including first-use module download, valid/invalid QR, cancellation, parcel state checks, and successful hub confirmation.
+3. Implement authenticated Help & Support case creation, role-scoped case visibility, Owner review/status workflow, and audit events before exposing operational support UI. Do not invent a helpline number or imply live support.
+4. Keep Owner AI Manager informational and Owner-only until a real confirmation-gated, audited service is integrated.
+5. Review production blockers separately: persistent database and backups, verifiable UPI reconciliation, OTP/notification provider, removal or completion of placeholder screens, security/privacy and operational review, and signed-release validation.
