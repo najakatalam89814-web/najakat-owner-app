@@ -396,7 +396,7 @@ class MainActivity : Activity() {
             return
         }
         if (BuildConfig.APP_ROLE == "owner" && item.title == "Hub Management") {
-            showOwnerParcelsScreen()
+            showOwnerHubManagementScreen()
             return
         }
         if (BuildConfig.APP_ROLE == "owner" && item.title == "Approved Delivery Partners") {
@@ -1928,6 +1928,96 @@ class MainActivity : Activity() {
             .show()
     }
 
+    private fun showOwnerHubManagementScreen() {
+        val scroll = ScrollView(this).apply { setBackgroundColor(backgroundColor); isFillViewport = true }
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(22), dp(20), dp(30))
+        }
+        scroll.addView(page)
+        addHeader(page, "Hub Management")
+        page.addView(makeText(
+            "हब पर आए और हब से रवाना हुए पार्सल यहाँ अलग सूची में देखें। वास्तविक वजन और पैकेज की स्थिति दर्ज किए बिना स्कैन पूरा नहीं होगा।",
+            14, muted, false
+        ).apply { setPadding(0, dp(10), 0, dp(10)) })
+        val status = makeText("हब के पार्सल लोड हो रहे हैं...", 14, muted, false)
+        page.addView(status, itemParams())
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        page.addView(list, itemParams())
+        fun loadHubParcels() {
+            list.removeAllViews()
+            status.text = "हब के पार्सल लोड हो रहे हैं..."
+            ApiClient.request("parcels?limit=100&page=1", accessToken = accessToken) { result ->
+                result.fold(
+                    onSuccess = { response ->
+                        val parcels = response.optJSONArray("parcels")
+                        val relevant = mutableListOf<JSONObject>()
+                        if (parcels != null) {
+                            for (index in 0 until parcels.length()) {
+                                val parcel = parcels.optJSONObject(index) ?: continue
+                                if (parcel.optString("status") in setOf("PICKED_UP", "HUB_RECEIVED", "OUT_FOR_DELIVERY")) relevant.add(parcel)
+                            }
+                        }
+                        if (relevant.isEmpty()) {
+                            status.text = "अभी हब पर कार्रवाई वाला या हब से रवाना कोई पार्सल नहीं है।"
+                            return@fold
+                        }
+                        val needsAction = relevant.count { it.optString("status") in setOf("PICKED_UP", "HUB_RECEIVED") }
+                        status.text = "हब से संबंधित पार्सल: ${relevant.size}  •  कार्रवाई बाकी: $needsAction"
+                        relevant.forEach { parcel ->
+                            val trackingId = parcel.optString("tracking_id")
+                            val parcelStatus = parcel.optString("status")
+                            val card = LinearLayout(this).apply {
+                                orientation = LinearLayout.VERTICAL
+                                setPadding(dp(14), dp(14), dp(14), dp(14))
+                                background = rounded(white, 12)
+                                elevation = dp(1).toFloat()
+                            }
+                            card.addView(makeText(trackingId, 16, navy, true))
+                            val statusLabel = when (parcelStatus) {
+                                "PICKED_UP" -> "Pickup हो चुका — हब पर प्राप्ति दर्ज करें"
+                                "HUB_RECEIVED" -> "हब पर प्राप्त — जाँच के बाद Delivery के लिए भेजें"
+                                else -> "हब से Delivery के लिए रवाना"
+                            }
+                            card.addView(makeText(
+                                "$statusLabel\nभुगतान: ${parcel.optString("payment_status")}\nबुकिंग वजन: ${parcel.optDouble("weight_kg")} kg",
+                                14, muted, false
+                            ).apply { setPadding(0, dp(7), 0, dp(8)) })
+                            if (parcelStatus == "PICKED_UP" || parcelStatus == "HUB_RECEIVED") {
+                                val scan = Button(this).apply {
+                                    text = if (parcelStatus == "PICKED_UP") "हब पर प्राप्ति और पैकेज जाँच" else "हब से Delivery के लिए रवाना करें"
+                                    setOnClickListener { showOwnerHubScanDialog(trackingId, parcelStatus) { loadHubParcels() } }
+                                }
+                                card.addView(scan, itemParams())
+                            }
+                            list.addView(card, itemParams())
+                        }
+                        if (parcels != null && parcels.length() >= 100) {
+                            page.addView(makeText(
+                                "नोट: अभी नवीनतम 100 पार्सल जाँचे गए हैं। पूरी पुरानी Hub Scan History इस स्क्रीन में अभी उपलब्ध नहीं है।",
+                                12, muted, false
+                            ).apply { setPadding(0, dp(10), 0, dp(10)) })
+                        }
+                    },
+                    onFailure = { error -> status.text = error.message ?: "हब के पार्सल लोड नहीं हुए।" }
+                )
+            }
+        }
+        val refresh = Button(this).apply { text = "Hub सूची Refresh करें"; setOnClickListener { loadHubParcels() } }
+        page.addView(refresh, itemParams())
+        val back = Button(this).apply {
+            text = "मुख्य पेज पर वापस जाएँ"
+            setTextColor(white)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
+            setOnClickListener { showHome() }
+        }
+        page.addView(back, itemParams())
+        setContentView(scroll)
+        if (accessToken.isNullOrBlank() || !ApiClient.isConfigured()) {
+            status.text = "Owner लॉगिन और Backend HTTPS सर्वर जरूरी है।"
+            refresh.isEnabled = false
+        } else loadHubParcels()
+    }
     private fun showOwnerParcelsScreen() {
         val scroll = ScrollView(this).apply { setBackgroundColor(backgroundColor); isFillViewport = true }
         val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(22), dp(20), dp(30)) }
