@@ -28,6 +28,13 @@ db.prepare(
   "INSERT INTO delivery_profiles (user_id, vehicle_type, vehicle_number, service_area, approval_status) VALUES (?, 'TWO_WHEELER', 'BR-11-TEST', 'Kasba', 'APPROVED')",
 ).run(approvedPartnerId);
 
+const secondApprovedPartnerId = Number(db.prepare(
+  "INSERT INTO users (full_name, phone, role) VALUES ('Second Approved Partner', '9100000006', 'DELIVERY')",
+).run().lastInsertRowid);
+db.prepare(
+  "INSERT INTO delivery_profiles (user_id, vehicle_type, vehicle_number, service_area, approval_status) VALUES (?, 'TWO_WHEELER', 'BR-11-TEST-2', 'Kasba', 'APPROVED')",
+).run(secondApprovedPartnerId);
+
 const pendingPartnerId = Number(db.prepare(
   "INSERT INTO users (full_name, phone, role) VALUES ('Pending Partner', '9100000004', 'DELIVERY')",
 ).run().lastInsertRowid);
@@ -102,8 +109,11 @@ test("Owner sees only active approved partners and can filter by service area", 
   const body = await response.json();
   assert.equal(response.status, 200);
   assert.equal(body.success, true);
-  assert.equal(body.deliveryPartners.length, 1);
-  assert.equal(body.deliveryPartners[0].id, approvedPartnerId);
+  assert.equal(body.deliveryPartners.length, 2);
+  assert.deepEqual(
+    body.deliveryPartners.map((partner) => partner.id).sort((a, b) => a - b),
+    [approvedPartnerId, secondApprovedPartnerId].sort((a, b) => a - b),
+  );
 });
 
 test("delivery partner directory supports bounded pagination", async () => {
@@ -116,8 +126,20 @@ test("delivery partner directory supports bounded pagination", async () => {
   assert.equal(firstBody.deliveryPartners.length, 1);
   assert.equal(firstBody.pagination.limit, 1);
   assert.equal(firstBody.pagination.offset, 0);
-  assert.equal(firstBody.pagination.total, 1);
-  assert.equal(firstBody.pagination.hasMore, false);
+  assert.equal(firstBody.pagination.total, 2);
+  assert.equal(firstBody.pagination.hasMore, true);
+
+  const second = await fetch(
+    `${baseUrl}/api/v1/owner-operations/delivery-partners?limit=1&offset=1`,
+    { headers: auth() },
+  );
+  const secondBody = await second.json();
+  assert.equal(second.status, 200);
+  assert.equal(secondBody.deliveryPartners.length, 1);
+  assert.equal(secondBody.pagination.offset, 1);
+  assert.equal(secondBody.pagination.total, 2);
+  assert.equal(secondBody.pagination.hasMore, false);
+  assert.notEqual(firstBody.deliveryPartners[0].id, secondBody.deliveryPartners[0].id);
 
   const invalid = await fetch(
     `${baseUrl}/api/v1/owner-operations/delivery-partners?limit=101`,
