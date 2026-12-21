@@ -61,7 +61,7 @@ jobs:
         run: |
           set -euo pipefail
           test -n "$API_BASE_URL" || { echo "Missing repository variable NAJAKAT_PRODUCTION_API_BASE_URL"; exit 1; }
-          [[ "$API_BASE_URL" == https://* ]] || { echo "Production API URL must use HTTPS"; exit 1; }
+          [[ "$API_BASE_URL" =~ ^https://[^/]+$ ]] || { echo "Production API URL must be an HTTPS origin only (example: https://api.example.com), without a path or trailing slash"; exit 1; }
           [[ "$API_BASE_URL" != *free-test.onrender.com* ]] || { echo "Test backend URL cannot be used for a production release"; exit 1; }
           test -n "$KEYSTORE_BASE64" || { echo "Missing protected upload keystore secret"; exit 1; }
           test -n "$STORE_PASSWORD" || { echo "Missing upload keystore password"; exit 1; }
