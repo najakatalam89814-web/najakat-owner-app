@@ -2996,11 +2996,13 @@ class MainActivity : Activity() {
         addHeader(page, "NAJAKAT EXPRESS — Company Revenue")
         val summary = makeText("कंपनी कमीशन रिकॉर्ड लोड हो रहे हैं...", 15, muted, false)
         page.addView(summary)
+        val records = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        page.addView(records)
         setContentView(scroll)
 
         fun loadRevenue() {
             summary.text = "कंपनी कमीशन रिकॉर्ड लोड हो रहे हैं..."
-            page.removeViews(3, (page.childCount - 3).coerceAtLeast(0))
+            records.removeAllViews()
             ApiClient.request("owner/company-revenue?limit=100&offset=0", accessToken = accessToken) { result ->
                 result.fold(
                     onSuccess = { response ->
@@ -3008,9 +3010,9 @@ class MainActivity : Activity() {
                         val entries = response.optJSONArray("entries")
                         val totalPaise = totals?.optLong("totalCommissionPaise") ?: 0L
                         val count = totals?.optInt("entryCount") ?: 0
-                        summary.text = "कुल दर्ज कंपनी कमीशन: ₹\${String.format("%.2f", totalPaise / 100.0)}\nकुल रिकॉर्ड: $count\nयह दर्ज कमीशन का हिसाब है; इसे बैंक में प्राप्त रकम न समझें।"
+                        summary.text = "कुल दर्ज कंपनी कमीशन: ₹${String.format("%.2f", totalPaise / 100.0)}\nकुल रिकॉर्ड: $count\nयह दर्ज कमीशन का हिसाब है; इसे बैंक में प्राप्त रकम न समझें।"
                         if (entries == null || entries.length() == 0) {
-                            page.addView(makeText("अभी कंपनी कमीशन का कोई रिकॉर्ड नहीं है।", 14, muted, false))
+                            records.addView(makeText("अभी कंपनी कमीशन का कोई रिकॉर्ड नहीं है।", 14, muted, false))
                         } else {
                             for (index in 0 until entries.length()) {
                                 val entry = entries.optJSONObject(index) ?: continue
@@ -3020,12 +3022,12 @@ class MainActivity : Activity() {
                                     background = rounded(white, 12)
                                     elevation = dp(1).toFloat()
                                 }
-                                card.addView(makeText("₹\${String.format("%.2f", entry.optLong("amount_paise") / 100.0)}", 16, navy, true))
+                                card.addView(makeText("₹${String.format("%.2f", entry.optLong("amount_paise") / 100.0)}", 16, navy, true))
                                 card.addView(makeText(
-                                    "Tracking: \${entry.optString("tracking_id", "—")}\nस्थिति: \${entry.optString("status")}\nतारीख: \${entry.optString("created_at")}\nनोट: \${entry.optString("reference_note", "—")}",
+                                    "Tracking: ${entry.optString("tracking_id", "—")}\nस्थिति: ${entry.optString("status")}\nतारीख: ${entry.optString("created_at")}\nनोट: ${entry.optString("reference_note", "—")}",
                                     14, muted, false
                                 ))
-                                page.addView(card, itemParams())
+                                records.addView(card, itemParams())
                             }
                         }
                     },
