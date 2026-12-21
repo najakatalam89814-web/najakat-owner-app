@@ -189,6 +189,35 @@ test("Owner can review and approve a pending payout ledger entry with audit trai
   assert.equal(commissionApproval.status, 409);
 });
 
+test("simultaneous Owner approval requests approve a payout ledger entry only once", async () => {
+  const inserted = db.prepare(
+    "INSERT INTO payout_ledger (user_id, entry_type, amount_paise, status, reference_note) VALUES (?, 'DELIVERY_EARNING', 6200, 'PENDING', 'Concurrent approval test')",
+  ).run(deliveryId);
+  const entryId = Number(inserted.lastInsertRowid);
+  const headers = {
+    Authorization: `Bearer ${tokenFor(ownerId, "OWNER")}`,
+    "Content-Type": "application/json",
+  };
+
+  const responses = await Promise.all([
+    fetch(`${baseUrl}/api/v1/owner/payout-ledger/${entryId}/approval`, {
+      method: "PATCH", headers, body: JSON.stringify({}),
+    }),
+    fetch(`${baseUrl}/api/v1/owner/payout-ledger/${entryId}/approval`, {
+      method: "PATCH", headers, body: JSON.stringify({}),
+    }),
+  ]);
+  const statuses = responses.map((response) => response.status).sort((a, b) => a - b);
+  assert.deepEqual(statuses, [200, 409]);
+
+  const entry = db.prepare("SELECT status FROM payout_ledger WHERE id = ?").get(entryId);
+  assert.equal(entry.status, "APPROVED");
+  const auditCount = db.prepare(
+    "SELECT COUNT(*) AS count FROM audit_logs WHERE action = 'PAYOUT_LEDGER_APPROVED' AND entity_id = ?",
+  ).get(String(entryId)).count;
+  assert.equal(auditCount, 1);
+});
+
 test("Owner company revenue view lists commission separately and cannot approve it as a partner payout", async () => {
   const before = db.prepare(
     "SELECT COALESCE(SUM(amount_paise), 0) AS total, COUNT(*) AS count FROM payout_ledger WHERE entry_type = 'COMPANY_COMMISSION'",
