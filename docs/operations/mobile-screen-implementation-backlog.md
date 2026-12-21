@@ -72,3 +72,12 @@ GitHub Actions run [50753541829](https://github.com/najakatalam89814-web/najakat
 - Added backend tests for first/second page separation, tracking-ID search, hub-name search, and rejecting an over-limit request.
 - Important: this commit updates the backend API and its tests. The Android Hub Scan History screen still requests its previous fixed first page and has not yet been wired to the new search/pagination controls. Do not claim the Android screen has removed its 100-record limitation yet.
 - GitHub Actions run [50755279348](https://github.com/najakatalam89814-web/najakat-owner-app/actions/runs/50755279348) was queued for commit `b85e9a46a281b99ccc3b509b1eabc7ed31489813`; its result must be checked before treating the changes as verified.
+
+
+## Owner Hub History Android pagination and search UI — 2026-12-21
+
+- Wired the Owner Hub Management screen to the paginated `hub-scans` API.
+- Added a search field for parcel Tracking ID or Hub name, a Search button, and Previous/Next page controls. The screen requests 25 records per page and reads the API total to enable/disable navigation.
+- Updated the old note that incorrectly said Hub Scan History was permanently limited to the latest 100 records.
+- The actionable Hub parcel list still reads the first 100 parcels from the existing parcels endpoint; its own pagination is not part of this change.
+- Backend CI for API pagination/search commit `b85e9a46a281b99ccc3b509b1eabc7ed31489813` completed successfully. The Android job for that earlier commit was still building when last checked; it does not include the later Android screen change. A CI run that includes the Android UI change is still required before calling this UI verified.
