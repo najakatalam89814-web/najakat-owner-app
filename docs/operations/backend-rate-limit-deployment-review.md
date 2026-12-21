@@ -2,7 +2,7 @@
 
 Review date: 2026-12-21
 Repository branch: `work/owner-delivery-finance-operations`
-Reviewed commit: `e04b2d3e66a8b733eae218e6a50edaab9021172f`
+Reviewed commit: `295c553c41e178c802947cab109aab588370cf14`
 
 ## Verified controls
 
@@ -18,8 +18,14 @@ Reviewed commit: `e04b2d3e66a8b733eae218e6a50edaab9021172f`
 3. **Registration abuse:** commit `78c3099` adds a shared per-IP registration limiter across customer, seller, and delivery sign-up endpoints (10 attempts per 15 minutes) and commit `70faeba` adds a regression test proving the shared limit. This is still an in-memory per-process limiter; phone verification, distributed abuse monitoring, and shared-store behavior remain open before public launch.
 4. **Operational monitoring:** monitor repeated 429 responses and authentication failures without logging passwords, access tokens, or other credentials.
 
+## Latest CI status (2026-12-21)
+
+- Registration limiter and its shared-route regression test are included in the latest branch. The backend test step passed in runs #553, #555, #556, #557, and #558; the production-container step and/or Android APK build were still running when this review was refreshed.
+- Run #558 validates the latest branch head containing the CI concurrency change. Its Android build and artifact/checksum upload are not yet confirmed.
+- The Android build workflow now cancels stale runs for the same Git ref when a newer run starts. This reduces duplicate runner work but does not replace checking the newest run's final result.
+
 ## Release decision
 
-The login limiter and regression test are CI-verified on the reviewed commit. This document does **not** certify the backend as production-hardened. Proxy trust, shared rate-limit storage, registration abuse controls, deployment verification, persistent database/backup validation, and the other release gates remain open.
+The login limiter and regression test are CI-verified on the earlier Build #548 commit. The registration limiter has passed the backend test step in the listed newer runs, but final workflow completion and four-APK artifact verification are still pending. This document does **not** certify the backend as production-hardened. Proxy trust, shared rate-limit storage, registration abuse controls, deployment verification, persistent database/backup validation, and the other release gates remain open.
 
 Do not enable public production traffic based solely on the successful CI run. Do not place secrets in source control or chat.
