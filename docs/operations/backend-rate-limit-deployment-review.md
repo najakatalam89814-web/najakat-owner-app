@@ -21,7 +21,7 @@ Reviewed commit: `295c553c41e178c802947cab109aab588370cf14`
 ## Latest CI status (2026-12-21)
 
 - Registration limiter and its shared-route regression test are included in the latest branch. The backend test step passed in runs #553, #555, #556, #557, and #558; the production-container step and/or Android APK build were still running when this review was refreshed.
-- Run #558 validates the latest branch head containing the CI concurrency change. Its Android build and artifact/checksum upload are not yet confirmed.
+- Run #558 was cancelled when the newer same-branch run started, as configured by the new concurrency rule; it produced no APK artifact. The documentation refresh commit `104fd97` triggered Build #561 (run `50772736324`), which is queued/in progress. Its final backend/Docker and Android build results, plus APK artifact/checksum verification, remain pending.
 - The Android build workflow now cancels stale runs for the same Git ref when a newer run starts. This reduces duplicate runner work but does not replace checking the newest run's final result.
 
 ## Release decision
