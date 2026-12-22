@@ -1,21 +1,21 @@
 # NAJAKAT EXPRESS — Physical Android Device Acceptance Checklist
 
 Status: pending physical-device execution. CI build success is not device acceptance.
-Current recommended test artifact: Build #698, GitHub Actions push run `50954233997`, source commit `34b08c215972c9972c790564c99c96b6227636e0`.
-Artifact: `Najakat-Express-Test-APKs` (artifact ID `17504185298`, 9,070,177 bytes) — Debug/Test builds only; ZIP SHA-256 `b698bc7a079520bedbeacfbc20ddd47ddfe880128fa3c635b36123317f0b7200`.
+Current recommended test artifact: Build #702, GitHub Actions push run `50955036565`, source commit `0179fcb515778f6e10401159b6c88e18a785167e`.
+Artifact: `Najakat-Express-Test-APKs` (artifact ID `17504281995`, 9,070,175 bytes) — Debug/Test builds only; ZIP SHA-256 `aaed76bdc99e1a24d14cdf6661d010528f0eea0a33939e66a084910d340a1c46`.
 
-Build #698 APK sizes and SHA-256 values (downloaded ZIP integrity and all four APK checksums verified):
-- Customer: 2,422,273 bytes; `f9a12ccaabda2550f545b67c84e3a127ce87dc0b49988dd2eb80596ae0bddaf9`
-- Delivery: 2,422,306 bytes; `5362648279af1322b16c201f27ffff69412a92594c3f599a8487d79ecd6c954a`
-- Owner: 2,422,080 bytes; `06b326477676206c307383a687ec83e0ccee412485b140af6f3a6ccfc1cc4cad`
-- Seller: 2,422,273 bytes; `653de14d4ec5dc11e9970eec36328dcc75358794b81f60f0b894108157abbbdb`
+Build #702 APK sizes and SHA-256 values (downloaded ZIP integrity and all four APK checksums verified):
+- Customer: 2,422,274 bytes; `0416f913d66287e7c5fe0b00149441d89299cdbcf9ab0af41bd43fe06ef27af7`
+- Delivery: 2,422,306 bytes; `9511199b681bb88849cc80e68e43bbc742226fde2611424237c9f3ea1ac53e72`
+- Owner: 2,422,078 bytes; `f7fa9c44390122699520866820177f29a6dc4b052486e0baf01548507c621dc5`
+- Seller: 2,422,276 bytes; `606aee1dff3ec468129482d65db96241b23cfb87efbd5af4ab4372f5129aaa2c`
 
 Physical-device execution remains pending; updating this reference does not mark any test as passed.
 
 ## 1. Test setup and evidence
 
 - Record device manufacturer/model, Android version, available storage, date, tester, and APK SHA-256.
-- Install each APK from the same Build #687 artifact. Do not mix builds.
+- Install each APK from the same Build #702 artifact. Do not mix builds.
 - Confirm all four apps can coexist:
   - Owner: `com.najakat.express.owner`
   - Customer: `com.najakat.express.customer`

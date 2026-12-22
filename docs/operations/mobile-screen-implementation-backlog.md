@@ -54,15 +54,16 @@ GitHub Actions run [50753541829](https://github.com/najakatalam89814-web/najakat
 - Debug APKs are test artifacts, not production releases.
 
 
-## Follow-up audit on 2026-12-21
+## Follow-up audit corrected on 2026-12-22
 
-- Rechecked the current `MainActivity.kt`: Owner Hub Management is routed to its dedicated screen; the earlier backlog statement that it reused Parcel Management was stale and has been corrected above.
-- Owner AI Manager remains a menu item whose click falls through to the generic informational detail dialog. It is not a voice assistant, does not execute AI actions, and does not yet provide conversation/action audit history. Keep it Owner-only and do not present it as operational AI.
-- Customer, Seller, and Delivery Help & Support remain informational only; no live support case or helpline provider is connected.
+- Current `MainActivity.kt` source blob `6068ad587443fb73b975a11a824d6f182b212567` confirms Owner Hub Management routes to its dedicated screen.
+- Owner AI Manager remains a menu item that falls through to the generic informational detail screen. It is not a voice assistant, does not execute AI actions, and has no AI conversation/action audit workflow. Keep it Owner-only and do not present it as operational AI.
+- Customer, Seller, and Delivery Help & Support screens are connected to the authenticated support-case API. Users can create and view their own cases; Owner can view all cases and change status with an audit-logged note. There is no live helpline, provider-backed chat, or automatic customer notification.
 - Seller Tutor remains written/offline lessons, not AI or voice tutoring.
-- Hub screen has separate action list and scan history but currently caps each view at 100 records. Physical camera QR scanning is not confirmed by this source audit; do not claim it is implemented.
-- Next safe implementation priority: implement physical QR-camera scanning with a maintained Android scanner dependency and explicit camera permission, then implement a real support-case backend and role-specific screens. Keep AI Manager informational until an auditable, confirmation-gated service is integrated.
-- Build #453 confirms the normal backend-test and four-variant Debug build pipeline only. It does not validate production signing, Play Store readiness, or live service providers.
+- Owner QR scanning is implemented using Google Play Services Code Scanner. It is Owner-only, QR-format restricted, validates `NRK-YYYY-XXXXXX`, fetches the parcel, and checks its status before opening the existing hub scan action. The Android manifest does not declare the CAMERA permission; Google Play Services manages the scan flow. Physical-device behavior and first-use scanner availability remain unverified.
+- Hub action list and scan history have separate screens; both currently use 25-record pagination, and scan history supports Tracking ID or Hub name search.
+- The earlier statements that support screens were informational only and that QR-camera scanning was not implemented are stale and superseded by this audit. Do not confuse implementation presence with device acceptance or live provider integration.
+- Build #702 (push run `50955036565`) and its four Debug/Test APK artifact passed CI and archive/checksum verification. It does not validate production signing, Play Store readiness, or physical-device behavior.
 
 
 ## Hub Scan History API pagination and search — 2026-12-21
