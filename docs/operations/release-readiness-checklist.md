@@ -1,17 +1,24 @@
 # NAJAKAT EXPRESS Release Readiness Checklist
 
-## Current evidence — Build #706 (2026-12-22)
+## Current evidence — Build #710 and PR validation #711 (2026-12-22)
+
+- Build #710 (push run `50956132482`) validated branch source commit `7e645da7361b656de4fd99c51cca3a2cb0da5c8b`. Backend Tests, Android build, manifest/checksum generation, and artifact upload all completed successfully.
+- Matching PR validation Build #711 (run `50956139317`) also passed both jobs. Its artifact manifest records PR validation merge commit `e3b3d0ca70e586be6db81b36186cb3d2b0320c64`; this is CI validation only and does not mean PR #14 was merged into `main`.
+- Build #710 artifact ID `17504860880`, ZIP size 9,070,167 bytes, SHA-256 `b94d137e276717995f72178decccbd8c3498d8da34e9556a86b8cce0f7ac70ce`. Downloaded ZIP passed integrity testing; all four APK checksums matched `SHA256SUMS.txt`.
+- Build #710 APK sizes and SHA-256:
+  - Customer: 2,422,269 bytes; `27dba67c1526cc0c074f1da59746e40ced6ee833c547314f0f064932d73f44a4`
+  - Delivery: 2,422,303 bytes; `50493494db9f729d796bd19975c4e0d020309e5868d2e0b11f8ffce1c99ec3f0`
+  - Owner: 2,422,077 bytes; `a0f3acc6b80a7e586eb871ee42275933e0bbc9722adcb86399e4918d021e92e6`
+  - Seller: 2,422,271 bytes; `870ec1d83b22001a148fb79473617e062093a139449fe2e80e1e9f13cd80c559`
+- Build #711 PR-validation artifact ID `17505080973`, ZIP size 9,070,155 bytes, SHA-256 `bcde025c1c74010d3315ffa4600aea6baeee125898aaf564a662aa0383dee2c8`. Downloaded ZIP passed integrity testing and all four APK checksum entries matched.
+- These are Debug/Test APKs, not production-signed releases. Physical-device acceptance and production no-go gates remain outstanding. PR #14 remains Draft and unmerged.
+
+## Previous evidence — Build #706 (2026-12-22)
 
 - Build #706 (push run `50955778575`) validated source commit `baccc5616cdfcce4c0fc4ba5fe690fd39cdc9375`. Backend-test and Android build jobs completed successfully. Matching PR validation Build #707 (run `50955785839`) also completed successfully.
 - Backend syntax checks, complete backend tests, and production-container build passed. Android built all four Owner, Customer, Seller, and Delivery Debug/Test APKs; manifest/checksum generation and artifact upload succeeded.
 - Artifact ID `17502984892`, ZIP size 9,070,184 bytes, SHA-256 `eb70faca587b6cbf00a5d8272dcbd40afbbbf9b31a21a9d6a2c2026e0f688af9`. Downloaded ZIP passed integrity testing; all four APK checksums matched `SHA256SUMS.txt`.
-- APK sizes and SHA-256:
-  - Customer: 2,422,273 bytes; `2dcc62d4681a1e674a4ca5415f2c4763a76696f685afa5afd06dd39789486ee5`
-  - Delivery: 2,422,304 bytes; `e0077d03a9103d711dcff569bb3d2afed01eafc21e7f9354d21fa0f282de6baf`
-  - Owner: 2,422,081 bytes; `dc6f8710e6ac92bfe805f7c2be0c6488d0f2deacf791bf049ca937f86819a9bf`
-  - Seller: 2,422,272 bytes; `303b68262276395fdccabaf7270db8457e0e2e2f7de2922131ba2cd6f2a78d0e`
 - These are Debug/Test APKs, not production-signed releases. Physical-device acceptance and production no-go gates remain outstanding. PR #14 remains Draft and unmerged.
-
 
 Audit date: 2026-12-22
 Scope: parcel-only launch; Owner, Customer, Seller, and Delivery Android apps.
