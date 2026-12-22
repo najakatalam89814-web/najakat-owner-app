@@ -1,3 +1,16 @@
+Status: pending physical-device execution. CI build success is not device acceptance.
+Current recommended test artifact: Build #713, GitHub Actions push run `50956681855`, source commit `8abea81b7efc6370718f08dd4655e724aede7bcf`.
+Artifact: `Najakat-Express-Test-APKs` (artifact ID `17504148172`, 9,070,180 bytes) — Debug/Test builds only; ZIP SHA-256 `21a7554eb11fa80236656e7579f31b9dbc925d8d8801a9db1d363a1d2b4a4fdd`.
+
+Build #713 APK SHA-256 values (downloaded ZIP integrity and all four APK checksums verified):
+- Customer: `f7996c4b59a37ce8b58bca10ffea161bc0674aaffa24f25d66a854e2d5807336`
+- Delivery: `53cedf25a64428ae2f6b9f560447a89cbda09103e45d2a7194c96399db1b9067`
+- Owner: `2e35d6221fcf7f88933b40f38ce18f6e4109fbaa0e48ccc1c1dd4681c7e25b4d`
+- Seller: `2bd79a85f5ab8f7dd33112fd4e210d8d6a5cb92f44f12c8424a22c5985839b53`
+
+Build #714 is a separate PR-validation artifact (ID `17505255528`); it is not the recommended branch-head device test build.
+Physical-device execution remains pending; updating this reference does not mark any test as passed.
+
 # NAJAKAT EXPRESS — Physical Android Device Acceptance Checklist
 
 Status: pending physical-device execution. CI build success is not device acceptance.
