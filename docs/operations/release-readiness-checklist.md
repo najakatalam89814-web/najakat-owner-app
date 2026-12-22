@@ -244,3 +244,10 @@ The following are not safe to invent in source code or legal documents. They mus
   - Owner: 2,418,855 bytes; SHA-256 `402eac005ee2c0621807b8e93ba4031f27bd07b3664ac374c6c50d706932ad5f`
   - Seller: 2,419,302 bytes; SHA-256 `aec63167ef919eaea62150cf39d30b77b6bb8b73049d3f49fa4572f4ffaf02ff`
 - This artifact contains Debug/Test APKs only, not production-signed releases. Physical-device acceptance, production deployment/persistence/backup, UPI verification, OTP provider, signing, and legal/store gates remain outstanding. PR #14 remains Draft and unmerged.
+
+## Verified Build #661 — 2026-12-22
+
+- GitHub Actions run #661 (ID `50944049474`) completed successfully on branch head `c65bf4f121332e44b472c7b54df5b500fec7e2bb`; backend syntax/tests, production-container build, and all four Android Debug/Test APK builds passed.
+- Artifact `Najakat-Express-Test-APKs` (ID `17499585968`, 9,057,491 bytes; SHA-256 `796057506d06dc254f7beed66b4155b25deec3efaa1eb8d7f826551da9f42e4c`) was downloaded; ZIP integrity and GitHub digest comparison passed.
+- Customer, Delivery, Owner, and Seller APK checksum entries all matched the artifact manifest. Physical-device acceptance, production deployment/persistence/backup, UPI reconciliation, OTP provider, signing, and legal/store gates remain outstanding.
+- PR #14 remains Draft and unmerged. This is a Debug/Test build, not a production release.
