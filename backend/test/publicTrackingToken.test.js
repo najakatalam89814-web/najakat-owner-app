@@ -1,0 +1,81 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const testDirectory = mkdtempSync(join(tmpdir(), "najakat-secure-tracking-"));
+process.env.NODE_ENV = "test";
+process.env.DATABASE_PATH = join(testDirectory, "tracking.sqlite");
+process.env.JWT_SECRET = "test-secure-tracking-secret-at-least-32-bytes";
+
+const { db, initializeDatabase, closeDatabase } = await import("../src/config/database.js");
+const { default: app } = await import("../src/server.js");
+initializeDatabase();
+
+const server = app.listen(0);
+await new Promise((resolve) => server.once("listening", resolve));
+const baseUrl = `http://127.0.0.1:${server.address().port}`;
+
+test("secure public tracking resolves a random token without storing or exposing plaintext", async () => {
+  const customer = db.prepare(
+    "INSERT INTO users (full_name, phone, role) VALUES (?, ?, 'CUSTOMER')",
+  ).run("Secure Tracking Customer", "9000000081");
+  const token = "A".repeat(43);
+  const tokenHash = createHash("sha256").update(token).digest("hex");
+  const parcel = db.prepare(`
+    INSERT INTO parcels (
+      tracking_id, customer_id, sender_name, sender_phone, pickup_address,
+      receiver_name, receiver_phone, delivery_address, item_category,
+      item_description, weight_kg, quoted_amount_paise, payment_method,
+      public_tracking_token_hash
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(
+    "NRK-2026-000081", customer.lastInsertRowid, "Sender", "9000000082",
+    "PRIVATE PICKUP ADDRESS", "Receiver", "9000000083", "PRIVATE DELIVERY ADDRESS",
+    "STATIONERY", "PRIVATE ITEM DESCRIPTION", 1, 10000, "CASH", tokenHash,
+  );
+  db.prepare(
+    "INSERT INTO parcel_events (parcel_id, event_type, description, location) VALUES (?, ?, ?, ?)",
+  ).run(parcel.lastInsertRowid, "BOOKED", "PRIVATE EVENT DESCRIPTION", "PRIVATE HUB LOCATION");
+
+  const stored = db.prepare(
+    "SELECT public_tracking_token_hash FROM parcels WHERE id = ?",
+  ).get(parcel.lastInsertRowid);
+  assert.equal(stored.public_tracking_token_hash, tokenHash);
+  assert.notEqual(stored.public_tracking_token_hash, token);
+
+  const response = await fetch(`${baseUrl}/api/v1/parcels/track/token/${token}`);
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.success, true);
+  assert.equal(body.parcel.tracking_id, "NRK-2026-000081");
+  assert.deepEqual(Object.keys(body.events[0]).sort(), ["created_at", "event_type"]);
+  const serialized = JSON.stringify(body);
+  for (const privateValue of [
+    "PRIVATE PICKUP ADDRESS",
+    "PRIVATE DELIVERY ADDRESS",
+    "PRIVATE ITEM DESCRIPTION",
+    "PRIVATE EVENT DESCRIPTION",
+    "PRIVATE HUB LOCATION",
+    "9000000082",
+    "9000000083",
+  ]) {
+    assert.equal(serialized.includes(privateValue), false);
+  }
+});
+
+test("malformed and unknown secure tracking tokens return the same not-found response", async () => {
+  const malformed = await fetch(`${baseUrl}/api/v1/parcels/track/token/not-a-token`);
+  const unknown = await fetch(`${baseUrl}/api/v1/parcels/track/token/${"B".repeat(43)}`);
+  assert.equal(malformed.status, 404);
+  assert.equal(unknown.status, 404);
+  assert.deepEqual(await malformed.json(), await unknown.json());
+});
+
+test.after(async () => {
+  await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+  closeDatabase();
+  rmSync(testDirectory, { recursive: true, force: true });
+});
