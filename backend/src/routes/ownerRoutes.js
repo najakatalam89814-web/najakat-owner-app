@@ -44,6 +44,10 @@ const payoutAllocationSchema = z.object({
   note: z.string().trim().min(5).max(300),
 }).strict();
 
+const payoutSettlementSchema = z.object({
+  transferReference: z.string().trim().min(6).max(100).regex(/^[A-Za-z0-9][A-Za-z0-9/_-]{5,99}$/),
+}).strict();
+
 const approvalStatusSchema = z.object({
   status: z.enum(["APPROVED", "REJECTED", "SUSPENDED"]),
   note: z.string().trim().max(300).optional(),
@@ -1048,7 +1052,8 @@ router.get(
     const rows = status
       ? db.prepare(`
           SELECT l.id, l.user_id, u.full_name, u.role, l.parcel_id, p.tracking_id,
-            l.entry_type, l.amount_paise, l.status, l.reference_note, l.created_at, l.settled_at
+            l.entry_type, l.amount_paise, l.status, l.reference_note, l.created_at, l.settled_at,
+            l.settlement_reference, l.settled_by
           FROM payout_ledger l
           JOIN users u ON u.id = l.user_id
           LEFT JOIN parcels p ON p.id = l.parcel_id
@@ -1058,7 +1063,8 @@ router.get(
         `).all(status, limit, offset)
       : db.prepare(`
           SELECT l.id, l.user_id, u.full_name, u.role, l.parcel_id, p.tracking_id,
-            l.entry_type, l.amount_paise, l.status, l.reference_note, l.created_at, l.settled_at
+            l.entry_type, l.amount_paise, l.status, l.reference_note, l.created_at, l.settled_at,
+            l.settlement_reference, l.settled_by
           FROM payout_ledger l
           JOIN users u ON u.id = l.user_id
           LEFT JOIN parcels p ON p.id = l.parcel_id
@@ -1147,6 +1153,100 @@ router.patch(
     return res.status(HTTP_STATUS.OK).json({
       success: true, entryId: entry.id, status: "APPROVED",
       message: "Ledger entry approved. This does not mean money has been transferred.",
+    });
+  },
+);
+
+
+router.patch(
+  "/payout-ledger/:id/settlement",
+  requireAuth,
+  allowRoles(USER_ROLES.OWNER),
+  (req, res) => {
+    const id = z.coerce.number().int().positive().safeParse(req.params.id);
+    const parsed = payoutSettlementSchema.safeParse(req.body);
+    if (!id.success || !parsed.success) {
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({
+        success: false,
+        message: "Invalid payout settlement details. Enter a valid transfer reference.",
+      });
+    }
+
+    const entry = db.prepare(
+      "SELECT id, user_id, entry_type, amount_paise, status FROM payout_ledger WHERE id = ?",
+    ).get(id.data);
+    if (!entry) {
+      return res.status(HTTP_STATUS.NOT_FOUND).json({
+        success: false,
+        message: "Payout ledger entry not found.",
+      });
+    }
+    if (!["SELLER_EARNING", "DELIVERY_EARNING"].includes(entry.entry_type)) {
+      return res.status(HTTP_STATUS.CONFLICT).json({
+        success: false,
+        message: "Only Seller and Delivery Partner earning entries can be settled here.",
+      });
+    }
+    if (entry.status !== "APPROVED") {
+      return res.status(HTTP_STATUS.CONFLICT).json({
+        success: false,
+        message: "Only approved payout entries can be marked paid.",
+        currentStatus: entry.status,
+      });
+    }
+
+    const settle = db.transaction(() => {
+      const duplicate = db.prepare(
+        "SELECT id FROM payout_ledger WHERE settlement_reference = ? AND id <> ?",
+      ).get(parsed.data.transferReference, entry.id);
+      if (duplicate) return "DUPLICATE_REFERENCE";
+
+      const changed = db.prepare(`
+        UPDATE payout_ledger
+        SET status = 'PAID', settled_at = datetime('now'),
+            settlement_reference = ?, settled_by = ?
+        WHERE id = ? AND status = 'APPROVED'
+          AND settlement_reference IS NULL AND settled_at IS NULL
+      `).run(parsed.data.transferReference, req.auth.userId, entry.id);
+      if (changed.changes !== 1) return "CHANGED";
+
+      db.prepare(`
+        INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details_json, ip_address)
+        VALUES (?, 'PAYOUT_LEDGER_SETTLED', 'PAYOUT_LEDGER', ?, ?, ?)
+      `).run(
+        req.auth.userId,
+        String(entry.id),
+        JSON.stringify({
+          userId: entry.user_id,
+          entryType: entry.entry_type,
+          amountPaise: entry.amount_paise,
+          transferReference: parsed.data.transferReference,
+        }),
+        req.ip || null,
+      );
+      return "SETTLED";
+    });
+
+    const result = settle();
+    if (result === "DUPLICATE_REFERENCE") {
+      return res.status(HTTP_STATUS.CONFLICT).json({
+        success: false,
+        message: "This transfer reference is already recorded against another payout.",
+      });
+    }
+    if (result !== "SETTLED") {
+      return res.status(HTTP_STATUS.CONFLICT).json({
+        success: false,
+        message: "Payout entry changed. Refresh the ledger and try again.",
+      });
+    }
+
+    return res.status(HTTP_STATUS.OK).json({
+      success: true,
+      entryId: entry.id,
+      status: "PAID",
+      settlementReference: parsed.data.transferReference,
+      message: "External transfer reference recorded and audited. This API does not send money.",
     });
   },
 );
