@@ -264,3 +264,17 @@ The following are not safe to invent in source code or legal documents. They mus
   - Owner: 2,421,883 bytes; SHA-256 `1a9a4ba8a0e01caf40b6105593108a91f554b9afa03368a680cdde0d2a149e36`
   - Seller: 2,422,022 bytes; SHA-256 `1bcd68ef76a36e08c8eaa9f08e1ca2b5eb1c95add0d7666809bfebdb467fdfec`
 - These are Debug/Test APKs, not production-signed releases. Physical-device acceptance and all production no-go gates remain outstanding. PR #14 remains Draft and unmerged.
+
+
+## Verified Build #669 — 2026-12-22
+
+- GitHub Actions PR validation run #669 (run ID `50945450444`) completed successfully on PR head `f76cd6b3516b28b9c88bb9e92961c8047f378544`. Both backend-test and Android build jobs passed.
+- Backend syntax checks, complete backend tests, and production-container build passed; Android produced all four Debug/Test APKs and uploaded the manifest/checksum archive.
+- Artifact `Najakat-Express-Test-APKs` (ID `17500222129`, ZIP size 9,069,085 bytes; ZIP SHA-256 `24146d75c5c8a608d3f18b8f2456aec99c8724564afca27c0b370bceabb39fd6`) passed ZIP integrity verification.
+- Manifest records PR validation merge commit `9de64df97e81f775dc05fd8395faf781402dd360`, which merges PR head `f76cd6b3516b28b9c88bb9e92961c8047f378544` into base `22f6e5f789c816df80b0bc66f1d7836db234b495`. This is a CI validation merge ref only; PR #14 remains unmerged.
+- All four APK checksums verified successfully:
+  - Customer: 2,421,985 bytes; SHA-256 `de4493a16d68f3c46e5b392bbfaa0982dda402732e03682dd7d6fb2b3643c28f`
+  - Delivery: 2,422,047 bytes; SHA-256 `b68e8b244ce2119612a9518b7572ac0f7304d15efee12f4e775ff7e5a36e4a6b`
+  - Owner: 2,421,883 bytes; SHA-256 `f4735d6378a341ff3c10dfdd7543c3c6327c563d5d755c85404dcba2e17872ff`
+  - Seller: 2,422,022 bytes; SHA-256 `e4261627e74655fcb754b278e20bafa66508cdb0545273ad221f93d88f5666a1`
+- These are Debug/Test APKs, not production-signed releases. Physical-device acceptance and all production no-go gates remain outstanding.
