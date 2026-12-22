@@ -1199,14 +1199,6 @@ class MainActivity : Activity() {
             page.addView(registrationServiceArea, itemParams())
         }
 
-        val bookingQrImage = ImageView(this).apply {
-            visibility = View.GONE
-            adjustViewBounds = true
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            contentDescription = "NAJAKAT EXPRESS parcel tracking QR"
-            setPadding(dp(12), dp(12), dp(12), dp(12))
-            background = rounded(white, 10)
-        }
         val status = makeText("", 14, muted, false).apply {
             setPadding(dp(8), dp(12), dp(8), dp(12))
         }
@@ -1548,6 +1540,14 @@ class MainActivity : Activity() {
         }
         page.addView(paymentSpinner, itemParams())
 
+        val bookingQrImage = ImageView(this).apply {
+            visibility = View.GONE
+            adjustViewBounds = true
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = "NAJAKAT EXPRESS parcel tracking QR"
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            background = rounded(white, 10)
+        }
         val status = makeText("", 14, muted, false).apply {
             setPadding(dp(8), dp(12), dp(8), dp(12))
         }
