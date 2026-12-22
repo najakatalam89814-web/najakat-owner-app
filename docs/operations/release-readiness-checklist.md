@@ -278,3 +278,17 @@ The following are not safe to invent in source code or legal documents. They mus
   - Owner: 2,421,883 bytes; SHA-256 `f4735d6378a341ff3c10dfdd7543c3c6327c563d5d755c85404dcba2e17872ff`
   - Seller: 2,422,022 bytes; SHA-256 `e4261627e74655fcb754b278e20bafa66508cdb0545273ad221f93d88f5666a1`
 - These are Debug/Test APKs, not production-signed releases. Physical-device acceptance and all production no-go gates remain outstanding.
+
+
+## Verified Build #670 — 2026-12-22
+
+- GitHub Actions push run #670 (run ID `50947983080`) completed successfully on commit `8923ee856fed70ed77a1025abc401ca12a2cc1cf`, which records the Build #669 verification.
+- Both backend-test and Android build jobs passed. Backend syntax checks, complete backend tests, and production-container build passed; Android built all four Debug/Test APKs and uploaded the test artifact.
+- Artifact `Najakat-Express-Test-APKs` (ID `17500359919`, ZIP size 9,069,085 bytes) was downloaded. ZIP integrity passed and all four APK checksums in `SHA256SUMS.txt` verified successfully.
+- APK sizes and SHA-256:
+  - Customer: 2,421,984 bytes; `d1979b4088fa9be920c709f9c103cae6e1fda435e4bed813e3b5b24e2b663b13`
+  - Delivery: 2,422,046 bytes; `b4bae5d26554a36c8a11d04a8c1e79cd605f879e23b4559e23f37d07ddf484ad`
+  - Owner: 2,421,883 bytes; `0e35a1893941e09c3c5e5505aaacf02b7e01635d291a95496e835285cb434c9e`
+  - Seller: 2,422,022 bytes; `6714171b4e4ece89e5f713f1ba27e5749dc6fb2dc74c5b7002442838c8c10470`
+- Archive SHA-256: `35950930b878305950961075e603903c1ba648db185c2e98e108a197430da124`.
+- The manifest confirms these are Debug/Test APKs, not production-signed releases. This push run is not evidence that PR #14 was merged. Physical-device acceptance and all production no-go gates remain outstanding.
