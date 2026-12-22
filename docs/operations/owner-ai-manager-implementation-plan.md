@@ -81,3 +81,11 @@ Scope: Owner app only. This document is a design and acceptance plan, not eviden
 ## Current decision
 
 Do not claim the Owner AI Manager is working, do not add a dummy chatbot, and do not enable any paid provider. The UI now reports its unavailable state honestly. Next safe implementation step is backend Owner-only authorization and negative role tests, followed by read-only integration only after provider selection and cost/privacy approval.
+
+
+## Backend access boundary progress — 2026-12-22
+
+- Added `GET /api/v1/owner/ai-manager/status` behind the existing authenticated OWNER role guard (commit `d1bdfea`).
+- The endpoint returns only a truthful disabled state: no provider configured, no external requests, and no write actions. It does not read parcel/customer/finance records or call an external service.
+- Added `backend/test/ownerAiManagerAccess.test.js` (commit `af29753`) to cover Owner access, unauthenticated denial, Customer/Seller/Delivery denial, and a forged OWNER JWT role whose database account is actually CUSTOMER.
+- These changes are awaiting GitHub Actions validation. They do not implement a chatbot, connect an AI provider, or authorize operational actions.
