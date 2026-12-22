@@ -173,3 +173,16 @@ These are Debug/Test APKs, not production-signed releases. Physical-device execu
 - Artifact `Najakat-Express-Test-APKs` (ID `17513503043`, ZIP size 10,209,624 bytes; GitHub SHA-256 `33b73ac574a0f8c6c3bd7183c637767f08e9b8a9e2e5c6451eb36d76e1a6ff9c`) was downloaded. ZIP integrity passed and local ZIP SHA-256 matched GitHub. All four APK checksum entries in `SHA256SUMS.txt` verified successfully.
 - This build includes secure Tracking QR generation on booking/token issue and in-app secure-token QR scanning. CI confirms compilation only; camera scanning, QR display, and end-to-end tracking still require physical-device tests.
 - These APKs are Debug/Test builds, not production-signed releases. Physical-device acceptance remains pending; PR #14 remains Draft and unmerged.
+
+
+## Verified Build #809 — 2026-12-22
+
+- GitHub Actions push run #809 (run ID `51011740436`) completed successfully on source commit `dfcaee5dad98a8cf30fe7bcacd02af246289292d`. Backend-test and Android build jobs both passed. The backend job completed JavaScript syntax checks, the complete backend test suite, and the production-container build.
+- Matching PR validation Build #810 (run ID `51011749125`) also completed successfully; both backend-test and Android build jobs passed.
+- Build #809 artifact `Najakat-Express-Test-APKs` (ID `17527651992`, ZIP size 10,209,630 bytes; GitHub SHA-256 `8262e5bfd2f3d427e58525aa38ecfd57f8ed4cfc87abf4f28aac4df7576578e8`) was downloaded. ZIP integrity passed and the local SHA-256 matched GitHub.
+- All four APK checksums in `SHA256SUMS.txt` verified successfully:
+  - Customer: 2,710,870 bytes; SHA-256 `fadb4b08cf27cccee409f947d42e6af09e19d127007417e2d9748c06d4047ffa`
+  - Delivery: 2,710,780 bytes; SHA-256 `31f7b20ffc4bbe04afded65bae23c187f2ff6f9a1b7bf34403a2bd5dce45e394`
+  - Owner: 2,710,246 bytes; SHA-256 `d9342d47e1ee17f7b2400f77f3121e3b77a57a14639ca76ae99e7f131de045a6`
+  - Seller: 2,710,823 bytes; SHA-256 `f3fdbb334a239946db388999899ef59bb6369f773a12942bb42ad78a08a3a688`
+- The artifact manifest identifies these as Debug/Test APKs, not production-signed releases. CI compilation and tests do not replace physical-device acceptance; installation and real-device workflow checks remain pending. PR #14 remains Draft and unmerged.
