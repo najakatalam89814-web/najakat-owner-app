@@ -132,6 +132,13 @@ router.post("/register", registrationRateLimit, async (req, res, next) => {
       expiresIn: process.env.JWT_EXPIRES_IN || "1d",
     });
   } catch (error) {
+    // Concurrent requests can both pass the pre-insert lookup; SQLite remains authoritative.
+    if (error?.code === "SQLITE_CONSTRAINT_UNIQUE" && error?.message?.includes("users.phone")) {
+      return res.status(HTTP_STATUS.CONFLICT).json({
+        success: false,
+        message: "An account with this mobile number already exists.",
+      });
+    }
     return next(error);
   }
 });
@@ -174,6 +181,13 @@ router.post("/register-seller", registrationRateLimit, async (req, res, next) =>
       loginEnabled: false,
     });
   } catch (error) {
+    // Concurrent requests can both pass the pre-insert lookup; SQLite remains authoritative.
+    if (error?.code === "SQLITE_CONSTRAINT_UNIQUE" && error?.message?.includes("users.phone")) {
+      return res.status(HTTP_STATUS.CONFLICT).json({
+        success: false,
+        message: "An account with this mobile number already exists.",
+      });
+    }
     return next(error);
   }
 });
@@ -216,6 +230,13 @@ router.post("/register-delivery", registrationRateLimit, async (req, res, next) 
       loginEnabled: false,
     });
   } catch (error) {
+    // Concurrent requests can both pass the pre-insert lookup; SQLite remains authoritative.
+    if (error?.code === "SQLITE_CONSTRAINT_UNIQUE" && error?.message?.includes("users.phone")) {
+      return res.status(HTTP_STATUS.CONFLICT).json({
+        success: false,
+        message: "An account with this mobile number already exists.",
+      });
+    }
     return next(error);
   }
 });
