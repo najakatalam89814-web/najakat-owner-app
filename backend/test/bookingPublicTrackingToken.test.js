@@ -141,6 +141,65 @@ test("booking rejects unsupported parcel categories, areas, and malformed PIN co
   assert.equal(created, 0);
 });
 
+
+test("Seller booking is restricted to the exact Owner-approved pickup address and area", async () => {
+  const seller = db.prepare(
+    "INSERT INTO users (full_name, phone, role, is_active) VALUES (?, ?, 'SELLER', 1)",
+  ).run("Approved Home Seller", "9000000097");
+  db.prepare(
+    "INSERT INTO seller_profiles (user_id, business_name, pickup_address, service_area, approval_status) VALUES (?, ?, ?, ?, 'APPROVED')",
+  ).run(seller.lastInsertRowid, "Home Seller", "Ward 4 Kasba Main Road", "Kasba, Purnia");
+
+  const accessToken = jwt.sign(
+    { role: "SELLER" },
+    process.env.JWT_SECRET,
+    {
+      subject: String(seller.lastInsertRowid),
+      expiresIn: "1h",
+      issuer: "najakat-express",
+      audience: "najakat-express-apps",
+      algorithm: "HS256",
+    },
+  );
+
+  const approvedBooking = {
+    senderName: "Seller Person",
+    senderPhone: "9000000098",
+    pickupAddress: "Ward 4 Kasba Main Road",
+    pickupArea: "KASBA",
+    pickupPincode: "854330",
+    receiverName: "Receiver Person",
+    receiverPhone: "9000000099",
+    deliveryAddress: "Ward 2 Amour Main Road",
+    deliveryArea: "AMOUR",
+    deliveryPincode: "854315",
+    itemCategory: "STATIONERY",
+    itemDescription: "Packed notebooks",
+    weightKg: 2,
+    paymentMethod: "CASH",
+  };
+
+  for (const booking of [
+    { ...approvedBooking, pickupAddress: "Different Unapproved Pickup Road" },
+    { ...approvedBooking, pickupArea: "AMOUR" },
+  ]) {
+    const response = await fetch(`${baseUrl}/api/v1/bookings`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(booking),
+    });
+    assert.equal(response.status, 403);
+  }
+
+  const created = db.prepare(
+    "SELECT COUNT(*) AS count FROM parcels WHERE seller_id = ?",
+  ).get(seller.lastInsertRowid).count;
+  assert.equal(created, 0);
+});
+
 test.after(async () => {
   await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   closeDatabase();
