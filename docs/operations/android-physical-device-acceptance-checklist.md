@@ -216,3 +216,17 @@ These are Debug/Test APKs, not production-signed releases. Physical-device execu
 - The Owner approval route updates the profile status and reactivates the account only when the Owner selects `APPROVED`; pending, rejected, and suspended accounts remain inactive. This confirms the re-approval path is present in the reviewed backend.
 - Android access tokens are stored encrypted with AES-GCM using an Android Keystore key; app backup is disabled in the manifest. Corrupt or unrestorable ciphertext is cleared and requires a fresh login.
 - These source reviews do not replace testing on physical Android devices. No Seller/Delivery account was activated and no production credential was created.
+
+
+## Build #819 artifact verification — 2026-12-22
+
+- Workflow run: `51084661448` (push); source commit: `e378ab9e60ef99234da439f1f207d38d0844d304`.
+- Backend test job and Android build job both completed successfully, including JavaScript syntax checks, all backend tests, production container build, four Debug/Test APK builds, manifest/checksum creation, and artifact upload.
+- Artifact: `Najakat-Express-Test-APKs`; artifact ID: `17556329310`; size: 10,209,627 bytes.
+- Downloaded ZIP SHA-256: `34af91131d48c42a7991b4c7c0133a4754f6164fc88dc219f7f22028aa1bc3a4`; ZIP integrity test passed.
+- All four APK checksums matched `SHA256SUMS.txt`:
+  - Customer: 2,710,871 bytes; SHA-256 `f4f2a19ddcf2218281d78b879f0de52cb9b5dcfeb20c177c9655320dd7306714`.
+  - Delivery: 2,710,778 bytes; SHA-256 `8cb639968d71b56c8fb6544a381ec5664e4f26d33d5dca0ec7e04d916a9659dd`.
+  - Owner: 2,710,247 bytes; SHA-256 `4b0339900c8c33af86dae66984fcd2c51ea4d015c732d917e7f2187d685479c0`.
+  - Seller: 2,710,823 bytes; SHA-256 `7ea516d5058745e54d5c9b62b32d70ae0597d7ba66e17dc1261ae904f3adcc84`.
+- Manifest confirms these are Debug/Test APKs, not production-signed releases. Physical-device installation and role-by-role acceptance remain pending.
