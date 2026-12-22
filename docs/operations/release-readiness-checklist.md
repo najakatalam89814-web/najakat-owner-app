@@ -464,3 +464,16 @@ The following are not safe to invent in source code or legal documents. They mus
   - Seller: 2,422,725 bytes; `fdc6ad3c9ead65899d9960e631d37da38f1833c665b2e08314e5d1410a553b1d`
 - The dedicated public tracking limiter and its regression test are included in this commit lineage; both CI runs passed the complete backend test suite.
 - These are Debug/Test APKs, not production-signed releases. Physical-device acceptance and all production no-go gates remain outstanding. PR #14 remains Draft and unmerged.
+
+
+## Verified Build #740 — 2026-12-22
+
+- GitHub Actions Build #740 (push run ID `50968213655`) completed successfully on commit `3b70f0842921802e94d317f17caf0c0dc2fe48d7`.
+- Both backend-test and Android build jobs passed. Backend JavaScript syntax checks, complete backend tests, and production-container build succeeded. Android built all four Owner, Customer, Seller, and Delivery Debug/Test APKs and uploaded the artifact.
+- Artifact `Najakat-Express-Test-APKs` (ID `17509177064`, ZIP size 9,071,708 bytes; SHA-256 `ecaf8d9428cdb081d6d41c38ea0624a8f548bfc9771c12bdf77f312cda799d6d`) was downloaded. ZIP integrity passed and the downloaded ZIP SHA-256 matched GitHub's artifact digest.
+- All four APK checksum entries in `SHA256SUMS.txt` verified successfully:
+  - Customer: 2,422,695 bytes.
+  - Delivery: 2,422,696 bytes.
+  - Owner: 2,422,506 bytes.
+  - Seller: 2,422,730 bytes.
+- Manifest identifies all four as Debug/Test APKs, not production-signed releases. Physical-device acceptance and production no-go gates remain outstanding. PR #14 remains Draft and unmerged.
