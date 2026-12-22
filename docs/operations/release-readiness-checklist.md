@@ -1,3 +1,12 @@
+## Current evidence — Build #713 and PR validation #714 (2026-12-22)
+
+- Build #713 (push run `50956681855`) validated branch source commit `8abea81b7efc6370718f08dd4655e724aede7bcf`. Backend Tests, Android build, manifest/checksum generation, and artifact upload all completed successfully.
+- Matching PR validation Build #714 (run `50956690732`) also passed both jobs. Its artifact manifest records PR validation commit `532b4f3d53612bf24e44fed79fed007250c5eba3`; this is PR CI validation only, not a merge into `main`.
+- Build #713 artifact ID `17504148172`, ZIP size 9,070,180 bytes, SHA-256 `21a7554eb11fa80236656e7579f31b9dbc925d8d8801a9db1d363a1d2b4a4fdd`. Downloaded ZIP passed integrity testing; all four APK checksums matched `SHA256SUMS.txt`.
+- Build #713 APK SHA-256: Customer `f7996c4b59a37ce8b58bca10ffea161bc0674aaffa24f25d66a854e2d5807336`; Delivery `53cedf25a64428ae2f6b9f560447a89cbda09103e45d2a7194c96399db1b9067`; Owner `2e35d6221fcf7f88933b40f38ce18f6e4109fbaa0e48ccc1c1dd4681c7e25b4d`; Seller `2bd79a85f5ab8f7dd33112fd4e210d8d6a5cb92f44f12c8424a22c5985839b53`.
+- Build #714 PR-validation artifact ID `17505255528`, ZIP size 9,070,165 bytes, SHA-256 `18369ec89be92ded514bdc0ce669e148eddafcac7ee9ac798d68067ba04b4fc9`. Downloaded ZIP passed integrity testing and all four APK checksum entries matched.
+- Both artifacts are Debug/Test APKs, not production-signed releases. Physical-device acceptance and production no-go gates remain outstanding. PR #14 remains Draft and unmerged.
+
 # NAJAKAT EXPRESS Release Readiness Checklist
 
 ## Current evidence — Build #710 and PR validation #711 (2026-12-22)
