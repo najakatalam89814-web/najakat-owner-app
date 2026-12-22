@@ -384,7 +384,81 @@ class MainActivity : Activity() {
         setContentView(scroll)
     }
 
+    /**
+     * Honest launch state: no AI provider is configured and no assistant request is sent.
+     * This screen is reachable only from the Owner role's menu.
+     */
+    private fun showOwnerAiManagerUnavailableScreen() {
+        if (BuildConfig.APP_ROLE != "owner") {
+            showHome()
+            return
+        }
+
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(backgroundColor)
+            isFillViewport = true
+        }
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(22), dp(20), dp(30))
+        }
+        scroll.addView(page)
+        addHeader(page, "Owner AI Manager")
+
+        val statusCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(18), dp(18), dp(18))
+            background = rounded(white, 14)
+            elevation = dp(2).toFloat()
+        }
+        statusCard.addView(
+            makeText("AI सेवा अभी जुड़ी नहीं है", 19, navy, true)
+        )
+        statusCard.addView(
+            makeText(
+                "यह सुविधा अभी तैयार की जा रही है। इस टेस्ट संस्करण में कोई AI provider, voice command या बाहरी AI अनुरोध सक्रिय नहीं है।",
+                15,
+                muted,
+                false
+            ).apply { setPadding(0, dp(12), 0, dp(4)) }
+        )
+        page.addView(statusCard, itemParams())
+
+        page.addView(
+            makeText(
+                "सुरक्षा नियम",
+                16,
+                navy,
+                true
+            ).apply { setPadding(0, dp(18), 0, dp(8)) }
+        )
+        page.addView(
+            makeText(
+                "• यह सुविधा केवल Owner खाते के लिए होगी।\n" +
+                    "• किसी भुगतान, मंजूरी या पार्सल कार्रवाई से पहले आपकी स्पष्ट पुष्टि जरूरी होगी।\n" +
+                    "• हर स्वीकृत कार्रवाई का रिकॉर्ड रखा जाएगा।\n" +
+                    "• AI सेवा जुड़ने और सुरक्षा जाँच पूरी होने तक यहाँ कोई कार्रवाई नहीं होगी।",
+                14,
+                muted,
+                false
+            ).apply { setPadding(dp(4), 0, dp(4), dp(18)) }
+        )
+
+        val backButton = Button(this).apply {
+            text = "मुख्य पेज पर वापस जाएँ"
+            setTextColor(white)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
+            setOnClickListener { showHome() }
+        }
+        page.addView(backButton, itemParams())
+        setContentView(scroll)
+    }
+
     private fun showDetail(item: MenuItem) {
+        if (BuildConfig.APP_ROLE == "owner" && item.title == "Owner AI Manager") {
+            showOwnerAiManagerUnavailableScreen()
+            return
+        }
         if (BuildConfig.APP_ROLE == "owner" && item.title == "Owner Activity Log") {
             showOwnerActivityLogScreen()
             return
