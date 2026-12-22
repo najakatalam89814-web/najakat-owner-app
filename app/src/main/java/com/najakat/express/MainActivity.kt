@@ -3355,32 +3355,17 @@ class MainActivity : Activity() {
         }
         initialTrackingId?.takeIf { it.isNotBlank() }?.let { trackingInput.setText(it) }
         page.addView(trackingInput, itemParams())
-        val scanTrackingQrButton = Button(this).apply {
-            text = "सुरक्षित Tracking QR स्कैन करें"
-            setTextColor(white)
-            backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
+        val secureQrImage = ImageView(this).apply {
+            visibility = View.GONE
+            adjustViewBounds = true
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = "NAJAKAT EXPRESS secure parcel tracking QR"
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            background = rounded(white, 10)
         }
-        scanTrackingQrButton.setOnClickListener {
-            val options = GmsBarcodeScannerOptions.Builder()
-                .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
-                .enableAutoZoom()
-                .build()
-            GmsBarcodeScanning.getClient(this@MainActivity, options)
-                .startScan()
-                .addOnSuccessListener { barcode ->
-                    val scanned = barcode.rawValue?.trim().orEmpty()
-                    if (!scanned.matches(Regex("^[A-Za-z0-9_-]{43}$"))) {
-                        showMessage("यह सुरक्षित NAJAKAT EXPRESS Tracking QR नहीं है।")
-                    } else {
-                        trackingInput.setText(scanned)
-                        trackButton.performClick()
-                    }
-                }
-                .addOnFailureListener { error ->
-                    showMessage(error.message ?: "QR स्कैनर शुरू नहीं हो सका।")
-                }
-        }
-        page.addView(scanTrackingQrButton, itemParams())
+        page.addView(secureQrImage, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(300)
+        ))
         val resultText = makeText("Tracking जानकारी देखने के लिए Tracking ID दर्ज करें।", 14, muted, false).apply {
             setPadding(dp(12), dp(16), dp(12), dp(16))
             background = rounded(white, 10)
@@ -3469,6 +3454,32 @@ class MainActivity : Activity() {
             }
         }
         page.addView(trackButton, itemParams())
+        val scanTrackingQrButton = Button(this).apply {
+            text = "सुरक्षित Tracking QR स्कैन करें"
+            setTextColor(white)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
+        }
+        scanTrackingQrButton.setOnClickListener {
+            val options = GmsBarcodeScannerOptions.Builder()
+                .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
+                .enableAutoZoom()
+                .build()
+            GmsBarcodeScanning.getClient(this@MainActivity, options)
+                .startScan()
+                .addOnSuccessListener { barcode ->
+                    val scanned = barcode.rawValue?.trim().orEmpty()
+                    if (!scanned.matches(Regex("^[A-Za-z0-9_-]{43}$"))) {
+                        showMessage("यह सुरक्षित NAJAKAT EXPRESS Tracking QR नहीं है।")
+                    } else {
+                        trackingInput.setText(scanned)
+                        trackButton.performClick()
+                    }
+                }
+                .addOnFailureListener { error ->
+                    showMessage(error.message ?: "QR स्कैनर शुरू नहीं हो सका।")
+                }
+        }
+        page.addView(scanTrackingQrButton, itemParams())
 
         val canIssueSecureToken = BuildConfig.APP_ROLE.lowercase() in setOf("owner", "customer", "seller")
         val secureTokenButton = Button(this).apply {
@@ -3524,17 +3535,6 @@ class MainActivity : Activity() {
         }
         if (canIssueSecureToken) page.addView(secureTokenButton, itemParams())
         page.addView(resultText, itemParams())
-        val secureQrImage = ImageView(this).apply {
-            visibility = View.GONE
-            adjustViewBounds = true
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            contentDescription = "NAJAKAT EXPRESS secure parcel tracking QR"
-            setPadding(dp(12), dp(12), dp(12), dp(12))
-            background = rounded(white, 10)
-        }
-        page.addView(secureQrImage, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, dp(300)
-        ))
         val backButton = Button(this).apply {
             text = "मुख्य पेज पर वापस जाएँ"
             setTextColor(white)
