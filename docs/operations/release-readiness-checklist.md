@@ -3,9 +3,17 @@
 Audit date: 2026-12-22
 Scope: parcel-only launch; Owner, Customer, Seller, and Delivery Android apps.
 Current branch: `work/owner-delivery-finance-operations`
-Current PR branch head at this review: `35ea8974fc94c7deb57d1e96f1ca1890e2d75b0a`
+Current PR branch head at this review: `3b5fd8efedee0b2c27e1ad2200b8b76b2acbd75a`
 
-## Current evidence — Builds #690 and #691 (2026-12-22)
+## Current evidence — Builds #692 and #693 (2026-12-22)
+
+- PR branch head `3b5fd8efedee0b2c27e1ad2200b8b76b2acbd75a` was validated by Build #692 (push run `50952983687`) and Build #693 (pull-request run `50952989565`). Both backend-test jobs and both Android build jobs completed successfully.
+- Backend validation included Node.js 20 dependency installation, JavaScript syntax checks, the complete backend test suite, and production-container image build. Android validation built all four Owner, Customer, Seller, and Delivery Debug/Test APKs and uploaded test artifacts.
+- Build #692 artifact ID `17503151766`, ZIP size 9,070,171 bytes, SHA-256 `a3b5679af3fdcef615b5f7376ae88e407091dbca25c21bdea3fdb7a2452c9663`. Downloaded archive passed ZIP integrity; all four APK checksum entries matched `SHA256SUMS.txt`; all four files were identified as Android APK packages. APK sizes: Customer 2,422,274 bytes; Delivery 2,422,306 bytes; Owner 2,422,079 bytes; Seller 2,422,273 bytes.
+- Build #693 artifact ID `17502742051`, ZIP size 9,070,179 bytes, SHA-256 `b0ec58dd5f67248162c9a6b1ffcdde454647568573228f90029f20fa0a333182`. Downloaded archive passed ZIP integrity; all four APK checksum entries matched `SHA256SUMS.txt`; all four files were identified as Android APK packages. APK sizes: Customer 2,422,274 bytes; Delivery 2,422,308 bytes; Owner 2,422,080 bytes; Seller 2,422,275 bytes.
+- Both artifacts contain Debug/Test APKs, not production-signed releases. Physical-device acceptance and all production no-go gates remain outstanding. PR #14 remains Draft and unmerged.
+
+## Previous current evidence — Builds #690 and #691 (superseded)
 
 - PR branch head `35ea8974fc94c7deb57d1e96f1ca1890e2d75b0a` was validated by Build #690 (push run `50952514312`) and Build #691 (pull-request run `50952523916`). Both backend-test jobs and both Android build jobs completed successfully.
 - Backend validation included Node.js 20 dependency installation, JavaScript syntax checks, the complete backend test suite, and production-container image build. Android validation built all four Owner, Customer, Seller, and Delivery Debug/Test APKs and uploaded test artifacts.
