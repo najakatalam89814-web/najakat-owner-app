@@ -5,15 +5,12 @@ on:
     inputs:
       version_code:
         description: "Android versionCode (must be greater than the last Play Store release)"
-        required: false
+        required: true
         type: string
       version_name:
         description: "Release version, for example 1.0.0"
-        required: false
+        required: true
         type: string
-  push:
-    tags:
-      - "v*"
 
 permissions:
   contents: read
@@ -109,11 +106,8 @@ jobs:
           INPUT_VERSION_NAME: ${{ inputs.version_name }}
         run: |
           set -euo pipefail
-          VERSION_CODE="${INPUT_VERSION_CODE:-$GITHUB_RUN_NUMBER}"
-          VERSION_NAME="${INPUT_VERSION_NAME:-}"
-          if [[ -z "$VERSION_NAME" ]]; then
-            if [[ "$GITHUB_REF" == refs/tags/v* ]]; then VERSION_NAME="${GITHUB_REF_NAME#v}"; else VERSION_NAME="1.0.$GITHUB_RUN_NUMBER"; fi
-          fi
+          VERSION_CODE="$INPUT_VERSION_CODE"
+          VERSION_NAME="$INPUT_VERSION_NAME"
           [[ "$VERSION_CODE" =~ ^[1-9][0-9]*$ ]] || { echo "versionCode must be a positive integer"; exit 1; }
           [[ "$VERSION_NAME" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9.-]+)?$ ]] || { echo "versionName must look like 1.0.0"; exit 1; }
           echo "NAJAKAT_RELEASE_VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
