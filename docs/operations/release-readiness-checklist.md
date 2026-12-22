@@ -292,3 +292,11 @@ The following are not safe to invent in source code or legal documents. They mus
   - Seller: 2,422,022 bytes; `6714171b4e4ece89e5f713f1ba27e5749dc6fb2dc74c5b7002442838c8c10470`
 - Archive SHA-256: `35950930b878305950961075e603903c1ba648db185c2e98e108a197430da124`.
 - The manifest confirms these are Debug/Test APKs, not production-signed releases. This push run is not evidence that PR #14 was merged. Physical-device acceptance and all production no-go gates remain outstanding.
+
+
+
+## SQLite backup/restore preparation — 2026-12-22
+
+- Added `docs/operations/sqlite-backup-restore-runbook.md` with persistent-volume requirements, SQLite online-backup procedure, integrity/checksum verification, staging restore drill, and recovery safeguards.
+- This is an operator procedure template only. No hosting provider, persistent production volume, backup schedule, encryption key, or restore drill has been configured or executed.
+- The production gate remains **BLOCKED** until the selected host is configured and an actual staging persistence test plus encrypted backup/restore drill is evidenced.
