@@ -3148,7 +3148,7 @@ class MainActivity : Activity() {
                                 }
                                 card.addView(makeText("${entry.optString("full_name")} — $kind", 15, navy, true))
                                 card.addView(makeText(
-                                    "Tracking: ${entry.optString("tracking_id", "—")}\nरकम: ₹${String.format("%.2f", entry.optLong("amount_paise") / 100.0)}\nस्थिति: ${statusLabel(entry.optString("status"))}\nनोट: ${entry.optString("reference_note", "—")}",
+                                    "Tracking: ${entry.optString("tracking_id", "—")}\nरकम: ₹${String.format("%.2f", entry.optLong("amount_paise") / 100.0)}\nस्थिति: ${statusLabel(entry.optString("status"))}\nनोट: ${entry.optString("reference_note", "—")}\nट्रांसफर रेफरेंस: ${entry.optString("settlement_reference", "—")}\nभुगतान दर्ज समय: ${entry.optString("settled_at", "—")}",
                                     14, muted, false
                                 ))
                                 if (filter == "PENDING") {
@@ -3175,6 +3175,42 @@ class MainActivity : Activity() {
                                         }
                                     }
                                     card.addView(approve)
+                                } else if (filter == "APPROVED") {
+                                    val settle = Button(this).apply {
+                                        text = "बाहरी भुगतान दर्ज करें"
+                                        setOnClickListener {
+                                            val transferReference = EditText(this@MainActivity).apply {
+                                                hint = "UPI UTR / बैंक ट्रांसफर रेफरेंस"
+                                                inputType = InputType.TYPE_CLASS_TEXT
+                                                filters = arrayOf(InputFilter.LengthFilter(100))
+                                                isSingleLine = true
+                                            }
+                                            AlertDialog.Builder(this@MainActivity)
+                                                .setTitle("वास्तविक भुगतान की पुष्टि")
+                                                .setMessage("पहले अपने UPI या बैंक से इस व्यक्ति को ₹${String.format("%.2f", entry.optLong("amount_paise") / 100.0)} भेजें। सफल ट्रांसफर के बाद उसका UTR/रेफरेंस यहाँ दर्ज करें। यह ऐप स्वयं पैसा नहीं भेजता।")
+                                                .setView(transferReference)
+                                                .setNegativeButton("रद्द करें", null)
+                                                .setPositiveButton("भुगतान दर्ज करें") { _, _ ->
+                                                    val reference = transferReference.text.toString().trim()
+                                                    if (reference.length < 6) {
+                                                        status.text = "सही UTR/ट्रांसफर रेफरेंस कम से कम 6 अक्षर का होना चाहिए।"
+                                                    } else {
+                                                        ApiClient.request(
+                                                            "owner/payout-ledger/$id/settlement",
+                                                            method = "PATCH",
+                                                            accessToken = accessToken,
+                                                            body = JSONObject().put("transferReference", reference)
+                                                        ) { settlement ->
+                                                            settlement.fold(
+                                                                onSuccess = { loadEntries("PAID") },
+                                                                onFailure = { error -> status.text = error.message ?: "भुगतान दर्ज नहीं हो सका।" }
+                                                            )
+                                                        }
+                                                    }
+                                                }.show()
+                                        }
+                                    }
+                                    card.addView(settle)
                                 }
                                 page.addView(card, itemParams())
                             }
