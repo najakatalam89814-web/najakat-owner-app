@@ -1,21 +1,21 @@
 # NAJAKAT EXPRESS — Physical Android Device Acceptance Checklist
 
 Status: pending physical-device execution. CI build success is not device acceptance.
-Build under test: GitHub Actions run `50862420540` (Build #650), source branch head `ca817b4cef51d870047d369df6b9c84bc12c9c64`.
-Artifact: `Najakat-Express-Test-APKs` (artifact ID `17463962302`, 9,057,474 bytes) — Debug/Test builds only; ZIP SHA-256 `16939d87e4fcd808fb0735a20954842b16b297b32f7fc81fd7bf67d326bd894a`.
+Current recommended test artifact: Build #683, GitHub Actions PR run `50950965408`, PR branch head `395df40673f149135383be4a50598269d6e12cae`.
+Artifact: `Najakat-Express-Test-APKs` (artifact ID `17502885712`, 9,070,168 bytes) — Debug/Test builds only; ZIP SHA-256 `84068b7dacb2ff5d9b2ba37e79b565c5b35467447b9ea8e5c3df4eedc9ccb249`. Manifest records PR validation merge commit `803c1b0774cd8f96c073b563c901002aa737fd26`; this is a CI validation ref, not a merge of PR #14 into `main`.
 
-Build #650 APK SHA-256 values (verified against the downloaded ZIP's `SHA256SUMS.txt`):
-- Customer: `a5f0c203c050ea5027e0800036884c3519d580772e3a8a2f453bdf03d1452328`
-- Delivery: `e4c79228e7752a272add281a9468d0eb611623bbf892fd49aa06e9c0afceebdb`
-- Owner: `66a418acadadee08a454864e5c5603cc73a6f8cbdb2e51cb7c193c0836f9a811`
-- Seller: `c4eefd0a4426de8880ce1cdfe589510608b2e47aea269b7fc48e1a60662ed823`
+Build #683 APK sizes and SHA-256 values (verified against the downloaded ZIP's `SHA256SUMS.txt`):
+- Customer: 2,422,270 bytes; `3549a491679208cfe71438492661070afcc3ddbe6ee1a5b40df19e67119571ba`
+- Delivery: 2,422,303 bytes; `16977f80ddcce22198494e2d4d1a6e9a9d9b1761d54c783d4e7e6098a61758da`
+- Owner: 2,422,078 bytes; `51738c98ebdd24848eb615f29a8ea6843dd1c2ca5a2215d03f0bc3f46e003840`
+- Seller: 2,422,270 bytes; `5233c11b009fd45a15ea7500fa4f4bf243234bb2b50ca54034ee4d8812e28ce5`
 
 Physical-device execution remains pending; updating this reference does not mark any test as passed.
 
 ## 1. Test setup and evidence
 
 - Record device manufacturer/model, Android version, available storage, date, tester, and APK SHA-256.
-- Install each APK from the same Build #650 artifact. Do not mix builds.
+- Install each APK from the same Build #683 artifact. Do not mix builds.
 - Confirm all four apps can coexist:
   - Owner: `com.najakat.express.owner`
   - Customer: `com.najakat.express.customer`
@@ -119,3 +119,17 @@ Physical-device execution remains pending; updating this reference does not mark
   - Owner: 2,418,857 bytes; SHA-256 `47939946c1f8b4af3c03839f7fbe6bb04a6e11bc65038c6c13a85cb2af556438`
   - Seller: 2,419,304 bytes; SHA-256 `45577f03a9e96e497363eaa40e2262e05bf7b9bf000f24c2b4d0d6545ea8c718`
 - These are Debug/Test APKs, not production-signed releases. Physical-device acceptance remains pending; CI does not mark device tests as passed.
+
+
+## Verified Build #683 — 2026-12-22
+
+- Build #682 push run (`50950961137`) and Build #683 pull-request run (`50950965408`) completed successfully on branch head `395df40673f149135383be4a50598269d6e12cae`.
+- Both runs passed backend syntax checks, the complete backend test suite, production-container build, Android SDK setup, all four Debug/Test APK builds, manifest/checksum generation, and artifact upload.
+- Build #683 artifact `Najakat-Express-Test-APKs` (ID `17502885712`, ZIP size 9,070,168 bytes; GitHub SHA-256 `84068b7dacb2ff5d9b2ba37e79b565c5b35467447b9ea8e5c3df4eedc9ccb249`) was downloaded. ZIP integrity passed and local ZIP SHA-256 matched GitHub.
+- All four APK checksums in `SHA256SUMS.txt` verified successfully:
+  - Customer: 2,422,270 bytes; SHA-256 `3549a491679208cfe71438492661070afcc3ddbe6ee1a5b40df19e67119571ba`
+  - Delivery: 2,422,303 bytes; SHA-256 `16977f80ddcce22198494e2d4d1a6e9a9d9b1761d54c783d4e7e6098a61758da`
+  - Owner: 2,422,078 bytes; SHA-256 `51738c98ebdd24848eb615f29a8ea6843dd1c2ca5a2215d03f0bc3f46e003840`
+  - Seller: 2,422,270 bytes; SHA-256 `5233c11b009fd45a15ea7500fa4f4bf243234bb2b50ca54034ee4d8812e28ce5`
+- Artifact manifest records PR validation merge commit `803c1b0774cd8f96c073b563c901002aa737fd26`; this is not a merge of PR #14 into `main`.
+- These are Debug/Test APKs, not production-signed releases. Physical-device acceptance remains pending; no test is marked passed without observing it on a physical phone. PR #14 remains Draft and unmerged.
