@@ -1591,9 +1591,9 @@ class MainActivity : Activity() {
                             ""
                         }
                         status.text = if (payment == "UPI") {
-                            "बुकिंग अनुरोध प्राप्त हुआ।\nTracking ID: \${response.optString("trackingId")}$tokenLine\nस्थिति: Owner की कीमत की पुष्टि बाकी है।\nध्यान दें: UPI payment gateway अभी जुड़ा नहीं है। इस बुकिंग का UPI भुगतान pending रहेगा; भुगतान पूरा होने का दावा न करें।"
+                            "बुकिंग अनुरोध प्राप्त हुआ।\nTracking ID: ${response.optString("trackingId")}$tokenLine\nस्थिति: Owner की कीमत की पुष्टि बाकी है।\nध्यान दें: UPI payment gateway अभी जुड़ा नहीं है। इस बुकिंग का UPI भुगतान pending रहेगा; भुगतान पूरा होने का दावा न करें।"
                         } else {
-                            "बुकिंग अनुरोध प्राप्त हुआ।\nTracking ID: \${response.optString("trackingId")}$tokenLine\nस्थिति: Owner की कीमत की पुष्टि बाकी है।"
+                            "बुकिंग अनुरोध प्राप्त हुआ।\nTracking ID: ${response.optString("trackingId")}$tokenLine\nस्थिति: Owner की कीमत की पुष्टि बाकी है।"
                         }
                         status.setTextIsSelectable(true)
                     },
@@ -3359,7 +3359,7 @@ class MainActivity : Activity() {
             val trackingPath = if (isSecureToken) {
                 "parcels/track/token/$enteredTrackingValue"
             } else {
-                "parcels/track/\${enteredTrackingValue.uppercase()}"
+                "parcels/track/${enteredTrackingValue.uppercase()}"
             }
             trackButton.isEnabled = false
             resultText.text = "जानकारी प्राप्त की जा रही है..."
