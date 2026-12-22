@@ -199,3 +199,12 @@ These are Debug/Test APKs, not production-signed releases. Physical-device execu
   - Owner: 2,710,247 bytes; SHA-256 `a6d49299956aeb18f67309b71050a5109454f9bcd117ec41cb6ae36a31b06fb3`
   - Seller: 2,710,825 bytes; SHA-256 `7d5b6e57cd60f617761dd30faa3f6bb42ff832abc1043360d46a2a9609834afd`
 - These are Debug/Test APKs, not production-signed releases. Physical-device acceptance remains pending; PR #14 remains Draft and unmerged.
+
+
+## PR #14 payout settlement review — 2026-12-22
+
+- Backend currently supports Owner-created payout allocation and Owner approval of individual Seller/Delivery earning ledger entries.
+- Approval endpoint changes an entry from `PENDING` to `APPROVED`; its response explicitly states that no money has been transferred. The Owner Android screen also displays this warning.
+- The payout ledger schema permits `PAID` and has a `settled_at` field, and the Owner screen exposes a PAID filter, but the reviewed Owner route currently has no settlement/mark-paid endpoint. The reviewed Android screen has no settlement action. Therefore, the current code cannot record that an approved payout was actually transferred or capture a transfer reference.
+- This is a release gap, not an automatic payment failure: no bank/UPI payout integration is present in the reviewed flow. Do not mark entries PAID until an Owner-confirmed external transfer workflow with a reference, audit record, and duplicate/concurrency protection is implemented and tested.
+- No code change was made for this finding during review; no real transfer or payout was initiated.
