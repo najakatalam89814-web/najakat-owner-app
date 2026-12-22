@@ -79,3 +79,19 @@ Physical-device execution remains pending; updating this reference does not mark
 - CI cannot validate camera hardware, Android installation behavior, push/OTP delivery, live UPI settlement, or real-world parcel operations.
 - This checklist does not claim that physical-device tests have been performed.
 - Do not use real customer data, collect real payments, or launch public bookings with this test build.
+
+## Verified Builds #652 and #653 — 2026-12-22
+
+- Build #652 push run `50862939592` completed successfully on PR branch head `93139248c21214c7b84b7468439d5cc8e1cc4467`. Backend tests, production-container build, four Android Debug APK builds, manifest/checksum generation, and artifact upload passed.
+- Build #652 artifact `Najakat-Express-Test-APKs` (ID `17465191728`, ZIP size 9,057,515 bytes; GitHub digest `sha256:75ac62a01980b90f9e30e8dafab55eceaa0e28ff3eb4cda3d3943ca8df2182ce`). Downloaded ZIP integrity passed and its SHA-256 matched GitHub. All four APK checksums verified:
+  - Customer: `3b509347fa40e39a3ab2d46796236feeac98ac38835b7f8acaea4ef5cc6f5128`
+  - Delivery: `71a9c5b72c7bce81e0cbaee025204df3cc84c1d0b191faecca869dace55d30fc`
+  - Owner: `d66a91f1d9829415e4c96f442c42fd2697b5eb0dbc3aaa14374c26104917c363`
+  - Seller: `8b5f3dd91a87e2cf0ed5076271d4b461cf41bf696667d07bcd047793c684d1e5`
+- Build #653 pull-request run `50862951952` completed successfully. Both backend-test and Android build jobs passed. Its artifact manifest records PR validation commit `8ae626f9e70d553b125f0b52e19c4415af9ed63f`; this is a CI validation merge ref, not a merge of PR #14 into `main`.
+- Build #653 artifact `Najakat-Express-Test-APKs` (ID `17464572058`, ZIP size 9,057,493 bytes; GitHub digest `sha256:bb17c5e9bd6f147f1f9673305c8de8173bead9946f84ad5c1989fb5a6aee0972`). Downloaded ZIP integrity passed and its SHA-256 matched GitHub. All four APK checksums verified:
+  - Customer: `053179d5aa9ac04032431c3baed8221ec606b8df2511f82df71f519bcfe41e45`
+  - Delivery: `da338fdc973787e70f88630143cb9bfe4ee1eeb00b002bb5d5ded61b488b29be`
+  - Owner: `80b2a230fe50b4c6143a2d9f43c229aa91d25294144a072044648e5a09074ba7`
+  - Seller: `13cda373dc95b9742eb18a25a73d248d284a65dfe42de23a11f9d03355b60fb1`
+- Both artifacts explicitly identify the APKs as Debug/Test builds, not production-signed releases. Physical-device acceptance remains outstanding; PR #14 remains Draft and unmerged.
