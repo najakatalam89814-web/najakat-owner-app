@@ -46,6 +46,8 @@ test("public tracking exposes progress but hides free-text event descriptions an
       assert.deepEqual(Object.keys(body.events[0]).sort(), ["created_at", "event_type"]);
       assert.equal(JSON.stringify(body).includes("PRIVATE EVENT DESCRIPTION"), false);
       assert.equal(JSON.stringify(body).includes("PRIVATE HUB LOCATION"), false);
+      assert.equal(JSON.stringify(body).includes("PRIVATE PICKUP ADDRESS"), false);
+      assert.equal(JSON.stringify(body).includes("PRIVATE DELIVERY ADDRESS"), false);
     }
   }
 
