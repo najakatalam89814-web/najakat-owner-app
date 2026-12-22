@@ -250,3 +250,13 @@ This section supersedes the older Help & Support statements above that said supp
   - Owner: 2,421,883 bytes; SHA-256 `1a9a4ba8a0e01caf40b6105593108a91f554b9afa03368a680cdde0d2a149e36`
   - Seller: 2,422,022 bytes; SHA-256 `1bcd68ef76a36e08c8eaa9f08e1ca2b5eb1c95add0d7666809bfebdb467fdfec`
 - ZIP SHA-256: `ecb3d43fb15725b7244ef3c80509baf395aa1ed829771dda55e61a52ea273d42`. These are Debug/Test APKs, not production-signed releases. Physical-device testing of language voice data and playback lifecycle is still required.
+
+
+## Focused Owner menu and pricing copy audit — 2026-12-22
+
+- Rechecked the current `MainActivity.kt` menu and `showDetail()` routes.
+- Owner AI Manager still routes to the generic information page. This is intentional for now: no AI action service or voice confirmation workflow is connected, and the menu copy must not imply that a working AI manager exists.
+- The post-login Seller Registration menu entry also falls through to the generic information page. Actual Seller registration remains on the unauthenticated Seller login/registration flow; the post-login item is informational/redundant, not a second registration route.
+- The Owner Pricing & Commission Settings screen is implemented as a backend-backed screen: it loads `GET owner/pricing-tariff`, saves with `PUT owner/pricing-tariff`, and the quote-review flow calls the Owner pricing suggestion and quote endpoints. It still requires a configured HTTPS backend and a logged-in Owner.
+- Corrected the menu description that incorrectly implied the app's live backend connection was a future step. The revised wording states that the screen reads/saves rates through the HTTPS backend and is unavailable until that backend is configured.
+- This is a source-level copy/routing audit only. No production server has been configured and no physical-device acceptance is claimed. CI validation for the copy correction is pending.
