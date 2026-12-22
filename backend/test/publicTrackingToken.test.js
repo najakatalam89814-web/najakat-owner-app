@@ -65,6 +65,19 @@ test("secure public tracking resolves a random token without storing or exposing
   ]) {
     assert.equal(serialized.includes(privateValue), false);
   }
+
+  const accessToken = jwt.sign(
+    { role: "CUSTOMER" },
+    process.env.JWT_SECRET,
+    { subject: String(customer.lastInsertRowid), expiresIn: "1h", issuer: "najakat-express", audience: "najakat-express-apps", algorithm: "HS256" },
+  );
+  const detailResponse = await fetch(`${baseUrl}/api/v1/parcels/NRK-2026-000081`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  assert.equal(detailResponse.status, 200);
+  const detailBody = await detailResponse.json();
+  assert.equal(Object.hasOwn(detailBody.parcel, "public_tracking_token_hash"), false);
+  assert.equal(JSON.stringify(detailBody).includes(tokenHash), false);
 });
 
 test("malformed and unknown secure tracking tokens return the same not-found response", async () => {
