@@ -401,3 +401,17 @@ The following are not safe to invent in source code or legal documents. They mus
 - Build #689 artifact `Najakat-Express-Test-APKs` (ID `17502364294`, ZIP size 9,070,187 bytes; SHA-256 `26817abf770f00c6320a67a5f9a7c85982f3ec502190a96eac9f68a531c3bdd6`) was downloaded. ZIP integrity passed; all four APK checksum entries matched; all four files were identified as Android APK packages.
 - Build #689 manifest records validation commit `3f08a986473d71c09a2c267be7153ff2fe6bab35`; the workflow run's actual PR head is `ae0b126b9ed6dc0d21581acb956120ea3e96d77f`. The manifest commit is a PR validation merge ref, not a merge of PR #14 into `main`.
 - Both archives contain Debug/Test APKs, not production-signed releases. Physical-device acceptance and all production no-go gates remain outstanding. PR #14 remains Draft and unmerged.
+
+
+## Verified Builds #724 and #725 — 2026-12-22
+
+- Build #724 (push run ID `50962692069`) and PR validation #725 (run ID `50962698645`) completed successfully on branch head `7c60c64f3edbdac8b132e0ea2dd3a70a75a4e236`.
+- Both runs passed backend tests and Android build jobs. Backend syntax checks, complete tests, and production-container build passed; Android built all four Debug/Test APKs and uploaded the artifact.
+- Build #724 artifact `Najakat-Express-Test-APKs` (ID `17506749449`, ZIP size 9,070,172 bytes; SHA-256 `6c7433b8a684ec499d74bbbdfed9ac148f60abd6ff4a29b403cd0d6000a1362a`) was downloaded. ZIP integrity passed and all four APK checksums in `SHA256SUMS.txt` matched.
+- APK sizes and SHA-256:
+  - Customer: 2,422,273 bytes; `1b754874971ece7a9ad693d5bcbc56b792e2e6d7a57cfc2f12e17a79ee85f1cc`
+  - Delivery: 2,422,305 bytes; `92f71489c6c45b2569015aed28d675c7cc581dda180ba9c7992018167ec775c4`
+  - Owner: 2,422,078 bytes; `d3bd084dfb962467d34006abff0757cec009f6288efb016c29c3937f78210a02`
+  - Seller: 2,422,271 bytes; `e75c5c95e940281761ebdadec11e4eecf5e90ceb937a346b16cec1e51fbad675`
+- The OTP failure path now increments attempts atomically, binds the update to the exact challenge hash/salt, and rejects stale/expired/consumed challenges. The OTP test suite now includes eight concurrent incorrect requests and asserts that the attempt count stops at five and the challenge is locked. Both CI runs passed with this test.
+- These are Debug/Test APKs, not production-signed releases. Physical-device acceptance and all production no-go gates remain outstanding. PR #14 remains Draft and unmerged.
