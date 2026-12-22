@@ -415,3 +415,24 @@ The following are not safe to invent in source code or legal documents. They mus
   - Seller: 2,422,271 bytes; `e75c5c95e940281761ebdadec11e4eecf5e90ceb937a346b16cec1e51fbad675`
 - The OTP failure path now increments attempts atomically, binds the update to the exact challenge hash/salt, and rejects stale/expired/consumed challenges. The OTP test suite now includes eight concurrent incorrect requests and asserts that the attempt count stops at five and the challenge is locked. Both CI runs passed with this test.
 - These are Debug/Test APKs, not production-signed releases. Physical-device acceptance and all production no-go gates remain outstanding. PR #14 remains Draft and unmerged.
+
+
+## Verified Builds #728 and #729 — 2026-12-22
+
+- Build #728 (push run ID `50966674274`) and PR validation #729 (run ID `50966680873`) completed successfully on branch commit `f35c1b33df23c5d49a669f16d669cb7572c604c4`.
+- Both runs passed the backend-test and Android build jobs. Backend syntax checks, complete backend tests, and production-container build passed; Android built all four Debug/Test APKs and uploaded the artifact.
+- Build #728 artifact `Najakat-Express-Test-APKs` (ID `17509655322`, ZIP size 9,071,706 bytes; SHA-256 `af2dc003dff49e86b9559f535dcda9f335e2248434ed92c2b23040776fc16be7`) was downloaded. ZIP integrity passed and all four APK checksums in `SHA256SUMS.txt` matched.
+- APK sizes and SHA-256:
+  - Customer: 2,422,695 bytes; `90358cf4b2f8dc7587dd6186bb5e6e6ae3be77392dd371cb7de01cc89474e6b1`
+  - Delivery: 2,422,696 bytes; `dd5b20f5026324055cd15945c7e3b7ad274b716b1764d4cf335af38cd2ae0c3f`
+  - Owner: 2,422,506 bytes; `0785d5f18216b7124158946c534f0b761908c7407079aa91b09eebe12bde466b`
+  - Seller: 2,422,731 bytes; `6025692fd50b215bc1a3cdfc7fa4cb4419acb1cf69d04cbad35f60805d533007`
+- The Android launch flow now revalidates a saved access token against the backend `auth/me` endpoint and checks that the returned role matches the installed app role. Invalid, expired, inactive, or role-mismatched sessions are cleared and returned to login. CI compilation and backend tests passed; physical-device acceptance is still pending.
+- These are Debug/Test APKs, not production-signed releases. Physical-device acceptance and all production no-go gates remain outstanding. PR #14 remains Draft and unmerged.
+
+## Public tracking security review — 2026-12-22
+
+- The public `GET /api/v1/parcels/track/:trackingId` endpoint returns parcel status, category, timestamps, and parcel-event descriptions/locations. It does not return phone numbers or full street addresses.
+- Tracking IDs use a sequential `NRK-YYYY-XXXXXX` pattern. The endpoint currently relies on the global per-IP rate limit (default 100 requests per 15 minutes); there is no dedicated tracking-route limiter or unguessable public lookup token. This leaves a parcel-enumeration/privacy risk that must be mitigated and tested before public production launch.
+- The global limiter relies on Express request IP. The app has no explicit proxy-trust configuration; the correct setting depends on the eventual hosting proxy topology and must be configured and verified during deployment. Do not guess a proxy hop count.
+- Public tracking remains a required customer feature. Do not remove it; implement a privacy-preserving lookup control and regression tests before production release.
