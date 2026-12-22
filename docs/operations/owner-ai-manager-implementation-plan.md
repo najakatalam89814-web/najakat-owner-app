@@ -69,6 +69,15 @@ Scope: Owner app only. This document is a design and acceptance plan, not eviden
 - Provider timeout, malformed response, refusal, rate-limit, and outage paths fail safely without changing business records.
 - Physical-device tests verify microphone permission handling, transcript review, confirmation clarity, and accessibility.
 
+## Implementation progress (2026-12-22)
+
+- Stage 0 UI honesty improvement is committed in `211ca755c05e69ffeb59098cb08a7c1326f05643`.
+- The Owner menu now opens a dedicated status screen that clearly says the AI service is not connected. It states that no provider, voice command, or external AI request is active and provides a return-to-home action.
+- The screen checks the app build role before rendering; a non-Owner role is sent back to its own home screen.
+- This is only a UI guard. It is not a substitute for backend authorization, and no AI backend endpoint has been added.
+- CI runs #851 and #852 for this UI commit were pending at the time of this update. Runs #849 and #850, which validate the preceding documentation commit, had backend tests passed while Android builds were still running.
+- Provider selection, cost approval, privacy review, backend authorization, and full action-confirmation workflow remain outstanding.
+
 ## Current decision
 
-Do not claim the Owner AI Manager is working, do not add a dummy chatbot, and do not enable any paid provider. The existing menu currently opens a generic informational screen. The next safe implementation step is the Owner-only screen and authorization/test boundary, followed by read-only integration after provider selection and cost/privacy approval.
+Do not claim the Owner AI Manager is working, do not add a dummy chatbot, and do not enable any paid provider. The UI now reports its unavailable state honestly. Next safe implementation step is backend Owner-only authorization and negative role tests, followed by read-only integration only after provider selection and cost/privacy approval.
