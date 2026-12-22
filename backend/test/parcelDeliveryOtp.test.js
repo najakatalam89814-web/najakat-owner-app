@@ -114,7 +114,29 @@ test("expired OTP is rejected, five incorrect attempts lock it, and Owner can re
   });
   const freshBody = await fresh.json();
   assert.equal(fresh.status, 200);
-  globalThis.issuedOtpForTest = freshBody.otp;
+
+  const concurrentWrongOtp = freshBody.otp === "000000" ? "000001" : "000000";
+  const concurrentResponses = await Promise.all(
+    Array.from({ length: 8 }, () => fetch(`${baseUrl}/api/v1/parcels/NRK-2026-000091/delivery-confirmation`, {
+      method: "POST",
+      headers: { ...auth(deliveryId, "DELIVERY"), "Content-Type": "application/json" },
+      body: JSON.stringify({ otp: concurrentWrongOtp }),
+    })),
+  );
+  assert.ok(concurrentResponses.every((response) => [400, 409, 429].includes(response.status)));
+  const lockedChallenge = db.prepare(
+    "SELECT attempts, consumed_at FROM delivery_otp_challenges WHERE parcel_id = ?",
+  ).get(parcelId);
+  assert.equal(lockedChallenge.attempts, 5);
+  assert.notEqual(lockedChallenge.consumed_at, null);
+
+  const afterConcurrentLock = await fetch(`${baseUrl}/api/v1/parcels/NRK-2026-000091/delivery-otp`, {
+    method: "POST",
+    headers: auth(ownerId, "OWNER"),
+  });
+  const afterConcurrentLockBody = await afterConcurrentLock.json();
+  assert.equal(afterConcurrentLock.status, 200);
+  globalThis.issuedOtpForTest = afterConcurrentLockBody.otp;
 });
 
 test("assigned Delivery Partner must enter correct OTP; success is single-use", async () => {
