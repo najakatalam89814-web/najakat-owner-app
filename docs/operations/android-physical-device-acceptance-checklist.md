@@ -1,21 +1,21 @@
 # NAJAKAT EXPRESS — Physical Android Device Acceptance Checklist
 
 Status: pending physical-device execution. CI build success is not device acceptance.
-Current recommended test artifact: Build #683, GitHub Actions PR run `50950965408`, PR branch head `395df40673f149135383be4a50598269d6e12cae`.
-Artifact: `Najakat-Express-Test-APKs` (artifact ID `17502885712`, 9,070,168 bytes) — Debug/Test builds only; ZIP SHA-256 `84068b7dacb2ff5d9b2ba37e79b565c5b35467447b9ea8e5c3df4eedc9ccb249`. Manifest records PR validation merge commit `803c1b0774cd8f96c073b563c901002aa737fd26`; this is a CI validation ref, not a merge of PR #14 into `main`.
+Current recommended test artifact: Build #687, GitHub Actions PR run `50951509534`, PR branch head `1e27f8aa3e6888f249feb10adfdef59a8c09f93d`.
+Artifact: `Najakat-Express-Test-APKs` (artifact ID `17503160250`, 9,070,174 bytes) — Debug/Test builds only; ZIP SHA-256 `03cd0a34f56ad80937ce47e09ce9b46682f8c1f5553402d851dfffc35ce08864`. Manifest records PR validation merge commit `f4fea75887161d8b0e7adaf754cbcb71768555da`; this is a CI validation ref, not a merge of PR #14 into `main`.
 
-Build #683 APK sizes and SHA-256 values (verified against the downloaded ZIP's `SHA256SUMS.txt`):
-- Customer: 2,422,270 bytes; `3549a491679208cfe71438492661070afcc3ddbe6ee1a5b40df19e67119571ba`
-- Delivery: 2,422,303 bytes; `16977f80ddcce22198494e2d4d1a6e9a9d9b1761d54c783d4e7e6098a61758da`
-- Owner: 2,422,078 bytes; `51738c98ebdd24848eb615f29a8ea6843dd1c2ca5a2215d03f0bc3f46e003840`
-- Seller: 2,422,270 bytes; `5233c11b009fd45a15ea7500fa4f4bf243234bb2b50ca54034ee4d8812e28ce5`
+Build #687 APK sizes and SHA-256 values (downloaded ZIP integrity, GitHub artifact digest, and all four APK checksums verified):
+- Customer: 2,422,273 bytes; `9c831437a843edf0a2fa16fae46c0f10e8bf19b140913673d0d35964553421a5`
+- Delivery: 2,422,307 bytes; `d55df17c56d0443be6644e14c28ae0ff02fb772f3eff80ee5ae8efd1089bb7f9`
+- Owner: 2,422,078 bytes; `24bf76ce6c1314cdf43fc3ea6d0a4190f0933d0565bd9e3de8efd54bad05ea83`
+- Seller: 2,422,271 bytes; `1a89dba85c34d72c960adad6d995b0d3ef75e6ccde88f150dea48a12f6f9aefc`
 
 Physical-device execution remains pending; updating this reference does not mark any test as passed.
 
 ## 1. Test setup and evidence
 
 - Record device manufacturer/model, Android version, available storage, date, tester, and APK SHA-256.
-- Install each APK from the same Build #683 artifact. Do not mix builds.
+- Install each APK from the same Build #687 artifact. Do not mix builds.
 - Confirm all four apps can coexist:
   - Owner: `com.najakat.express.owner`
   - Customer: `com.najakat.express.customer`
@@ -75,7 +75,7 @@ Physical-device execution remains pending; updating this reference does not mark
 
 ## 7. Current limitations
 
-- Build #650 is a Debug/Test artifact, not a production-signed release.
+- The recommended Build #687 APKs are Debug/Test artifacts, not production-signed releases.
 - CI cannot validate camera hardware, Android installation behavior, push/OTP delivery, live UPI settlement, or real-world parcel operations.
 - This checklist does not claim that physical-device tests have been performed.
 - Do not use real customer data, collect real payments, or launch public bookings with this test build.
@@ -133,3 +133,17 @@ Physical-device execution remains pending; updating this reference does not mark
   - Seller: 2,422,270 bytes; SHA-256 `5233c11b009fd45a15ea7500fa4f4bf243234bb2b50ca54034ee4d8812e28ce5`
 - Artifact manifest records PR validation merge commit `803c1b0774cd8f96c073b563c901002aa737fd26`; this is not a merge of PR #14 into `main`.
 - These are Debug/Test APKs, not production-signed releases. Physical-device acceptance remains pending; no test is marked passed without observing it on a physical phone. PR #14 remains Draft and unmerged.
+
+
+## Verified Build #687 — 2026-12-22
+
+- GitHub Actions PR validation run #687 (run ID `50951509534`) completed successfully on branch head `1e27f8aa3e6888f249feb10adfdef59a8c09f93d`. Both backend-test and Android build jobs passed.
+- Backend syntax checks, the complete backend test suite, production-container build, all four Debug/Test APK builds, manifest/checksum generation, and artifact upload passed.
+- Artifact `Najakat-Express-Test-APKs` (ID `17503160250`, ZIP size 9,070,174 bytes; GitHub SHA-256 `03cd0a34f56ad80937ce47e09ce9b46682f8c1f5553402d851dfffc35ce08864`) was downloaded. ZIP integrity passed and local ZIP SHA-256 matched GitHub.
+- All four APK checksums in `SHA256SUMS.txt` verified successfully; the four files were identified as Android APK packages:
+  - Customer: 2,422,273 bytes; SHA-256 `9c831437a843edf0a2fa16fae46c0f10e8bf19b140913673d0d35964553421a5`
+  - Delivery: 2,422,307 bytes; SHA-256 `d55df17c56d0443be6644e14c28ae0ff02fb772f3eff80ee5ae8efd1089bb7f9`
+  - Owner: 2,422,078 bytes; SHA-256 `24bf76ce6c1314cdf43fc3ea6d0a4190f0933d0565bd9e3de8efd54bad05ea83`
+  - Seller: 2,422,271 bytes; SHA-256 `1a89dba85c34d72c960adad6d995b0d3ef75e6ccde88f150dea48a12f6f9aefc`
+- Artifact manifest records validation commit `f4fea75887161d8b0e7adaf754cbcb71768555da`; this is a PR validation ref, not a merge of PR #14 into `main`.
+- These remain Debug/Test APKs, not production-signed releases. Physical-device acceptance remains pending; PR #14 remains Draft and unmerged.
