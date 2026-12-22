@@ -1,3 +1,17 @@
+## Verified Builds #736 and #737 — 2026-12-22
+
+- Build #736 (push run ID `50967449959`) and PR validation #737 (run ID `50967459372`) completed successfully on branch commit `139bb719923ed41d1ac7ed6a0d9ecaa2e7d310e2`.
+- Both runs passed backend-test and Android build jobs. Backend syntax checks, complete backend tests, and production-container build passed; Android built all four Owner, Customer, Seller, and Delivery Debug/Test APKs.
+- Build #736 artifact `Najakat-Express-Test-APKs` (ID `17509527236`, ZIP size 9,071,697 bytes; SHA-256 `5f43c7841d5731f7fb22049b241a474fd3b4270cc898abb3aba89040a152553b`) was downloaded. ZIP integrity passed; all four APK checksum entries in `SHA256SUMS.txt` matched.
+- APK sizes and SHA-256:
+  - Customer: 2,422,695 bytes; `cc140d216ac60120a93d42c25bb63d32fef1a5bfececb75cd955c6f306aea80f`
+  - Delivery: 2,422,694 bytes; `40d61b2e40ab88bdd487d73cbaf3342d6094b8365db79ba7d3afa7504310d5e2`
+  - Owner: 2,422,505 bytes; `948019e37b10c7f0318a149247e97eeeece01f12eb0d72329880ff77363ff5a3`
+  - Seller: 2,422,728 bytes; `7f92c9620947e108af4b0991a2969261ac382da2b5ad54f7763e88bf0eae169d`
+- Public parcel tracking now has a dedicated per-IP limit of 20 requests per 15 minutes, and the regression test verifies that the 21st request is rate-limited. Both CI runs passed this test.
+- The limiter currently uses the process-local default store. A shared store is still required for multi-instance production; trusted proxy IP handling must be configured for the actual host. Sequential tracking IDs and the absence of an unguessable public lookup token remain privacy risks to address before public launch.
+- These are Debug/Test APKs, not production-signed releases. Physical-device acceptance and all production no-go gates remain outstanding. PR #14 remains Draft and unmerged.
+
 ## Current evidence — Build #715 and PR validation #716 (2026-12-22)
 
 - Build #715 (push run `50961797721`) validated branch source commit `897caa15f8061b8436d73524fd4cd90d845ea21f`. Backend syntax checks, full backend tests, production-container build, four Android Debug/Test APK builds, manifest/checksum generation, and artifact upload all passed.
