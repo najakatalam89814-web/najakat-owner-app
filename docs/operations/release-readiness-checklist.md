@@ -251,3 +251,16 @@ The following are not safe to invent in source code or legal documents. They mus
 - Artifact `Najakat-Express-Test-APKs` (ID `17499585968`, 9,057,491 bytes; SHA-256 `796057506d06dc254f7beed66b4155b25deec3efaa1eb8d7f826551da9f42e4c`) was downloaded; ZIP integrity and GitHub digest comparison passed.
 - Customer, Delivery, Owner, and Seller APK checksum entries all matched the artifact manifest. Physical-device acceptance, production deployment/persistence/backup, UPI reconciliation, OTP provider, signing, and legal/store gates remain outstanding.
 - PR #14 remains Draft and unmerged. This is a Debug/Test build, not a production release.
+
+
+## Verified Build #666 — Seller Tutor Hindi/Urdu voice lessons — 2026-12-22
+
+- GitHub Actions Build #666 (run ID `50944641117`) completed successfully for PR head `d6390def90116911aebc71fb68b9f347bc4c5a46`; backend-test and Android build jobs passed. Build #665 (run ID `50944632238`) also passed on the same head.
+- The Seller Tutor change adds six Hindi/Urdu bilingual lessons and Android Text-to-Speech playback controls. The feature depends on the phone's installed TTS engine and language data; physical-device validation remains outstanding. It is not an AI tutor.
+- Artifact `Najakat-Express-Test-APKs` (ID `17498783829`, ZIP size 9,069,084 bytes; ZIP SHA-256 `ecb3d43fb15725b7244ef3c80509baf395aa1ed829771dda55e61a52ea273d42`) passed ZIP integrity verification.
+- All four APK checksums verified:
+  - Customer: 2,421,983 bytes; SHA-256 `fa5d1197417b4d929d340292add40f600492b7d8eedfbea639c48429f68d078a`
+  - Delivery: 2,422,047 bytes; SHA-256 `1e09da05516ef76f9e353a2f24b0e501586c44f32389896016397d3f464e0982`
+  - Owner: 2,421,883 bytes; SHA-256 `1a9a4ba8a0e01caf40b6105593108a91f554b9afa03368a680cdde0d2a149e36`
+  - Seller: 2,422,022 bytes; SHA-256 `1bcd68ef76a36e08c8eaa9f08e1ca2b5eb1c95add0d7666809bfebdb467fdfec`
+- These are Debug/Test APKs, not production-signed releases. Physical-device acceptance and all production no-go gates remain outstanding. PR #14 remains Draft and unmerged.
