@@ -1,3 +1,5 @@
+# NAJAKAT EXPRESS — Physical Android Device Acceptance Checklist
+
 Status: pending physical-device execution. CI build success is not device acceptance.
 Current recommended test artifact: Build #713, GitHub Actions push run `50956681855`, source commit `8abea81b7efc6370718f08dd4655e724aede7bcf`.
 Artifact: `Najakat-Express-Test-APKs` (artifact ID `17504148172`, 9,070,180 bytes) — Debug/Test builds only; ZIP SHA-256 `21a7554eb11fa80236656e7579f31b9dbc925d8d8801a9db1d363a1d2b4a4fdd`.
@@ -29,7 +31,7 @@ Physical-device execution remains pending; updating this reference does not mark
 ## 1. Test setup and evidence
 
 - Record device manufacturer/model, Android version, available storage, date, tester, and APK SHA-256.
-- Install each APK from the same Build #710 artifact. Do not mix builds.
+- Install each APK from the same Build #713 artifact. Do not mix builds.
 - Confirm all four apps can coexist:
   - Owner: `com.najakat.express.owner`
   - Customer: `com.najakat.express.customer`
@@ -89,7 +91,7 @@ Physical-device execution remains pending; updating this reference does not mark
 
 ## 7. Current limitations
 
-- The recommended Build #687 APKs are Debug/Test artifacts, not production-signed releases.
+- The recommended Build #713 APKs are Debug/Test artifacts, not production-signed releases.
 - CI cannot validate camera hardware, Android installation behavior, push/OTP delivery, live UPI settlement, or real-world parcel operations.
 - This checklist does not claim that physical-device tests have been performed.
 - Do not use real customer data, collect real payments, or launch public bookings with this test build.
