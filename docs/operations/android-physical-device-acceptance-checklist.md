@@ -1,21 +1,21 @@
 # NAJAKAT EXPRESS — Physical Android Device Acceptance Checklist
 
 Status: pending physical-device execution.
-Current recommended test artifact: Build #784, GitHub Actions push run `50978384780`, source commit `f2188bdb8ead85cc0543e21dac82b256f783148b`.
-Artifact: `Najakat-Express-Test-APKs` (artifact ID `17514565039`, 9,078,712 bytes; ZIP SHA-256 `b4eac64d2ef8c043d7aa8b876dba00b8ae3a8243a731b858f636395b448236a9`). Downloaded ZIP integrity passed and all four APK checksums matched `SHA256SUMS.txt`.
+Current recommended test artifact: Build #797, GitHub Actions push run `50979690170`, source commit `7585e97c49e5a4718160f96bc4fd731069e4d89a`.
+Artifact: `Najakat-Express-Test-APKs` (artifact ID `17513503043`, 10,209,624 bytes; ZIP SHA-256 `33b73ac574a0f8c6c3bd7183c637767f08e9b8a9e2e5c6451eb36d76e1a6ff9c`). Downloaded ZIP integrity passed and all four APK checksums matched `SHA256SUMS.txt`.
 
-Build #784 APK sizes and SHA-256:
-- Customer: 2,424,835 bytes; `2e2fa1d9c7a488dafacdaa9ad1c5f32c0cacb5d5f98f8dc5627da8fac19336dd`
-- Delivery: 2,424,796 bytes; `26c24d18ca8251d222c726e5cc619192e9390f9a5e2f70bb759003e910cc1e37`
-- Owner: 2,424,505 bytes; `6c84d8de21269c495d9598c35668ae6c8dc4dc57496036694cb2031f32601dcd`
-- Seller: 2,424,819 bytes; `1f95fb835284bf8b3b43c583dd4b8cdd11a80398825ccb2628212f14c265b327`
+Build #797 APK sizes and SHA-256:
+- Customer: 2,710,870 bytes; `7db9c72d779261ad594145351c7845b3c7fe066a7eddb8d6c759a1be231ea8bb`
+- Delivery: 2,710,779 bytes; `c7b0565ae6b2db7f8dc83baa855577ceb1677471251de50bcad925340f796dc6`
+- Owner: 2,710,248 bytes; `40925eeaf2ac4d10b703c571ae6853e205d678ca8a90c84bb199f5f284ddc101`
+- Seller: 2,710,824 bytes; `da9c494196b4d10adf7172628677ec9c7b541b7ab34ec3b3df8a9df921501773`
 
 These are Debug/Test APKs, not production-signed releases. Physical-device execution remains pending; updating this reference does not mark any test as passed.
 
 ## 1. Test setup and evidence
 
 - Record device manufacturer/model, Android version, available storage, date, tester, and APK SHA-256.
-- Install each APK from the same Build #747 artifact. Do not mix builds.
+- Install each APK from the same Build #797 artifact. Do not mix builds.
 - Confirm all four apps can coexist:
   - Owner: `com.najakat.express.owner`
   - Customer: `com.najakat.express.customer`
@@ -75,7 +75,7 @@ These are Debug/Test APKs, not production-signed releases. Physical-device execu
 
 ## 7. Current limitations
 
-- The recommended Build #747 APKs are Debug/Test artifacts, not production-signed releases.
+- The recommended Build #797 APKs are Debug/Test artifacts, not production-signed releases.
 - CI cannot validate camera hardware, Android installation behavior, push/OTP delivery, live UPI settlement, or real-world parcel operations.
 - This checklist does not claim that physical-device tests have been performed.
 - Do not use real customer data, collect real payments, or launch public bookings with this test build.
@@ -161,3 +161,11 @@ These are Debug/Test APKs, not production-signed releases. Physical-device execu
   - Seller: 2,422,726 bytes; `eebf717e637df60571abbd8a0c071aadeef58c6b33ffdd0a18ec822f4a654692`
 - PR validation #748 artifact (ID `17509841524`, ZIP size 9,071,687 bytes; GitHub SHA-256 `cd59bdaad593348f4e77e83570789e98eec7276e7e02a6d085b461ea89828ebb`) was downloaded. ZIP integrity passed and local ZIP SHA-256 matched GitHub. All four APK checksum entries verified. Its manifest records PR validation commit `cfc6f6663284410b9134dd14722536aebd1719d0`, a validation merge ref rather than a merge into `main`.
 - Both artifacts explicitly identify all four APKs as Debug/Test builds, not production-signed releases. Physical-device acceptance remains pending; PR #14 remains Draft and unmerged.
+
+
+## Verified Build #797 — 2026-12-22
+
+- GitHub Actions push run #797 (`50979690170`) completed successfully on commit `7585e97c49e5a4718160f96bc4fd731069e4d89a`. Both backend-test and Android build jobs passed, including backend syntax checks, backend tests, production-container build, and all four Android Debug/Test APK builds.
+- Artifact `Najakat-Express-Test-APKs` (ID `17513503043`, ZIP size 10,209,624 bytes; GitHub SHA-256 `33b73ac574a0f8c6c3bd7183c637767f08e9b8a9e2e5c6451eb36d76e1a6ff9c`) was downloaded. ZIP integrity passed and local ZIP SHA-256 matched GitHub. All four APK checksum entries in `SHA256SUMS.txt` verified successfully.
+- This build includes secure Tracking QR generation on booking/token issue and in-app secure-token QR scanning. CI confirms compilation only; camera scanning, QR display, and end-to-end tracking still require physical-device tests.
+- These APKs are Debug/Test builds, not production-signed releases. Physical-device acceptance remains pending; PR #14 remains Draft and unmerged.
