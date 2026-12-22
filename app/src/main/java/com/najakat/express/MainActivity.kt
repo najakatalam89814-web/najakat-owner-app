@@ -23,6 +23,10 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.ImageView
+import android.graphics.Bitmap
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.qrcode.QRCodeWriter
 import org.json.JSONObject
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
@@ -2219,6 +2223,18 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun createSecureTrackingQr(token: String): Bitmap {
+        require(token.matches(Regex("^[A-Za-z0-9_-]{43}$"))) { "Invalid secure tracking token." }
+        val matrix = QRCodeWriter().encode(token, BarcodeFormat.QR_CODE, 720, 720)
+        val bitmap = Bitmap.createBitmap(720, 720, Bitmap.Config.ARGB_8888)
+        for (x in 0 until 720) {
+            for (y in 0 until 720) {
+                bitmap.setPixel(x, y, if (matrix[x, y]) Color.BLACK else Color.WHITE)
+            }
+        }
+        return bitmap
+    }
+
     private fun showMessage(message: String) {
         AlertDialog.Builder(this)
             .setMessage(message)
@@ -3339,6 +3355,32 @@ class MainActivity : Activity() {
         }
         initialTrackingId?.takeIf { it.isNotBlank() }?.let { trackingInput.setText(it) }
         page.addView(trackingInput, itemParams())
+        val scanTrackingQrButton = Button(this).apply {
+            text = "सुरक्षित Tracking QR स्कैन करें"
+            setTextColor(white)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
+        }
+        scanTrackingQrButton.setOnClickListener {
+            val options = GmsBarcodeScannerOptions.Builder()
+                .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
+                .enableAutoZoom()
+                .build()
+            GmsBarcodeScanning.getClient(this@MainActivity, options)
+                .startScan()
+                .addOnSuccessListener { barcode ->
+                    val scanned = barcode.rawValue?.trim().orEmpty()
+                    if (!scanned.matches(Regex("^[A-Za-z0-9_-]{43}$"))) {
+                        showMessage("यह सुरक्षित NAJAKAT EXPRESS Tracking QR नहीं है।")
+                    } else {
+                        trackingInput.setText(scanned)
+                        trackButton.performClick()
+                    }
+                }
+                .addOnFailureListener { error ->
+                    showMessage(error.message ?: "QR स्कैनर शुरू नहीं हो सका।")
+                }
+        }
+        page.addView(scanTrackingQrButton, itemParams())
         val resultText = makeText("Tracking जानकारी देखने के लिए Tracking ID दर्ज करें।", 14, muted, false).apply {
             setPadding(dp(12), dp(16), dp(12), dp(16))
             background = rounded(white, 10)
@@ -3454,17 +3496,27 @@ class MainActivity : Activity() {
                         accessToken = accessToken
                     ) { response ->
                         secureTokenButton.isEnabled = true
+                        var issuedToken: String? = null
                         resultText.text = response.fold(
                             onSuccess = { json ->
                                 val token = json.optString("publicTrackingToken")
                                 if (token.isBlank()) {
                                     "सर्वर ने सुरक्षित Token नहीं लौटाया।"
                                 } else {
-                                    "नया सुरक्षित Tracking Token (इसे सुरक्षित रखें):\n$token\n\nयह Token दोबारा नहीं दिखेगा। इसे कॉपी करके सुरक्षित रखें। पुराना Token अब काम नहीं करेगा।"
+                                    issuedToken = token
+                                    "नया सुरक्षित Tracking Token (इसे सुरक्षित रखें):\n$token\n\nनीचे QR भी दिया गया है। QR में यही निजी Token है; इसे केवल पार्सल प्राप्तकर्ता से साझा करें। इसे स्कैन करने के लिए NAJAKAT EXPRESS ऐप का Tracking QR स्कैन विकल्प इस्तेमाल करें। पुराना Token अब काम नहीं करेगा।"
                                 }
                             },
                             onFailure = { error -> error.message ?: "सुरक्षित Token जारी नहीं हो सका।" }
                         )
+                        issuedToken?.let { token ->
+                            runCatching { createSecureTrackingQr(token) }
+                                .onSuccess { bitmap ->
+                                    secureQrImage.setImageBitmap(bitmap)
+                                    secureQrImage.visibility = View.VISIBLE
+                                }
+                                .onFailure { secureQrImage.visibility = View.GONE }
+                        }
                         resultText.setTextIsSelectable(true)
                     }
                 }
@@ -3472,6 +3524,17 @@ class MainActivity : Activity() {
         }
         if (canIssueSecureToken) page.addView(secureTokenButton, itemParams())
         page.addView(resultText, itemParams())
+        val secureQrImage = ImageView(this).apply {
+            visibility = View.GONE
+            adjustViewBounds = true
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = "NAJAKAT EXPRESS secure parcel tracking QR"
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            background = rounded(white, 10)
+        }
+        page.addView(secureQrImage, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(300)
+        ))
         val backButton = Button(this).apply {
             text = "मुख्य पेज पर वापस जाएँ"
             setTextColor(white)
