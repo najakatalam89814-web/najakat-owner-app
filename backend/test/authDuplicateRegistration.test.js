@@ -43,6 +43,61 @@ test("concurrent customer registrations for one phone return one success and one
   );
 });
 
+
+test("concurrent seller registrations for one phone return one success and one conflict", async () => {
+  const registration = {
+    fullName: "Concurrent Seller",
+    phone: "9110000189",
+    password: "SellerPass123",
+    businessName: "Test Home Shop",
+    pickupAddress: "12 Test Market Road, Kasba",
+    serviceArea: "Kasba, Purnia",
+  };
+  const submit = () => fetch(`${baseUrl}/api/v1/auth/register-seller`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(registration),
+  });
+
+  const responses = await Promise.all([submit(), submit()]);
+  assert.deepEqual(responses.map((response) => response.status).sort(), [201, 409]);
+  assert.equal(
+    db.prepare("SELECT COUNT(*) AS count FROM users WHERE phone = ? AND role = 'SELLER'").get(registration.phone).count,
+    1,
+  );
+  assert.equal(
+    db.prepare("SELECT COUNT(*) AS count FROM seller_profiles sp JOIN users u ON u.id = sp.user_id WHERE u.phone = ?").get(registration.phone).count,
+    1,
+  );
+});
+
+test("concurrent delivery registrations for one phone return one success and one conflict", async () => {
+  const registration = {
+    fullName: "Concurrent Delivery Partner",
+    phone: "9110000190",
+    password: "DeliveryPass123",
+    vehicleType: "TWO_WHEELER",
+    vehicleNumber: "BR11AB1234",
+    serviceArea: "Kasba, Purnia",
+  };
+  const submit = () => fetch(`${baseUrl}/api/v1/auth/register-delivery`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(registration),
+  });
+
+  const responses = await Promise.all([submit(), submit()]);
+  assert.deepEqual(responses.map((response) => response.status).sort(), [201, 409]);
+  assert.equal(
+    db.prepare("SELECT COUNT(*) AS count FROM users WHERE phone = ? AND role = 'DELIVERY'").get(registration.phone).count,
+    1,
+  );
+  assert.equal(
+    db.prepare("SELECT COUNT(*) AS count FROM delivery_profiles dp JOIN users u ON u.id = dp.user_id WHERE u.phone = ?").get(registration.phone).count,
+    1,
+  );
+});
+
 test.after(async () => {
   await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   closeDatabase();
