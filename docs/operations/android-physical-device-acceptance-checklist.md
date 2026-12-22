@@ -1,17 +1,16 @@
 # NAJAKAT EXPRESS — Physical Android Device Acceptance Checklist
 
-Status: pending physical-device execution. CI build success is not device acceptance.
-Current recommended test artifact: Build #747, GitHub Actions push run `50969023722`, source commit `d2a282809a94f39a1e654b12ad65ece26741b0c3`.
-Artifact: `Najakat-Express-Test-APKs` (artifact ID `17508943513`, 9,071,685 bytes) — Debug/Test builds only; ZIP SHA-256 `fd3a45d2212d66e02c58490f2da65358653197f1d5e9c5c8db9bdf87c4c9c399`.
+Status: pending physical-device execution.
+Current recommended test artifact: Build #784, GitHub Actions push run `50978384780`, source commit `f2188bdb8ead85cc0543e21dac82b256f783148b`.
+Artifact: `Najakat-Express-Test-APKs` (artifact ID `17514565039`, 9,078,712 bytes; ZIP SHA-256 `b4eac64d2ef8c043d7aa8b876dba00b8ae3a8243a731b858f636395b448236a9`). Downloaded ZIP integrity passed and all four APK checksums matched `SHA256SUMS.txt`.
 
-Build #747 APK sizes and SHA-256 values (downloaded ZIP integrity and all four APK checksums verified):
-- Customer: 2,422,692 bytes; `782eceea9dc917af46c4deff2e104dbc3644c93ab55cb686c9c28455226aab17`
-- Delivery: 2,422,692 bytes; `aa24df7e70c88ae45cdeab32c05fa0b9a5398d3782472d31f097f9a501c49b85`
-- Owner: 2,422,505 bytes; `bdac21fc1f9d67bae8ccc8aa8e2503bee6df42353636aaa40b414d621934f61a`
-- Seller: 2,422,726 bytes; `eebf717e637df60571abbd8a0c071aadeef58c6b33ffdd0a18ec822f4a654692`
+Build #784 APK sizes and SHA-256:
+- Customer: 2,424,835 bytes; `2e2fa1d9c7a488dafacdaa9ad1c5f32c0cacb5d5f98f8dc5627da8fac19336dd`
+- Delivery: 2,424,796 bytes; `26c24d18ca8251d222c726e5cc619192e9390f9a5e2f70bb759003e910cc1e37`
+- Owner: 2,424,505 bytes; `6c84d8de21269c495d9598c35668ae6c8dc4dc57496036694cb2031f32601dcd`
+- Seller: 2,424,819 bytes; `1f95fb835284bf8b3b43c583dd4b8cdd11a80398825ccb2628212f14c265b327`
 
-PR validation Build #748 (run `50969029225`, artifact ID `17509841524`) also passed; it is a separate validation artifact and is not the branch-head device test build.
-Physical-device execution remains pending; updating this reference does not mark any test as passed.
+These are Debug/Test APKs, not production-signed releases. Physical-device execution remains pending; updating this reference does not mark any test as passed.
 
 ## 1. Test setup and evidence
 
