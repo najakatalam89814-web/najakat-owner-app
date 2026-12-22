@@ -450,3 +450,17 @@ The following are not safe to invent in source code or legal documents. They mus
 - Tracking IDs use a sequential `NRK-YYYY-XXXXXX` pattern. The endpoint currently relies on the global per-IP rate limit (default 100 requests per 15 minutes); there is no dedicated tracking-route limiter or unguessable public lookup token. This leaves a parcel-enumeration/privacy risk that must be mitigated and tested before public production launch.
 - The global limiter relies on Express request IP. The app has no explicit proxy-trust configuration; the correct setting depends on the eventual hosting proxy topology and must be configured and verified during deployment. Do not guess a proxy hop count.
 - Public tracking remains a required customer feature. Do not remove it; implement a privacy-preserving lookup control and regression tests before production release.
+
+
+## Verified Builds #738 and #739 — 2026-12-22
+
+- Build #738 (push run ID `50967834155`) and PR validation #739 (run ID `50967840535`) completed successfully on commit `1065d01ffede57293c66abcf9c4d377ec74d25fc`.
+- Both runs passed backend-test and Android build jobs. Backend syntax checks, complete backend tests, and production-container build passed; Android built all four Owner, Customer, Seller, and Delivery Debug/Test APKs.
+- Build #738 artifact `Najakat-Express-Test-APKs` (ID `17509661022`, ZIP size 9,071,685 bytes; SHA-256 `cd0c272719b23cc2798885076e5e150f55ad87e495e0998e394d754db027418c`) was downloaded. ZIP integrity passed and all four APK checksum entries in `SHA256SUMS.txt` matched.
+- APK sizes and SHA-256:
+  - Customer: 2,422,693 bytes; `70ea16504cd4f8cd3625c31c7b770c4ea5cff960d891685403825d54aaafe8b9`
+  - Delivery: 2,422,694 bytes; `f45fcabb0ac46bf7d11593b9aee6793f8ab68d0628808933402e11cebc594491`
+  - Owner: 2,422,502 bytes; `1175037d696723ffaf172b8ba01783884fb9e363a3906edded19d87db3f24e56`
+  - Seller: 2,422,725 bytes; `fdc6ad3c9ead65899d9960e631d37da38f1833c665b2e08314e5d1410a553b1d`
+- The dedicated public tracking limiter and its regression test are included in this commit lineage; both CI runs passed the complete backend test suite.
+- These are Debug/Test APKs, not production-signed releases. Physical-device acceptance and all production no-go gates remain outstanding. PR #14 remains Draft and unmerged.
