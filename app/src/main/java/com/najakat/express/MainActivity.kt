@@ -3459,7 +3459,7 @@ class MainActivity : Activity() {
                                     if (token.isBlank()) {
                                         "सर्वर ने सुरक्षित Token नहीं लौटाया।"
                                     } else {
-                                        "नया सुरक्षित Tracking Token (इसे सुरक्षित रखें):\\n$token\\n\\nयह Token दोबारा नहीं दिखेगा। इसे कॉपी करके सुरक्षित रखें। पुराना Token अब काम नहीं करेगा।"
+                                        "नया सुरक्षित Tracking Token (इसे सुरक्षित रखें):\n$token\n\nयह Token दोबारा नहीं दिखेगा। इसे कॉपी करके सुरक्षित रखें। पुराना Token अब काम नहीं करेगा।"
                                     }
                                 },
                                 onFailure = { error -> error.message ?: "सुरक्षित Token जारी नहीं हो सका।" }
