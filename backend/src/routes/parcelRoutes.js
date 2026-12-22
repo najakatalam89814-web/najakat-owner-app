@@ -18,6 +18,19 @@ const router = Router();
 const trackingSchema = z.string().regex(PARCEL.TRACKING_ID_PATTERN);
 const deliveryOtpSchema = z.object({ otp: z.string().regex(/^\d{6}$/) }).strict();
 
+// Public tracking IDs are sequential. A dedicated per-IP limiter reduces bulk guessing
+// while keeping the customer-facing tracking endpoint available.
+const publicTrackingLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 20,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: "बहुत अधिक Tracking अनुरोध हुए हैं। कृपया 15 मिनट बाद फिर प्रयास करें।",
+  },
+});
+
 // Owner creates a short-lived OTP for the receiver and shares it through an approved
 // offline channel until SMS/WhatsApp delivery is integrated. The plaintext is returned
 // only to the authenticated Owner once; it is never included in tracking or delivery APIs.
