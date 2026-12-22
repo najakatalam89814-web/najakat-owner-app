@@ -186,29 +186,26 @@ const hubScanSchema = z.object({
 }).strict();
 
 function getParcelForRole(trackingId, auth) {
+  let parcel;
   if (auth.role === USER_ROLES.OWNER) {
-    return db.prepare("SELECT * FROM parcels WHERE tracking_id = ?").get(trackingId);
-  }
-
-  if (auth.role === USER_ROLES.CUSTOMER) {
-    return db.prepare(
+    parcel = db.prepare("SELECT * FROM parcels WHERE tracking_id = ?").get(trackingId);
+  } else if (auth.role === USER_ROLES.CUSTOMER) {
+    parcel = db.prepare(
       "SELECT * FROM parcels WHERE tracking_id = ? AND customer_id = ?",
     ).get(trackingId, auth.userId);
-  }
-
-  if (auth.role === USER_ROLES.SELLER) {
-    return db.prepare(
+  } else if (auth.role === USER_ROLES.SELLER) {
+    parcel = db.prepare(
       "SELECT * FROM parcels WHERE tracking_id = ? AND seller_id = ?",
     ).get(trackingId, auth.userId);
-  }
-
-  if (auth.role === USER_ROLES.DELIVERY) {
-    return db.prepare(
+  } else if (auth.role === USER_ROLES.DELIVERY) {
+    parcel = db.prepare(
       "SELECT * FROM parcels WHERE tracking_id = ? AND delivery_partner_id = ?",
     ).get(trackingId, auth.userId);
   }
 
-  return undefined;
+  // The hash is an internal lookup value and must never be returned by detail APIs.
+  if (parcel) delete parcel.public_tracking_token_hash;
+  return parcel;
 }
 
 // An authenticated parcel owner can issue or rotate the secure public tracking token.
