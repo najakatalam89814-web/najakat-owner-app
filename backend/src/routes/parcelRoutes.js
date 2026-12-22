@@ -211,6 +211,43 @@ function getParcelForRole(trackingId, auth) {
   return undefined;
 }
 
+// An authenticated parcel owner can issue or rotate the secure public tracking token.
+// This also lets older parcels receive a token without exposing stored hashes.
+router.post(
+  "/:trackingId/tracking-token",
+  requireAuth,
+  allowRoles(USER_ROLES.OWNER, USER_ROLES.CUSTOMER, USER_ROLES.SELLER),
+  (req, res) => {
+    const tracking = trackingSchema.safeParse(req.params.trackingId);
+    if (!tracking.success) {
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({ success: false, message: "Invalid tracking ID format." });
+    }
+
+    const parcel = getParcelForRole(tracking.data, req.auth);
+    if (!parcel) {
+      return res.status(HTTP_STATUS.NOT_FOUND).json({ success: false, message: "Parcel not found." });
+    }
+
+    const publicTrackingToken = randomBytes(32).toString("base64url");
+    const publicTrackingTokenHash = createHash("sha256").update(publicTrackingToken).digest("hex");
+    const issueToken = db.transaction(() => {
+      db.prepare("UPDATE parcels SET public_tracking_token_hash = ?, updated_at = datetime('now') WHERE id = ?")
+        .run(publicTrackingTokenHash, parcel.id);
+      db.prepare(
+        "INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details_json, ip_address) VALUES (?, 'PUBLIC_TRACKING_TOKEN_ISSUED', 'PARCEL', ?, ?, ?)",
+      ).run(req.auth.userId, String(parcel.id), JSON.stringify({ trackingId: parcel.tracking_id }), req.ip);
+    });
+    issueToken();
+
+    return res.status(HTTP_STATUS.CREATED).json({
+      success: true,
+      trackingId: parcel.tracking_id,
+      publicTrackingToken,
+      message: "A new secure tracking token was issued. Save or share it now; it cannot be retrieved again.",
+    });
+  },
+);
+
 // Public tracking returns parcel progress only; it never exposes phone numbers or full addresses.
 // Secure customer tracking uses a 256-bit random token. Only its SHA-256 hash is stored.
 const publicTrackingTokenSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
