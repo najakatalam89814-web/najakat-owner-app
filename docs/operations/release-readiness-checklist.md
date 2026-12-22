@@ -3,17 +3,18 @@
 Audit date: 2026-12-22
 Scope: parcel-only launch; Owner, Customer, Seller, and Delivery Android apps.
 Current branch: `work/owner-delivery-finance-operations`
-Current PR branch head at this review: `6ac630dd8df1202576784a7ff5133ec0de98b67f`
+Evidence source commit: `7196ca624a41a8915aee87d3822f1a12c46db0af`
 
-## Current evidence — Builds #694 and #695 (2026-12-22)
+## Current evidence — Build #696 (2026-12-22)
 
-- PR branch head `6ac630dd8df1202576784a7ff5133ec0de98b67f` was validated by Build #694 (push run `50953413589`) and Build #695 (pull-request run `50953419318`). Both backend-test jobs and both Android build jobs completed successfully.
-- Backend validation passed Node.js 20 dependency installation, JavaScript syntax checks, the complete backend test suite, and production-container image build. Android validation built all four Owner, Customer, Seller, and Delivery Debug/Test APKs and uploaded test artifacts.
-- Build #694 artifact ID `17503881142`, ZIP size 9,070,171 bytes, SHA-256 `be6f1c63380bb69f0d037a320da5ba1e2d2a45f0d018e9bca4a7ff6dd90cb1f7`. Downloaded archive passed ZIP integrity; all four APK checksum entries matched `SHA256SUMS.txt`; all four files were identified as Android APK packages. APK sizes: Customer 2,422,270 bytes; Delivery 2,422,304 bytes; Owner 2,422,078 bytes; Seller 2,422,272 bytes.
-- Build #695 artifact ID `17503975504`, ZIP size 9,070,181 bytes, SHA-256 `48b6c4d0639b07a156e31d6ed0dc118d9c03dc92c6e57ee939d001dad928c94a`. Downloaded archive passed ZIP integrity; all four APK checksum entries matched `SHA256SUMS.txt`; all four files were identified as Android APK packages. APK sizes: Customer 2,422,274 bytes; Delivery 2,422,304 bytes; Owner 2,422,080 bytes; Seller 2,422,275 bytes.
-- Both artifacts contain Debug/Test APKs, not production-signed releases. Physical-device acceptance and all production no-go gates remain outstanding. PR #14 remains Draft and unmerged.
+- Build #696 (push run `50953848750`) validated source commit `7196ca624a41a8915aee87d3822f1a12c46db0af`. Both backend-test and Android build jobs completed successfully.
+- Backend validation passed Node.js 20 dependency installation, JavaScript syntax checks, the complete backend test suite, and production-container image build. Android validation built all four Owner, Customer, Seller, and Delivery Debug/Test APKs and uploaded the test artifact.
+- Artifact ID `17502419496`, ZIP size 9,070,183 bytes, SHA-256 `8e741e462d5d86c83a52825118f3e90e136d90b4c985fb9fce8a6d6672bc9e99`. Downloaded archive passed ZIP integrity; all four APK checksum entries matched `SHA256SUMS.txt`; all four files were identified as Android APK packages. APK sizes: Customer 2,422,275 bytes; Delivery 2,422,306 bytes; Owner 2,422,081 bytes; Seller 2,422,274 bytes.
+- Artifact manifest identifies Debug/Test APKs, not production-signed releases. Physical-device acceptance and all production no-go gates remain outstanding. PR #14 remains Draft and unmerged.
 
-## Previous current evidence — Builds #692 and #693 (superseded)
+## Previous current evidence — Builds #694 and #695 (superseded)
+
+
 
 
 
