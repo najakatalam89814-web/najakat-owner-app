@@ -1,15 +1,15 @@
 # Mobile screen implementation backlog
 
-Audit date: 2026-12-21
+Audit date: 2026-12-22
 Branch: work/owner-delivery-finance-operations
-Verified implementation through commit 249691853ef3600e64a3b2d76b296db719e5dbf3.
+Latest source audit: `MainActivity.kt` blob `6068ad587443fb73b975a11a824d6f182b212567`; latest CI artifact Build #704, commit `d799bae60399f5db66cfdcad17f378460073cc61`.
 
 ## Current verified screen routing
 
 The four app flavors share MainActivity.kt and select role-specific menus using BuildConfig.APP_ROLE.
 
 - Customer: parcel booking, parcel tracking, authenticated booking/payment/status list.
-- Seller: parcel booking, parcel tracking, own parcel list, seller payment view, offline written Seller Tutor, authenticated Pickup Address profile screen, server-persisted Packing & Weight record submission.
+- Seller: parcel booking, parcel tracking, own parcel list, seller payment view, six-lesson Hindi/Urdu Seller Tutor with offline text and phone Text-to-Speech playback, authenticated Pickup Address profile screen, server-persisted Packing & Weight record submission.
 - Delivery: assigned delivery tasks, pickup/hub/delivery actions from the task list, delivery history, earnings.
 - Owner: dashboard, parcel management, seller/delivery approval, approved delivery partner directory, delivery OTP issue, pricing, payout review, Owner Hub scan actions, and Packing Weight Review.
 
@@ -24,16 +24,16 @@ The four app flavors share MainActivity.kt and select role-specific menus using 
 
 ## Remaining functional gaps
 
-- Owner Hub Management has a dedicated screen (`showOwnerHubManagementScreen`) with a separate actionable hub parcel list and scan history. Both lists now use 25-record pagination; scan history also searches Tracking ID or Hub name. Physical QR-camera scanning remains a follow-up item. Hub receipt/dispatch actions use server-validated status transitions and package-condition checks.
+- Owner Hub Management has a dedicated screen (`showOwnerHubManagementScreen`) with a separate actionable hub parcel list and scan history. Both lists now use 25-record pagination; scan history also searches Tracking ID or Hub name. Owner-only Google Play Services Code Scanner is implemented; physical-device and first-use Google Play Services acceptance remain pending. Hub receipt/dispatch actions use server-validated status transitions and package-condition checks.
 - Owner AI Manager remains informational only. No voice assistant, AI action execution, or owner audit conversation workflow is integrated.
 - Customer Help & Support, Seller Help & Support, and Delivery Help & Support use the authenticated support-case API: users can submit a categorized case, optionally link an owned parcel by NRK Tracking ID, and view their own case statuses. Owner Support Cases lists all cases and can move them to IN_REVIEW or RESOLVED with an audit-logged Owner note. There is no live helpline, provider-backed chat, or automatic customer notification.
-- Seller Tutor is an offline written lesson screen, not a voice tutor or AI tutor.
+- Seller Tutor provides six Hindi/Urdu lessons with phone Text-to-Speech playback and a stop control. Voice availability depends on installed device language data; this is not an AI tutor.
 - Seller Pickup Address is connected to authenticated GET/PATCH backend endpoints. Changing an address or service area moves the Seller profile to PENDING, disables Seller login, and requires Owner re-approval.
 - A damaged or repack-required parcel received at the hub remains held; no approved repair/reinspection workflow is implemented. It must not be dispatched by simply changing the condition.
 
 ## Next implementation order
 
-1. Dedicated Owner Hub Management screen: expose hub receipt/dispatch and scan history clearly; retain backend state validation, damaged/repack hold, and audit trail.
+1. Physical-device acceptance of the existing Owner Hub Management and QR scanner: verify first-use scanner availability, NRK scan, parcel-state gate, and hub receipt/dispatch validation; retain damaged/repack hold and audit trail.
 2. Help & Support follow-up: verify support-case creation, role isolation, Owner review, status refresh, and error handling on physical devices. Consider pagination/search and a customer-visible resolution message before claiming a complete support operation. Do not invent a phone number or claim live support.
 3. Owner AI Manager: keep Owner-only and informational until a real, audited AI action service with explicit confirmation is integrated.
 4. Review end-to-end Seller packing and Owner discrepancy handling on a test backend, including stale/repeated submissions and parcel state transitions.
@@ -59,11 +59,11 @@ GitHub Actions run [50753541829](https://github.com/najakatalam89814-web/najakat
 - Current `MainActivity.kt` source blob `6068ad587443fb73b975a11a824d6f182b212567` confirms Owner Hub Management routes to its dedicated screen.
 - Owner AI Manager remains a menu item that falls through to the generic informational detail screen. It is not a voice assistant, does not execute AI actions, and has no AI conversation/action audit workflow. Keep it Owner-only and do not present it as operational AI.
 - Customer, Seller, and Delivery Help & Support screens are connected to the authenticated support-case API. Users can create and view their own cases; Owner can view all cases and change status with an audit-logged note. There is no live helpline, provider-backed chat, or automatic customer notification.
-- Seller Tutor remains written/offline lessons, not AI or voice tutoring.
+- Seller Tutor has six Hindi/Urdu lessons with device Text-to-Speech playback; it is not an AI tutor. Physical-device language-data and playback checks remain pending.
 - Owner QR scanning is implemented using Google Play Services Code Scanner. It is Owner-only, QR-format restricted, validates `NRK-YYYY-XXXXXX`, fetches the parcel, and checks its status before opening the existing hub scan action. The Android manifest does not declare the CAMERA permission; Google Play Services manages the scan flow. Physical-device behavior and first-use scanner availability remain unverified.
 - Hub action list and scan history have separate screens; both currently use 25-record pagination, and scan history supports Tracking ID or Hub name search.
 - The earlier statements that support screens were informational only and that QR-camera scanning was not implemented are stale and superseded by this audit. Do not confuse implementation presence with device acceptance or live provider integration.
-- Build #702 (push run `50955036565`) and its four Debug/Test APK artifact passed CI and archive/checksum verification. It does not validate production signing, Play Store readiness, or physical-device behavior.
+- Build #704 (push run `50955432205`) and Build #705 (PR run `50955437452`) completed successfully. Build #704 artifact `17503627271` (ZIP SHA-256 `9f1fa4cdd468de39f3ed5ee4d25e36d92d54c69627814e2f77d9cbeef642efba`) passed ZIP integrity and all four APK checksum checks. These are Debug/Test APKs, not production-signed; physical-device acceptance remains pending.
 
 
 ## Hub Scan History API pagination and search — 2026-12-21
@@ -162,7 +162,7 @@ This section supersedes the older Help & Support statements above that said supp
 - The authenticated support API and role-specific support screens are therefore CI-build-verified. This does not verify physical-device behavior or a live support operation. No helpline, staffed support desk, WhatsApp, SMS, or email notification provider is configured.
 - Re-audit of `MainActivity.kt` confirms Owner AI Manager still falls through to the generic informational detail page. It is not a working AI agent, voice assistant, action executor, or conversation audit interface.
 - Other menu entries that are not routed to a dedicated screen remain informational placeholders. The home screen itself warns that some menu functions are not active in this test build. Do not represent the app as feature-complete or production-ready.
-- Seller Tutor is an offline written lesson screen, not an AI/voice tutor.
+- Seller Tutor has six Hindi/Urdu lessons with phone Text-to-Speech playback; this is not AI tutoring. Device language-data and playback acceptance remain pending.
 - Hub QR scanner is present in source and has passed the CI build; Google Play services module availability and scan/confirmation behavior still need real-device testing.
 - Four Android application IDs remain separate installable flavors in one Android module, not four independent Android source repositories.
 - PR #14 remains Draft and unmerged. The four APKs are Debug/Test artifacts, not signed production releases.
@@ -235,7 +235,7 @@ This section supersedes the older Help & Support statements above that said supp
 - Current PR #14 branch head at audit time: `93139248c21214c7b84b7468439d5cc8e1cc4467`; PR remains open, Draft, mergeable, and unmerged.
 - Build #652 push run `50862939592` and Build #653 pull-request run `50862951952` both completed successfully. Backend tests and all four Android Debug variants passed; both artifacts were downloaded, ZIP integrity checked, and all four APK checksums verified. Detailed checksums are recorded in `android-physical-device-acceptance-checklist.md`.
 - Rechecked `MainActivity.kt` routing. The Owner menu's operational screens for dashboard, parcel management, approvals, delivery partner directory, OTP issuance, pricing, payout review, hub management, packing review, activity log, and support cases route to dedicated screens. The Owner AI Manager item still falls through to the generic information screen; it is not an operational AI assistant and must not be described as one.
-- The Customer, Seller, and Delivery menu flows include authenticated server-backed booking/tracking/task/support/ledger screens as implemented in source. Seller Tutor remains written/offline, not voice AI. No live WhatsApp/SMS/helpline provider is connected.
+- The Customer, Seller, and Delivery menu flows include authenticated server-backed booking/tracking/task/support/ledger screens as implemented in source. Seller Tutor has six Hindi/Urdu lessons and device Text-to-Speech playback, but no conversational AI. No live WhatsApp/SMS/helpline provider is connected.
 - This source review and successful CI do not constitute physical-device acceptance, live-backend integration testing, production signing, or launch approval. Keep PR #14 Draft and do not merge or publish without explicit Owner authorization.
 
 
