@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import jwt from "jsonwebtoken";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -72,6 +73,65 @@ test("malformed and unknown secure tracking tokens return the same not-found res
   assert.equal(malformed.status, 404);
   assert.equal(unknown.status, 404);
   assert.deepEqual(await malformed.json(), await unknown.json());
+});
+
+
+test("authenticated parcel owner can issue and rotate a token without exposing its hash", async () => {
+  const customer = db.prepare(
+    "INSERT INTO users (full_name, phone, role) VALUES (?, ?, 'CUSTOMER')",
+  ).run("Token Reissue Customer", "9000000086");
+  const otherCustomer = db.prepare(
+    "INSERT INTO users (full_name, phone, role) VALUES (?, ?, 'CUSTOMER')",
+  ).run("Other Customer", "9000000087");
+  const parcel = db.prepare(`
+    INSERT INTO parcels (
+      tracking_id, customer_id, sender_name, sender_phone, pickup_address,
+      receiver_name, receiver_phone, delivery_address, item_category,
+      item_description, weight_kg, quoted_amount_paise, payment_method
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(
+    "NRK-2026-000086", customer.lastInsertRowid, "Sender", "9000000088",
+    "Private pickup", "Receiver", "9000000089", "Private delivery",
+    "STATIONERY", "Notebook", 1, 10000, "CASH",
+  );
+  const authToken = (userId) => jwt.sign(
+    { role: "CUSTOMER" },
+    process.env.JWT_SECRET,
+    { subject: String(userId), expiresIn: "1h", issuer: "najakat-express", audience: "najakat-express-apps", algorithm: "HS256" },
+  );
+
+  const unauthenticated = await fetch(`${baseUrl}/api/v1/parcels/NRK-2026-000086/tracking-token`, { method: "POST" });
+  assert.equal(unauthenticated.status, 401);
+
+  const forbidden = await fetch(`${baseUrl}/api/v1/parcels/NRK-2026-000086/tracking-token`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${authToken(otherCustomer.lastInsertRowid)}` },
+  });
+  assert.equal(forbidden.status, 404);
+
+  const issue = async () => fetch(`${baseUrl}/api/v1/parcels/NRK-2026-000086/tracking-token`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${authToken(customer.lastInsertRowid)}` },
+  });
+  const firstResponse = await issue();
+  assert.equal(firstResponse.status, 201);
+  const firstBody = await firstResponse.json();
+  assert.equal(firstBody.trackingId, "NRK-2026-000086");
+  assert.match(firstBody.publicTrackingToken, /^[A-Za-z0-9_-]{43}$/);
+  const firstHash = createHash("sha256").update(firstBody.publicTrackingToken).digest("hex");
+  assert.equal(db.prepare("SELECT public_tracking_token_hash FROM parcels WHERE id = ?").get(parcel.lastInsertRowid).public_tracking_token_hash, firstHash);
+
+  const secondResponse = await issue();
+  assert.equal(secondResponse.status, 201);
+  const secondBody = await secondResponse.json();
+  assert.notEqual(secondBody.publicTrackingToken, firstBody.publicTrackingToken);
+  const secondHash = createHash("sha256").update(secondBody.publicTrackingToken).digest("hex");
+  assert.equal(db.prepare("SELECT public_tracking_token_hash FROM parcels WHERE id = ?").get(parcel.lastInsertRowid).public_tracking_token_hash, secondHash);
+
+  const oldToken = await fetch(`${baseUrl}/api/v1/parcels/track/token/${firstBody.publicTrackingToken}`);
+  const currentToken = await fetch(`${baseUrl}/api/v1/parcels/track/token/${secondBody.publicTrackingToken}`);
+  assert.equal(oldToken.status, 404);
+  assert.equal(currentToken.status, 200);
 });
 
 test.after(async () => {
