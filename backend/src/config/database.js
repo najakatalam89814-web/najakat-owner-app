@@ -277,6 +277,18 @@ export function initializeDatabase() {
     }
   }
 
+  // Secure public tracking token hashes are nullable during the compatibility rollout.
+  // Existing NRK identifiers remain unchanged and continue to serve operational workflows.
+  const refreshedParcelColumns = new Set(
+    db.prepare("PRAGMA table_info(parcels)").all().map((column) => column.name),
+  );
+  if (!refreshedParcelColumns.has("public_tracking_token_hash")) {
+    db.exec("ALTER TABLE parcels ADD COLUMN public_tracking_token_hash TEXT");
+  }
+  db.exec(
+    "CREATE UNIQUE INDEX IF NOT EXISTS idx_parcels_public_tracking_token_hash ON parcels(public_tracking_token_hash) WHERE public_tracking_token_hash IS NOT NULL",
+  );
+
   return db;
 }
 
