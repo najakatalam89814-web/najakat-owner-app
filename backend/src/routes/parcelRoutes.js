@@ -94,12 +94,46 @@ router.post(
     const valid = suppliedHash.length === expectedHash.length && timingSafeEqual(suppliedHash, expectedHash);
 
     if (!valid) {
-      const attempts = challenge.attempts + 1;
-      db.prepare("UPDATE delivery_otp_challenges SET attempts = ?, consumed_at = CASE WHEN ? >= 5 THEN datetime('now') ELSE consumed_at END WHERE parcel_id = ?")
-        .run(attempts, attempts, parcel.id);
-      db.prepare(
-        "INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details_json, ip_address) VALUES (?, 'DELIVERY_OTP_FAILED', 'PARCEL', ?, ?, ?)",
-      ).run(req.auth.userId, String(parcel.id), JSON.stringify({ trackingId: parcel.tracking_id, attempts }), req.ip);
+      // Increment attempts atomically and bind the update to the exact challenge that
+      // was checked above. This prevents concurrent requests from overwriting counts
+      // and prevents a stale request from incrementing a newly reissued OTP.
+      const failedAttempt = db.transaction(() => {
+        const updated = db.prepare(`
+          UPDATE delivery_otp_challenges
+          SET attempts = attempts + 1,
+              consumed_at = CASE WHEN attempts + 1 >= 5 THEN datetime('now') ELSE consumed_at END
+          WHERE parcel_id = ? AND otp_salt = ? AND otp_hash = ?
+            AND consumed_at IS NULL AND expires_at > datetime('now') AND attempts < 5
+        `).run(parcel.id, challenge.otp_salt, challenge.otp_hash);
+        if (updated.changes !== 1) return null;
+
+        const current = db.prepare(
+          "SELECT attempts FROM delivery_otp_challenges WHERE parcel_id = ? AND otp_salt = ? AND otp_hash = ?",
+        ).get(parcel.id, challenge.otp_salt, challenge.otp_hash);
+        db.prepare(
+          "INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details_json, ip_address) VALUES (?, 'DELIVERY_OTP_FAILED', 'PARCEL', ?, ?, ?)",
+        ).run(req.auth.userId, String(parcel.id), JSON.stringify({ trackingId: parcel.tracking_id, attempts: current.attempts }), req.ip);
+        return current;
+      })();
+
+      if (!failedAttempt) {
+        const latest = db.prepare(
+          "SELECT attempts, consumed_at, expires_at FROM delivery_otp_challenges WHERE parcel_id = ?",
+        ).get(parcel.id);
+        if (latest?.attempts >= 5) {
+          return res.status(HTTP_STATUS.TOO_MANY_REQUESTS).json({
+            success: false,
+            message: "Too many incorrect OTP attempts. Ask the Owner to issue a new OTP.",
+            attemptsRemaining: 0,
+          });
+        }
+        return res.status(HTTP_STATUS.CONFLICT).json({
+          success: false,
+          message: "Delivery OTP changed, expired, or was already used. Ask the Owner to issue a new OTP.",
+        });
+      }
+
+      const attempts = failedAttempt.attempts;
       return res.status(attempts >= 5 ? HTTP_STATUS.TOO_MANY_REQUESTS : HTTP_STATUS.BAD_REQUEST).json({
         success: false,
         message: attempts >= 5 ? "Too many incorrect OTP attempts. Ask the Owner to issue a new OTP." : "Incorrect delivery OTP.",
