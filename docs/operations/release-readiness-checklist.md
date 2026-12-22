@@ -1,11 +1,24 @@
 # NAJAKAT EXPRESS Release Readiness Checklist
 
+## Current evidence — Build #706 (2026-12-22)
+
+- Build #706 (push run `50955778575`) validated source commit `baccc5616cdfcce4c0fc4ba5fe690fd39cdc9375`. Backend-test and Android build jobs completed successfully. Matching PR validation Build #707 (run `50955785839`) also completed successfully.
+- Backend syntax checks, complete backend tests, and production-container build passed. Android built all four Owner, Customer, Seller, and Delivery Debug/Test APKs; manifest/checksum generation and artifact upload succeeded.
+- Artifact ID `17502984892`, ZIP size 9,070,184 bytes, SHA-256 `eb70faca587b6cbf00a5d8272dcbd40afbbbf9b31a21a9d6a2c2026e0f688af9`. Downloaded ZIP passed integrity testing; all four APK checksums matched `SHA256SUMS.txt`.
+- APK sizes and SHA-256:
+  - Customer: 2,422,273 bytes; `2dcc62d4681a1e674a4ca5415f2c4763a76696f685afa5afd06dd39789486ee5`
+  - Delivery: 2,422,304 bytes; `e0077d03a9103d711dcff569bb3d2afed01eafc21e7f9354d21fa0f282de6baf`
+  - Owner: 2,422,081 bytes; `dc6f8710e6ac92bfe805f7c2be0c6488d0f2deacf791bf049ca937f86819a9bf`
+  - Seller: 2,422,272 bytes; `303b68262276395fdccabaf7270db8457e0e2e2f7de2922131ba2cd6f2a78d0e`
+- These are Debug/Test APKs, not production-signed releases. Physical-device acceptance and production no-go gates remain outstanding. PR #14 remains Draft and unmerged.
+
+
 Audit date: 2026-12-22
 Scope: parcel-only launch; Owner, Customer, Seller, and Delivery Android apps.
 Current branch: `work/owner-delivery-finance-operations`
 Evidence source commit: `7196ca624a41a8915aee87d3822f1a12c46db0af`
 
-## Current evidence — Build #702 (2026-12-22)
+## Previous evidence — Build #702 (2026-12-22)
 
 - Build #702 (push run `50955036565`) validated source commit `0179fcb515778f6e10401159b6c88e18a785167e`. Backend-test and Android build jobs both completed successfully.
 - Backend tests, syntax checks, and production-container build passed; Android built all four Owner, Customer, Seller, and Delivery Debug/Test APKs.
