@@ -1584,11 +1584,18 @@ class MainActivity : Activity() {
                 submit.isEnabled = true
                 result.fold(
                     onSuccess = { response ->
-                        status.text = if (payment == "UPI") {
-                            "बुकिंग अनुरोध प्राप्त हुआ।\nTracking ID: ${response.optString("trackingId")}\nस्थिति: Owner की कीमत की पुष्टि बाकी है।\nध्यान दें: UPI payment gateway अभी जुड़ा नहीं है। इस बुकिंग का UPI भुगतान pending रहेगा; भुगतान पूरा होने का दावा न करें।"
+                        val publicToken = response.optString("publicTrackingToken")
+                        val tokenLine = if (publicToken.isNotBlank()) {
+                            "\nसुरक्षित Public Tracking Token (इसे निजी रखें): $publicToken"
                         } else {
-                            "बुकिंग अनुरोध प्राप्त हुआ।\nTracking ID: ${response.optString("trackingId")}\nस्थिति: Owner की कीमत की पुष्टि बाकी है।"
+                            ""
                         }
+                        status.text = if (payment == "UPI") {
+                            "बुकिंग अनुरोध प्राप्त हुआ।\nTracking ID: \${response.optString("trackingId")}$tokenLine\nस्थिति: Owner की कीमत की पुष्टि बाकी है।\nध्यान दें: UPI payment gateway अभी जुड़ा नहीं है। इस बुकिंग का UPI भुगतान pending रहेगा; भुगतान पूरा होने का दावा न करें।"
+                        } else {
+                            "बुकिंग अनुरोध प्राप्त हुआ।\nTracking ID: \${response.optString("trackingId")}$tokenLine\nस्थिति: Owner की कीमत की पुष्टि बाकी है।"
+                        }
+                        status.setTextIsSelectable(true)
                     },
                     onFailure = { error -> status.text = error.message ?: "बुकिंग नहीं हो सकी।" }
                 )
@@ -3319,14 +3326,14 @@ class MainActivity : Activity() {
         }
         scroll.addView(page)
         addHeader(page, "Parcel Tracking")
-        page.addView(makeText("अपना NRK Tracking ID दर्ज करें", 17, navy, true).apply {
+        page.addView(makeText("NRK Tracking ID या सुरक्षित Public Tracking Token दर्ज करें", 17, navy, true).apply {
             setPadding(0, dp(22), 0, dp(10))
         })
         val trackingInput = EditText(this).apply {
-            hint = "NRK-2026-000001"
+            hint = "NRK-2026-000001 या 43-character token"
             isSingleLine = true
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
-            filters = arrayOf(InputFilter.LengthFilter(15))
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            filters = arrayOf(InputFilter.LengthFilter(43))
             setPadding(dp(12), dp(12), dp(12), dp(12))
             background = rounded(white, 10)
         }
@@ -3342,14 +3349,21 @@ class MainActivity : Activity() {
             backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
         }
         trackButton.setOnClickListener {
-            val trackingId = trackingInput.text.toString().trim().uppercase()
-            if (!trackingId.matches(Regex("^NRK-\\d{4}-\\d{6}$"))) {
-                resultText.text = "कृपया सही NRK Tracking ID दर्ज करें।"
+            val enteredTrackingValue = trackingInput.text.toString().trim()
+            val isLegacyTrackingId = enteredTrackingValue.uppercase().matches(Regex("^NRK-\\d{4}-\\d{6}$"))
+            val isSecureToken = enteredTrackingValue.matches(Regex("^[A-Za-z0-9_-]{43}$"))
+            if (!isLegacyTrackingId && !isSecureToken) {
+                resultText.text = "कृपया सही NRK Tracking ID या पूरा 43-character Public Tracking Token दर्ज करें।"
                 return@setOnClickListener
+            }
+            val trackingPath = if (isSecureToken) {
+                "parcels/track/token/$enteredTrackingValue"
+            } else {
+                "parcels/track/\${enteredTrackingValue.uppercase()}"
             }
             trackButton.isEnabled = false
             resultText.text = "जानकारी प्राप्त की जा रही है..."
-            ApiClient.request("parcels/track/$trackingId") { response ->
+            ApiClient.request(trackingPath) { response ->
                 trackButton.isEnabled = true
                 resultText.text = response.fold(
                     onSuccess = { json ->
