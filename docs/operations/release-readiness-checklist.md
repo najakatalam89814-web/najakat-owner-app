@@ -3,9 +3,17 @@
 Audit date: 2026-12-22
 Scope: parcel-only launch; Owner, Customer, Seller, and Delivery Android apps.
 Current branch: `work/owner-delivery-finance-operations`
-Current PR branch head at this review: `08e9bdbf3cec0c55a44ba93d3dc156da301a736c`
+Current PR branch head at this review: `35ea8974fc94c7deb57d1e96f1ca1890e2d75b0a`
 
-## Current evidence
+## Current evidence — Builds #690 and #691 (2026-12-22)
+
+- PR branch head `35ea8974fc94c7deb57d1e96f1ca1890e2d75b0a` was validated by Build #690 (push run `50952514312`) and Build #691 (pull-request run `50952523916`). Both backend-test jobs and both Android build jobs completed successfully.
+- Backend validation included Node.js 20 dependency installation, JavaScript syntax checks, the complete backend test suite, and production-container image build. Android validation built all four Owner, Customer, Seller, and Delivery Debug/Test APKs and uploaded test artifacts.
+- Build #690 artifact ID `17502003113`, ZIP size 9,070,169 bytes, SHA-256 `424431f6a318780e0598fada85a7f7fd9f176d8bd95f3dc8e68cf3c41decd618`. Downloaded archive passed ZIP integrity; all four APK checksum entries matched `SHA256SUMS.txt`; all four files were identified as Android APK packages. Manifest records source commit `35ea8974fc94c7deb57d1e96f1ca1890e2d75b0a`.
+- Build #691 artifact ID `17502128819`, ZIP size 9,070,187 bytes, SHA-256 `ff105cef4ed2b78756b51c46a0f0ef70555c9c87e046b150b4c95c56999674ac`. Downloaded archive passed ZIP integrity; all four APK checksum entries matched `SHA256SUMS.txt`; all four files were identified as Android APK packages. Manifest records validation commit `c04a6e776a622adefcee846b41bc96ab84540ef7`, the PR validation merge ref containing the branch head; this is CI validation only, not a merge of PR #14 into `main`.
+- Both artifacts contain Debug/Test APKs, not production-signed releases. Physical-device acceptance and all production no-go gates remain outstanding. PR #14 remains Draft and unmerged.
+
+## Historical CI evidence (superseded)
 
 - GitHub Actions Build #570 (push run `50841394644`) and Build #571 (PR run `50841402113`) both passed the backend-test and Android build jobs on PR head `111a2684b9a8b1bf0a93ced6ca054e403c12670e`. Backend checks included JavaScript syntax, all backend tests (including the Owner bootstrap audit-log phone privacy assertions), and the production-container build.
 - Build #571 artifact `Najakat-Express-Test-APKs` (ID `17454568475`, ZIP size 9,036,034 bytes, SHA-256 `29fd7809c835247b90aec3f06acd540030162691324ed2aa53f78b6607fe9fd7`) was downloaded and inspected. All four APK checksum entries in `SHA256SUMS.txt` verified successfully. APK sizes: Customer 2,413,550 bytes; Delivery 2,413,614 bytes; Owner 2,414,169 bytes; Seller 2,413,612 bytes.
