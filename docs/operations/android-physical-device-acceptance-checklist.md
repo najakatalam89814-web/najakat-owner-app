@@ -1,7 +1,7 @@
 # NAJAKAT EXPRESS — Physical Android Device Acceptance Checklist
 
 Status: pending physical-device execution.
-Current recommended test artifact: Build #797, GitHub Actions push run `50979690170`, source commit `7585e97c49e5a4718160f96bc4fd731069e4d89a`.
+Latest CI-verified test artifact: Build #837, GitHub Actions PR validation run `51097540303`, PR branch source commit `1b69b759a3d55d58c34e1532c69242bf3fcbec13` (manifest validation merge commit `f34d06f3ea08d0f6eb3c764f5ea157f7edc24f65`).
 Artifact: `Najakat-Express-Test-APKs` (artifact ID `17513503043`, 10,209,624 bytes; ZIP SHA-256 `33b73ac574a0f8c6c3bd7183c637767f08e9b8a9e2e5c6451eb36d76e1a6ff9c`). Downloaded ZIP integrity passed and all four APK checksums matched `SHA256SUMS.txt`.
 
 Build #797 APK sizes and SHA-256:
@@ -230,3 +230,24 @@ These are Debug/Test APKs, not production-signed releases. Physical-device execu
   - Owner: 2,710,247 bytes; SHA-256 `4b0339900c8c33af86dae66984fcd2c51ea4d015c732d917e7f2187d685479c0`.
   - Seller: 2,710,823 bytes; SHA-256 `7ea516d5058745e54d5c9b62b32d70ae0597d7ba66e17dc1261ae904f3adcc84`.
 - Manifest confirms these are Debug/Test APKs, not production-signed releases. Physical-device installation and role-by-role acceptance remain pending.
+
+## Verified Build #837 and payout settlement implementation — 2026-12-22
+
+- GitHub Actions PR validation run #837 (`51097540303`) completed successfully for branch source commit `1b69b759a3d55d58c34e1532c69242bf3fcbec13`. Both backend-test and Android build jobs passed.
+- The PR validation manifest records merge-validation commit `f34d06f3ea08d0f6eb3c764f5ea157f7edc24f65`, whose commit message identifies it as a merge of the branch source commit into the PR base for CI validation. This is not a merge of PR #14 into `main`.
+- Artifact `Najakat-Express-Test-APKs` (ID `17562972584`, ZIP size 10,217,311 bytes; GitHub SHA-256 `f6cfb2c4a527d220519706e924e4811eb92d0f1c591dbc70de95ad79edda60ae`) was downloaded. ZIP integrity passed and local ZIP SHA-256 matched GitHub.
+- All four APK checksums in `SHA256SUMS.txt` verified:
+  - Customer: 2,712,536 bytes; SHA-256 `3096a8376bf52bf3c69729d18c5623d48ac969d318a5bff5fe5e0e5751d491b3`
+  - Delivery: 2,712,512 bytes; SHA-256 `ad42424b5a098c096dad09ab9061eed9bf1afa78c3190b2040aa2841dcdc205d`
+  - Owner: 2,711,795 bytes; SHA-256 `796405e2edc1cbcae14f3a8b485b4ef873a7c9925ef9e715d89d1324accc394b`
+  - Seller: 2,712,446 bytes; SHA-256 `da73b2ad0c051c4c262bebf3b55ff1ae8e59bec9ed5a9aed6a11c2b07da71363`
+- The artifact manifest identifies these as Debug/Test APKs, not production-signed releases. Physical-device installation and role-by-role acceptance remain pending.
+
+### Payout settlement workflow added and CI-verified
+
+- Added additive SQLite columns `settlement_reference` and `settled_by` to the payout ledger, plus a partial unique index preventing reuse of a non-null transfer reference. Existing rows are preserved.
+- Added Owner-only `PATCH /api/v1/owner/payout-ledger/:id/settlement`. It accepts only approved Seller/Delivery earning entries, validates a transfer reference, conditionally changes the row from `APPROVED` to `PAID`, records `settled_at` and `settled_by`, and writes an audit event in the same SQLite transaction.
+- Duplicate reference, invalid state, repeat settlement, and concurrent settlement attempts are rejected. If the audit write fails, the transaction rolls back the payout state change.
+- Added five backend integration tests for Owner-only access, successful settlement/audit, disallowed pending/company-commission entries, duplicate references, concurrent requests, and audit-failure rollback. Backend test job passed in Build #837.
+- Added an Owner Android action on the APPROVED payout filter. It tells the Owner to first complete the external UPI/bank transfer, then enter its UTR/reference; the app does not send money. PAID rows show the recorded reference and settlement timestamp.
+- CI confirms backend tests and Android compilation, not that a real transfer happened or that the UI has been exercised on a physical device. No real payout was initiated. Owner must verify the external bank/UPI transaction before recording it.
