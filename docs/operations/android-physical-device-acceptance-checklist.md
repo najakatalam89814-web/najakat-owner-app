@@ -208,3 +208,11 @@ These are Debug/Test APKs, not production-signed releases. Physical-device execu
 - The payout ledger schema permits `PAID` and has a `settled_at` field, and the Owner screen exposes a PAID filter, but the reviewed Owner route currently has no settlement/mark-paid endpoint. The reviewed Android screen has no settlement action. Therefore, the current code cannot record that an approved payout was actually transferred or capture a transfer reference.
 - This is a release gap, not an automatic payment failure: no bank/UPI payout integration is present in the reviewed flow. Do not mark entries PAID until an Owner-confirmed external transfer workflow with a reference, audit record, and duplicate/concurrency protection is implemented and tested.
 - No code change was made for this finding during review; no real transfer or payout was initiated.
+
+
+## Seller re-approval and session-storage review — 2026-12-22
+
+- Seller pickup-address or service-area changes reset the Seller profile to `PENDING`, clear prior approval metadata, deactivate the user account, and write an audit event in one SQLite transaction.
+- The Owner approval route updates the profile status and reactivates the account only when the Owner selects `APPROVED`; pending, rejected, and suspended accounts remain inactive. This confirms the re-approval path is present in the reviewed backend.
+- Android access tokens are stored encrypted with AES-GCM using an Android Keystore key; app backup is disabled in the manifest. Corrupt or unrestorable ciphertext is cleared and requires a fresh login.
+- These source reviews do not replace testing on physical Android devices. No Seller/Delivery account was activated and no production credential was created.
