@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { createHmac, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import rateLimit from "express-rate-limit";
 
@@ -212,6 +212,32 @@ function getParcelForRole(trackingId, auth) {
 }
 
 // Public tracking returns parcel progress only; it never exposes phone numbers or full addresses.
+// Secure customer tracking uses a 256-bit random token. Only its SHA-256 hash is stored.
+const publicTrackingTokenSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
+
+router.get("/track/token/:token", publicTrackingLimiter, (req, res) => {
+  const parsed = publicTrackingTokenSchema.safeParse(req.params.token);
+  if (!parsed.success) {
+    return res.status(HTTP_STATUS.NOT_FOUND).json({ success: false, message: "Parcel not found." });
+  }
+
+  const tokenHash = createHash("sha256").update(parsed.data).digest("hex");
+  const parcel = db.prepare(
+    "SELECT id, tracking_id, status, item_category, created_at, updated_at, delivered_at FROM parcels WHERE public_tracking_token_hash = ?",
+  ).get(tokenHash);
+
+  if (!parcel) {
+    return res.status(HTTP_STATUS.NOT_FOUND).json({ success: false, message: "Parcel not found." });
+  }
+
+  const events = db.prepare(
+    "SELECT event_type, created_at FROM parcel_events WHERE parcel_id = ? ORDER BY id ASC",
+  ).all(parcel.id);
+  delete parcel.id;
+
+  return res.status(HTTP_STATUS.OK).json({ success: true, parcel, events });
+});
+
 router.get("/track/:trackingId", publicTrackingLimiter, (req, res) => {
   const parsed = trackingSchema.safeParse(req.params.trackingId);
   if (!parsed.success) {
