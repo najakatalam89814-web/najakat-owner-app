@@ -82,6 +82,65 @@ test("parcel booking returns a one-time secure token and persists only its hash"
   assert.equal(JSON.stringify(publicBody).includes(tokenHash), false);
 });
 
+
+test("booking rejects unsupported parcel categories, areas, and malformed PIN codes", async () => {
+  const customer = db.prepare(
+    "INSERT INTO users (full_name, phone, role, is_active) VALUES (?, ?, 'CUSTOMER', 1)",
+  ).run("Booking Validation Customer", "9000000094");
+  const accessToken = jwt.sign(
+    { role: "CUSTOMER" },
+    process.env.JWT_SECRET,
+    {
+      subject: String(customer.lastInsertRowid),
+      expiresIn: "1h",
+      issuer: "najakat-express",
+      audience: "najakat-express-apps",
+      algorithm: "HS256",
+    },
+  );
+
+  const validBooking = {
+    senderName: "Sender Person",
+    senderPhone: "9000000095",
+    pickupAddress: "Ward 4 Kasba Main Road",
+    pickupArea: "KASBA",
+    pickupPincode: "854330",
+    receiverName: "Receiver Person",
+    receiverPhone: "9000000096",
+    deliveryAddress: "Ward 2 Amour Main Road",
+    deliveryArea: "AMOUR",
+    deliveryPincode: "854315",
+    itemCategory: "STATIONERY",
+    itemDescription: "Packed notebooks",
+    weightKg: 2,
+    paymentMethod: "CASH",
+  };
+
+  const invalidBookings = [
+    { ...validBooking, itemCategory: "MILK" },
+    { ...validBooking, pickupArea: "BAISI" },
+    { ...validBooking, pickupPincode: "85433A" },
+    { ...validBooking, deliveryPincode: "85431" },
+  ];
+
+  for (const booking of invalidBookings) {
+    const response = await fetch(`${baseUrl}/api/v1/bookings`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(booking),
+    });
+    assert.equal(response.status, 400);
+  }
+
+  const created = db.prepare(
+    "SELECT COUNT(*) AS count FROM parcels WHERE customer_id = ?",
+  ).get(customer.lastInsertRowid).count;
+  assert.equal(created, 0);
+});
+
 test.after(async () => {
   await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   closeDatabase();
