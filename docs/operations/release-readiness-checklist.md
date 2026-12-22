@@ -1,3 +1,16 @@
+## Current evidence — Build #843 and PR validation #844 (2026-12-22)
+
+- Build #843 (push run `51113582929`) validated branch source commit `82749858d7334b7bedfaf70a6247983f7819e7a5`. Backend syntax checks, the complete backend test suite, production-container build, four Android Debug/Test APK builds, manifest/checksum generation, and artifact upload all passed.
+- Matching PR validation Build #844 (run `51113597890`) also passed both backend-test and Android build jobs. This is PR validation only; PR #14 remains Draft and unmerged.
+- Build #843 artifact ID `17569959717`, ZIP size 10,217,319 bytes, SHA-256 `30f90604453fb8ab8d2e35b289f970c6528fc83f8d213c63802d800ea78d2b94`. The downloaded ZIP passed integrity testing, and all four APK checksum entries matched `SHA256SUMS.txt`.
+- Build #843 APK sizes and SHA-256:
+  - Customer: 2,712,538 bytes; `66ecdc91fd85379fbf0d1c029d21b173f772e717a8bd5c37541e2939c9546016`
+  - Delivery: 2,712,513 bytes; `4b6abc25cae112d038e04fd6f45ad46caa10c73731b676382fc92b523f32a961`
+  - Owner: 2,711,799 bytes; `f2219a51f9b885bb5070016220fe3f7716f85476ec444a28e5567ee4a9594254`
+  - Seller: 2,712,449 bytes; `979a6c2087fed6ada7219f7b38f8745b617731cc83de1dbae9f3e3d6547e3265`
+- Added concurrent duplicate-registration regression tests for Seller and Delivery, complementing the existing Customer race test. Each role must produce one successful registration and one HTTP 409 conflict for simultaneous submissions using the same phone number, with only one user/profile row created.
+- These are Debug/Test APKs, not production-signed releases. Physical-device acceptance, live service verification, and the production no-go gates remain outstanding. No production release or deployment was started.
+
 ## Verified Builds #736 and #737 — 2026-12-22
 
 - Build #736 (push run ID `50967449959`) and PR validation #737 (run ID `50967459372`) completed successfully on branch commit `139bb719923ed41d1ac7ed6a0d9ecaa2e7d310e2`.
