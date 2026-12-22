@@ -196,7 +196,9 @@ export function initializeDatabase() {
         CHECK (status IN ('PENDING', 'APPROVED', 'PAID', 'REVERSED')),
       reference_note TEXT,
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
-      settled_at TEXT
+      settled_at TEXT,
+      settlement_reference TEXT,
+      settled_by INTEGER REFERENCES users(id) ON DELETE SET NULL
     );
 
     CREATE TABLE IF NOT EXISTS audit_logs (
@@ -287,6 +289,19 @@ export function initializeDatabase() {
   }
   db.exec(
     "CREATE UNIQUE INDEX IF NOT EXISTS idx_parcels_public_tracking_token_hash ON parcels(public_tracking_token_hash) WHERE public_tracking_token_hash IS NOT NULL",
+  );
+
+  const payoutColumns = new Set(
+    db.prepare("PRAGMA table_info(payout_ledger)").all().map((column) => column.name),
+  );
+  if (!payoutColumns.has("settlement_reference")) {
+    db.exec("ALTER TABLE payout_ledger ADD COLUMN settlement_reference TEXT");
+  }
+  if (!payoutColumns.has("settled_by")) {
+    db.exec("ALTER TABLE payout_ledger ADD COLUMN settled_by INTEGER REFERENCES users(id) ON DELETE SET NULL");
+  }
+  db.exec(
+    "CREATE UNIQUE INDEX IF NOT EXISTS idx_payout_ledger_settlement_reference ON payout_ledger(settlement_reference) WHERE settlement_reference IS NOT NULL",
   );
 
   return db;
