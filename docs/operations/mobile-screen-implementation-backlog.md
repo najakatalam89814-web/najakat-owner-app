@@ -260,3 +260,11 @@ This section supersedes the older Help & Support statements above that said supp
 - The Owner Pricing & Commission Settings screen is implemented as a backend-backed screen: it loads `GET owner/pricing-tariff`, saves with `PUT owner/pricing-tariff`, and the quote-review flow calls the Owner pricing suggestion and quote endpoints. It still requires a configured HTTPS backend and a logged-in Owner.
 - Corrected the menu description that incorrectly implied the app's live backend connection was a future step. The revised wording states that the screen reads/saves rates through the HTTPS backend and is unavailable until that backend is configured.
 - This is a source-level copy/routing audit only. No production server has been configured and no physical-device acceptance is claimed. CI validation for the copy correction is pending.
+
+
+## Seller and Delivery registration form validation — 2026-12-22
+
+- Updated the Android Seller/Delivery registration form so Delivery applicants choose one of the three supported vehicle types from a fixed dropdown rather than typing an enum value.
+- Added client-side checks for a valid full name and, for Seller registration, a business/shop-or-home name and a minimum-length pickup address before the request is sent. Backend validation remains authoritative.
+- Existing Owner approval gate is unchanged: Seller and Delivery applications remain inactive and cannot log in until approved.
+- This is a form usability and early-validation improvement; the backend API schema and approval rules were not weakened. CI and physical-device verification are pending.
