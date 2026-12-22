@@ -1,3 +1,12 @@
+## Current evidence — Build #715 and PR validation #716 (2026-12-22)
+
+- Build #715 (push run `50961797721`) validated branch source commit `897caa15f8061b8436d73524fd4cd90d845ea21f`. Backend syntax checks, full backend tests, production-container build, four Android Debug/Test APK builds, manifest/checksum generation, and artifact upload all passed.
+- Build #716 (PR validation run `50961805125`) validated the same source branch head; both backend-test and Android build jobs completed successfully. This is PR validation only, not a merge into `main`.
+- Build #715 artifact ID `17506806740`, ZIP size 9,070,206 bytes, SHA-256 `6c2237648b8214f38b6777f4ae22ec058f1d8c1d0a2d31f9d0c386d4da4f294f`. Downloaded ZIP passed integrity testing; all four APK checksums matched `SHA256SUMS.txt`.
+- Build #715 APK SHA-256: Customer `f528fb3d339010f02448753b066b13c0ee61c2add1aec3046874ff731b52a2b5`; Delivery `005516f1b1850cf21507d21330d1d9aa2cdfb976617d62aa9b48056f604ba30b`; Owner `85bfdf86d28b39f01b0f6cfddc3041fca475f7e949e5ead2d35d5dca5046ec17`; Seller `c325432e9d3f29df8d92a5dec6bba20668b227cdaaf40e272124c58ebcae6aa2`.
+- Build #716 PR-validation artifact ID `17506098598`, ZIP size 9,070,190 bytes, SHA-256 `6a6a5272ad59957dd97011fb1f0c9155b42a8b9d00a39592966741e4a665962c`. Downloaded ZIP passed integrity testing; all four APK checksums matched.
+- Both artifacts are Debug/Test APKs, not production-signed releases. Physical-device acceptance and production no-go gates remain outstanding. PR #14 remains Draft, open, and unmerged.
+
 ## Current evidence — Build #713 and PR validation #714 (2026-12-22)
 
 - Build #713 (push run `50956681855`) validated branch source commit `8abea81b7efc6370718f08dd4655e724aede7bcf`. Backend Tests, Android build, manifest/checksum generation, and artifact upload all completed successfully.
