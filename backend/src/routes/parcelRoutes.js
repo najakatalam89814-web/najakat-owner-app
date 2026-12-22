@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { createHmac, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
+import rateLimit from "express-rate-limit";
 
 import { db } from "../config/database.js";
 import {
@@ -198,7 +199,7 @@ function getParcelForRole(trackingId, auth) {
 }
 
 // Public tracking returns parcel progress only; it never exposes phone numbers or full addresses.
-router.get("/track/:trackingId", (req, res) => {
+router.get("/track/:trackingId", publicTrackingLimiter, (req, res) => {
   const parsed = trackingSchema.safeParse(req.params.trackingId);
   if (!parsed.success) {
     return res.status(HTTP_STATUS.BAD_REQUEST).json({
