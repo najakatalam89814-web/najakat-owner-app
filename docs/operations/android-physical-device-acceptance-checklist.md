@@ -60,6 +60,10 @@ These are Debug/Test APKs, not production-signed releases. Physical-device execu
 
 - [ ] QR scanner opens on a supported device and handles camera permission denial gracefully.
 - [ ] Invalid or unrelated QR codes are rejected without crashing.
+- [ ] After a successful Customer parcel booking, the secure tracking token and its QR are both visible; the QR is not shown on unrelated screens.
+- [ ] The in-app secure Tracking QR scanner reads the booking token QR and opens the matching parcel status; malformed or revoked tokens are rejected safely.
+- [ ] Rotating a token displays the new token QR and the previous token no longer resolves; the NRK operational identifier remains unchanged.
+- [ ] Owner Hub scanning still accepts the existing NRK parcel QR and does not treat a secure customer token as an authenticated hub receipt.
 - [ ] Slow network, no network, server 4xx/5xx, and retry paths show understandable messages.
 - [ ] Repeated taps do not create duplicate bookings or duplicate payment actions.
 - [ ] App recovers after force-stop and restart without losing a valid session unexpectedly.
