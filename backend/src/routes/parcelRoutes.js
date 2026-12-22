@@ -157,8 +157,8 @@ router.post(
 
     const confirm = db.transaction(() => {
       const consumed = db.prepare(
-        "UPDATE delivery_otp_challenges SET consumed_at = datetime('now') WHERE parcel_id = ? AND consumed_at IS NULL AND expires_at > datetime('now') AND attempts < 5",
-      ).run(parcel.id);
+        "UPDATE delivery_otp_challenges SET consumed_at = datetime('now') WHERE parcel_id = ? AND otp_salt = ? AND otp_hash = ? AND consumed_at IS NULL AND expires_at > datetime('now') AND attempts < 5",
+      ).run(parcel.id, challenge.otp_salt, challenge.otp_hash);
       if (consumed.changes !== 1) return false;
       const updated = db.prepare(
         "UPDATE parcels SET status = ?, delivered_at = datetime('now'), delivery_otp_hash = NULL, updated_at = datetime('now') WHERE id = ? AND delivery_partner_id = ? AND status = ?",
