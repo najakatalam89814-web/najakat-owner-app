@@ -228,3 +228,11 @@ This section supersedes the older Help & Support statements above that said supp
 - Updated `backend/README.md` with the API contract and reiterated that this is not a live helpline or notification provider.
 - Commits: `be6de26` (API), `ce91ff7` (pagination tests), `2a8a6a6` (Android UI), `9cd3b10` (API documentation).
 - GitHub Actions Build #629 (PR run `50859452716`) is the validation run for the Android UI commit; backend and Android jobs were still running at the time of this note. Do not treat this follow-up as CI-verified until the final branch-head run passes both jobs and uploads the four Debug APKs.
+
+## Latest source and CI audit — 2026-12-22
+
+- Current PR #14 branch head at audit time: `93139248c21214c7b84b7468439d5cc8e1cc4467`; PR remains open, Draft, mergeable, and unmerged.
+- Build #652 push run `50862939592` and Build #653 pull-request run `50862951952` both completed successfully. Backend tests and all four Android Debug variants passed; both artifacts were downloaded, ZIP integrity checked, and all four APK checksums verified. Detailed checksums are recorded in `android-physical-device-acceptance-checklist.md`.
+- Rechecked `MainActivity.kt` routing. The Owner menu's operational screens for dashboard, parcel management, approvals, delivery partner directory, OTP issuance, pricing, payout review, hub management, packing review, activity log, and support cases route to dedicated screens. The Owner AI Manager item still falls through to the generic information screen; it is not an operational AI assistant and must not be described as one.
+- The Customer, Seller, and Delivery menu flows include authenticated server-backed booking/tracking/task/support/ledger screens as implemented in source. Seller Tutor remains written/offline, not voice AI. No live WhatsApp/SMS/helpline provider is connected.
+- This source review and successful CI do not constitute physical-device acceptance, live-backend integration testing, production signing, or launch approval. Keep PR #14 Draft and do not merge or publish without explicit Owner authorization.
