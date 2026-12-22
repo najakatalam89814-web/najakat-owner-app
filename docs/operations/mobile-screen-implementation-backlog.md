@@ -236,3 +236,17 @@ This section supersedes the older Help & Support statements above that said supp
 - Rechecked `MainActivity.kt` routing. The Owner menu's operational screens for dashboard, parcel management, approvals, delivery partner directory, OTP issuance, pricing, payout review, hub management, packing review, activity log, and support cases route to dedicated screens. The Owner AI Manager item still falls through to the generic information screen; it is not an operational AI assistant and must not be described as one.
 - The Customer, Seller, and Delivery menu flows include authenticated server-backed booking/tracking/task/support/ledger screens as implemented in source. Seller Tutor remains written/offline, not voice AI. No live WhatsApp/SMS/helpline provider is connected.
 - This source review and successful CI do not constitute physical-device acceptance, live-backend integration testing, production signing, or launch approval. Keep PR #14 Draft and do not merge or publish without explicit Owner authorization.
+
+
+## Seller Tutor Hindi/Urdu voice playback — 2026-12-22
+
+- Commit `d6390def90116911aebc71fb68b9f347bc4c5a46` upgrades the Seller Tutor from written-only lessons to six bilingual Hindi/Urdu lessons, with per-language phone Text-to-Speech controls and a stop button.
+- The lesson text remains available to read offline. Speech uses the Android device's installed TTS engine and language data; Urdu/Hindi voice availability varies by device and must be checked on physical phones. This is not an AI tutor and does not provide generated conversational coaching.
+- GitHub Actions Build #665 (run `50944632238`) and Build #666 (run `50944641117`) both completed successfully for branch head `d6390def90116911aebc71fb68b9f347bc4c5a46`; backend-test and Android build jobs passed in both runs.
+- Build #666 artifact manifest records PR validation merge commit `9ae608a8b13b1ad715fb7c8fcc578c3ba7ce1a39`, whose message confirms it merges the above PR head into the base branch. This is CI validation only; PR #14 remains Draft and unmerged.
+- Build #666 artifact `Najakat-Express-Test-APKs` (ID `17498783829`, ZIP size 9,069,084 bytes) was downloaded. ZIP integrity passed and all four APK SHA-256 entries matched `SHA256SUMS.txt`:
+  - Customer: 2,421,983 bytes; SHA-256 `fa5d1197417b4d929d340292add40f600492b7d8eedfbea639c48429f68d078a`
+  - Delivery: 2,422,047 bytes; SHA-256 `1e09da05516ef76f9e353a2f24b0e501586c44f32389896016397d3f464e0982`
+  - Owner: 2,421,883 bytes; SHA-256 `1a9a4ba8a0e01caf40b6105593108a91f554b9afa03368a680cdde0d2a149e36`
+  - Seller: 2,422,022 bytes; SHA-256 `1bcd68ef76a36e08c8eaa9f08e1ca2b5eb1c95add0d7666809bfebdb467fdfec`
+- ZIP SHA-256: `ecb3d43fb15725b7244ef3c80509baf395aa1ed829771dda55e61a52ea273d42`. These are Debug/Test APKs, not production-signed releases. Physical-device testing of language voice data and playback lifecycle is still required.
