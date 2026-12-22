@@ -18,7 +18,7 @@ The four app identities are Android product flavors in one Android module. They 
 
 Workflow: `.github/workflows/android-release.yml`
 
-It can be started manually from GitHub Actions or by pushing a version tag matching `v*`. It first runs backend syntax checks and the complete backend test suite, then builds all four Release APKs and all four Play Store AAB bundles. It verifies artifact counts and writes SHA-256 checksums. It uploads a signed release-candidate artifact; it does not automatically publish to Google Play or deploy the backend.
+It can be started only manually from GitHub Actions. Automatic version-tag triggers are intentionally disabled so an unreviewed tag cannot start a workflow that has access to the Android signing secrets. The operator must enter both `version_code` and `version_name` explicitly. The workflow first runs backend syntax checks and the complete backend test suite, then builds all four Release APKs and all four Play Store AAB bundles. It verifies artifact counts and signatures and writes SHA-256 checksums. It uploads a signed release-candidate artifact; it does not automatically publish to Google Play or deploy the backend.
 
 The workflow deliberately fails closed unless the production API URL and all Android upload-signing secrets are configured.
 
@@ -41,8 +41,8 @@ Create the upload keystore offline on a trusted computer and keep an encrypted o
 
 1. Confirm the production backend and database are deployed and healthy.
 2. Configure the variable and four secrets above.
-3. Confirm the release versionCode is greater than the last uploaded Play Store versionCode.
-4. Open GitHub Actions -> NAJAKAT EXPRESS Production Android Release -> Run workflow, or push a reviewed tag such as `v1.0.0`.
+3. Confirm the release versionCode is greater than the last uploaded Play Store versionCode and record the intended version name.
+4. Open GitHub Actions -> NAJAKAT EXPRESS Production Android Release -> Run workflow. Enter both version inputs explicitly; automatic tag-triggered releases are disabled.
 5. Download the artifact named `NAJAKAT-EXPRESS-SIGNED-RELEASE-...`.
 6. Verify `SHA256SUMS.txt`, install each APK on test devices, and test all role workflows against the production-like environment before public distribution.
 7. Upload the matching AABs to Google Play internal testing first. Do not start public rollout until the release gate below is signed off.
