@@ -1,14 +1,14 @@
 # NAJAKAT EXPRESS — Physical Android Device Acceptance Checklist
 
 Status: pending physical-device execution. CI build success is not device acceptance.
-Current recommended test artifact: Build #687, GitHub Actions PR run `50951509534`, PR branch head `1e27f8aa3e6888f249feb10adfdef59a8c09f93d`.
-Artifact: `Najakat-Express-Test-APKs` (artifact ID `17503160250`, 9,070,174 bytes) — Debug/Test builds only; ZIP SHA-256 `03cd0a34f56ad80937ce47e09ce9b46682f8c1f5553402d851dfffc35ce08864`. Manifest records PR validation merge commit `f4fea75887161d8b0e7adaf754cbcb71768555da`; this is a CI validation ref, not a merge of PR #14 into `main`.
+Current recommended test artifact: Build #698, GitHub Actions push run `50954233997`, source commit `34b08c215972c9972c790564c99c96b6227636e0`.
+Artifact: `Najakat-Express-Test-APKs` (artifact ID `17504185298`, 9,070,177 bytes) — Debug/Test builds only; ZIP SHA-256 `b698bc7a079520bedbeacfbc20ddd47ddfe880128fa3c635b36123317f0b7200`.
 
-Build #687 APK sizes and SHA-256 values (downloaded ZIP integrity, GitHub artifact digest, and all four APK checksums verified):
-- Customer: 2,422,273 bytes; `9c831437a843edf0a2fa16fae46c0f10e8bf19b140913673d0d35964553421a5`
-- Delivery: 2,422,307 bytes; `d55df17c56d0443be6644e14c28ae0ff02fb772f3eff80ee5ae8efd1089bb7f9`
-- Owner: 2,422,078 bytes; `24bf76ce6c1314cdf43fc3ea6d0a4190f0933d0565bd9e3de8efd54bad05ea83`
-- Seller: 2,422,271 bytes; `1a89dba85c34d72c960adad6d995b0d3ef75e6ccde88f150dea48a12f6f9aefc`
+Build #698 APK sizes and SHA-256 values (downloaded ZIP integrity and all four APK checksums verified):
+- Customer: 2,422,273 bytes; `f9a12ccaabda2550f545b67c84e3a127ce87dc0b49988dd2eb80596ae0bddaf9`
+- Delivery: 2,422,306 bytes; `5362648279af1322b16c201f27ffff69412a92594c3f599a8487d79ecd6c954a`
+- Owner: 2,422,080 bytes; `06b326477676206c307383a687ec83e0ccee412485b140af6f3a6ccfc1cc4cad`
+- Seller: 2,422,273 bytes; `653de14d4ec5dc11e9970eec36328dcc75358794b81f60f0b894108157abbbdb`
 
 Physical-device execution remains pending; updating this reference does not mark any test as passed.
 

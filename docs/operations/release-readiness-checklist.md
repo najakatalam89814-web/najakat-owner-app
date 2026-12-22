@@ -5,6 +5,14 @@ Scope: parcel-only launch; Owner, Customer, Seller, and Delivery Android apps.
 Current branch: `work/owner-delivery-finance-operations`
 Evidence source commit: `7196ca624a41a8915aee87d3822f1a12c46db0af`
 
+## Current evidence — Build #698 (2026-12-22)
+
+- Build #698 (push run `50954233997`) validated source commit `34b08c215972c9972c790564c99c96b6227636e0`. Backend-test and Android build jobs both completed successfully.
+- Backend syntax checks, complete backend test suite, and production-container image build passed. Android built all four Owner, Customer, Seller, and Delivery Debug/Test APKs.
+- Artifact ID `17504185298`, ZIP size 9,070,177 bytes, GitHub SHA-256 `b698bc7a079520bedbeacfbc20ddd47ddfe880128fa3c635b36123317f0b7200`. Downloaded archive passed ZIP integrity; all four APK checksum entries matched `SHA256SUMS.txt`; all four files were identified as Android APK packages. APK sizes: Customer 2,422,273 bytes; Delivery 2,422,306 bytes; Owner 2,422,080 bytes; Seller 2,422,273 bytes.
+- APK SHA-256: Customer `f9a12ccaabda2550f545b67c84e3a127ce87dc0b49988dd2eb80596ae0bddaf9`; Delivery `5362648279af1322b16c201f27ffff69412a92594c3f599a8487d79ecd6c954a`; Owner `06b326477676206c307383a687ec83e0ccee412485b140af6f3a6ccfc1cc4cad`; Seller `653de14d4ec5dc11e9970eec36328dcc75358794b81f60f0b894108157abbbdb`.
+- Artifact manifest identifies Debug/Test APKs, not production-signed releases. Physical-device acceptance and production no-go gates remain outstanding. PR #14 remains Draft and unmerged.
+
 ## Current evidence — Build #696 (2026-12-22)
 
 - Build #696 (push run `50953848750`) validated source commit `7196ca624a41a8915aee87d3822f1a12c46db0af`. Both backend-test and Android build jobs completed successfully.
