@@ -22,6 +22,9 @@ function createUser(name, phone, role) {
 
 const customerId = createUser("Role Test Customer", "9120000101", "CUSTOMER");
 const sellerId = createUser("Role Test Seller", "9120000102", "SELLER");
+db.prepare(
+  "INSERT INTO seller_profiles (user_id, business_name, pickup_address, service_area, approval_status, approved_at) VALUES (?, 'Approved Test Seller', ?, 'Kasba, Purnia', 'APPROVED', datetime('now'))",
+).run(sellerId, "Ward 4, Kasba, Purnia, Bihar");
 const deliveryId = createUser("Role Test Delivery", "9120000103", "DELIVERY");
 const ownerId = createUser("Role Test Owner", "9120000104", "OWNER");
 
