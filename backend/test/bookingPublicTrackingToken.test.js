@@ -63,7 +63,7 @@ test("parcel booking returns a one-time secure token and persists only its hash"
   assert.equal(response.status, 201);
   const body = await response.json();
   assert.equal(body.success, true);
-  assert.match(body.trackingId, /^NRK-\\d{4}-\\d{6}$/);
+  assert.match(body.trackingId, /^NRK-\d{4}-\d{6}$/);
   assert.match(body.publicTrackingToken, /^[A-Za-z0-9_-]{43}$/);
 
   const tokenHash = createHash("sha256").update(body.publicTrackingToken).digest("hex");
