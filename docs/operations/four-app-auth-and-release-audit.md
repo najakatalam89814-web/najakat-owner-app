@@ -1,8 +1,8 @@
 # Four-App Identity, Authentication, and Release Audit
 
-Audit date: 2026-12-20
+Audit date: 2026-12-22
 Audited branch: `work/owner-delivery-finance-operations`
-Audited commit: `6ac4cd774cc36169d9b10307c060c97c69f2b863`
+Audited branch head at review: `3eabe0f3b70e6080384d3809880e9227552da05a`
 
 ## Verified implementation
 
@@ -34,7 +34,7 @@ The Android app now stores its access token encrypted using AES/GCM with a key h
 
 1. **Debug, not production release:** CI currently builds Debug APKs. It does not build or sign production Release APKs.
 2. **Shared Android source:** all four packages share one activity/source tree. Role-specific menus exist, but these are not four separately maintained Android projects.
-3. **Some screens are informational placeholders:** the home screen explicitly tells users that some menu items only show information and are not fully active. These must be implemented or clearly disabled before launch.
+3. **Owner AI Manager is not implemented:** `showDetail()` routes the Owner AI Manager menu to the generic informational screen, which explicitly says the menu is not active in the test build. No AI provider, owner voice command flow, confirmation workflow, AI action audit integration, or escalation workflow is connected. Do not present this menu as a working AI assistant. It must be implemented and security-tested, or clearly disabled/removed from launch navigation before production. The home screen also warns that informational-only menus are not fully active.
 4. **Session lifecycle:** encrypted local session restore is implemented, but server-side token expiry/revocation, invalidated Keystore key recovery, and broader session lifecycle need review.
 5. **Backend URL configuration:** the Gradle property defaults to an empty API URL. CI injects the Render test URL for Debug builds. A verified production HTTPS endpoint and release configuration are not yet established.
 6. **No production credentials or signing keys:** do not add secrets to source control. Production signing must use protected CI secrets and a controlled release process.
@@ -43,12 +43,11 @@ The Android app now stores its access token encrypted using AES/GCM with a key h
 
 ## Latest CI verification
 
-GitHub Actions run [50651149296](https://github.com/najakatalam89814-web/najakat-owner-app/actions/runs/50651149296), for commit `6ac4cd774cc36169d9b10307c060c97c69f2b863`, completed successfully:
-- Backend dependency install, JavaScript syntax check, backend tests, and production container build: success.
-- Four Android Debug APK builds and artifact upload: success.
-- Artifact: `Najakat-Express-Test-APKs` (four Debug APKs; artifact ID `17376636026`, 3,563,541 bytes, expires 2027-03-20).
-- Downloaded ZIP contents were verified to include `app-owner-debug.apk`, `app-customer-debug.apk`, `app-seller-debug.apk`, and `app-delivery-debug.apk`.
-- Backend OTP coverage includes expiry, five-attempt lockout, Owner reissue, assigned-partner confirmation, and single-use replay rejection.
+- Build #843 (push run `51113582929`) validated source commit `82749858d7334b7bedfaf70a6247983f7819e7a5`; backend syntax, complete backend tests, production-container build, all four Debug APK builds, checksum generation, and artifact upload passed.
+- PR validation #844 (run `51113597890`) passed both backend-test and Android build jobs for the same source commit. PR #14 remains Draft and unmerged.
+- Build #843 artifact ID `17569959717`, ZIP size 10,217,319 bytes, SHA-256 `30f90604453fb8ab8d2e35b289f970c6528fc83f8d213c63802d800ea78d2b94`. The downloaded ZIP passed integrity testing and all four APK checksum entries matched `SHA256SUMS.txt`.
+- Added concurrent duplicate-registration integration tests for Customer, Seller, and Delivery: each role must create one account/profile and return one `201` plus one `409` under simultaneous same-phone registration.
+- Build #845 (run `51115155975`) is validating the documentation update at commit `3eabe0f3b70e6080384d3809880e9227552da05a`; it was still running at the time of this audit update.
 
 ## Release gate
 
