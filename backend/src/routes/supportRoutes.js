@@ -79,16 +79,22 @@ router.post("/", requireAuth, (req, res) => {
   }
 
   const caseNumber = `SUP-${new Date().getUTCFullYear()}-${Date.now()}-${randomBytes(3).toString("hex").toUpperCase()}`;
-  const insert = db.prepare(`
-    INSERT INTO support_cases (case_number, user_id, parcel_id, category, title, description)
-    VALUES (?, ?, ?, ?, ?, ?)
-  `).run(caseNumber, req.auth.userId, parcelId, parsed.data.category, parsed.data.title, parsed.data.description);
+  const createCase = db.transaction(() => {
+    const insert = db.prepare(`
+      INSERT INTO support_cases (case_number, user_id, parcel_id, category, title, description)
+      VALUES (?, ?, ?, ?, ?, ?)
+    `).run(caseNumber, req.auth.userId, parcelId, parsed.data.category, parsed.data.title, parsed.data.description);
 
-  const row = db.prepare(`${selectCases} WHERE c.id = ?`).get(Number(insert.lastInsertRowid));
-  db.prepare(`
-    INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details_json, ip_address)
-    VALUES (?, 'SUPPORT_CASE_CREATED', 'SUPPORT_CASE', ?, ?, ?)
-  `).run(req.auth.userId, caseNumber, JSON.stringify({ category: parsed.data.category }), req.ip || null);
+    db.prepare(`
+      INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details_json, ip_address)
+      VALUES (?, 'SUPPORT_CASE_CREATED', 'SUPPORT_CASE', ?, ?, ?)
+    `).run(req.auth.userId, caseNumber, JSON.stringify({ category: parsed.data.category }), req.ip || null);
+
+    return Number(insert.lastInsertRowid);
+  });
+
+  const caseId = createCase();
+  const row = db.prepare(`${selectCases} WHERE c.id = ?`).get(caseId);
 
   return res.status(HTTP_STATUS.CREATED).json({
     success: true,
@@ -165,30 +171,34 @@ router.patch(
       });
     }
 
-    db.prepare(`
-      UPDATE support_cases
-      SET status = ?,
-          owner_note = CASE WHEN ? THEN ? ELSE owner_note END,
-          reviewed_by = ?, reviewed_at = datetime('now'),
-          updated_at = datetime('now')
-      WHERE id = ?
-    `).run(
-      parsed.data.status,
-      parsed.data.ownerNote !== undefined ? 1 : 0,
-      parsed.data.ownerNote ?? null,
-      req.auth.userId,
-      id.data,
-    );
+    const updateCase = db.transaction(() => {
+      db.prepare(`
+        UPDATE support_cases
+        SET status = ?,
+            owner_note = CASE WHEN ? THEN ? ELSE owner_note END,
+            reviewed_by = ?, reviewed_at = datetime('now'),
+            updated_at = datetime('now')
+        WHERE id = ?
+      `).run(
+        parsed.data.status,
+        parsed.data.ownerNote !== undefined ? 1 : 0,
+        parsed.data.ownerNote ?? null,
+        req.auth.userId,
+        id.data,
+      );
 
-    db.prepare(`
-      INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details_json, ip_address)
-      VALUES (?, 'SUPPORT_CASE_UPDATED', 'SUPPORT_CASE', ?, ?, ?)
-    `).run(
-      req.auth.userId,
-      existing.case_number,
-      JSON.stringify({ status: parsed.data.status, ownerNoteProvided: parsed.data.ownerNote !== undefined }),
-      req.ip || null,
-    );
+      db.prepare(`
+        INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details_json, ip_address)
+        VALUES (?, 'SUPPORT_CASE_UPDATED', 'SUPPORT_CASE', ?, ?, ?)
+      `).run(
+        req.auth.userId,
+        existing.case_number,
+        JSON.stringify({ status: parsed.data.status, ownerNoteProvided: parsed.data.ownerNote !== undefined }),
+        req.ip || null,
+      );
+    });
+
+    updateCase();
 
     const row = db.prepare(`${selectCases} WHERE c.id = ?`).get(id.data);
     return res.status(HTTP_STATUS.OK).json({
