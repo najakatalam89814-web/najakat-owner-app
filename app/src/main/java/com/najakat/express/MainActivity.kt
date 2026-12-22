@@ -133,11 +133,6 @@ class MainActivity : Activity() {
 
             "seller" -> listOf(
                 MenuItem(
-                    "Seller Registration",
-                    "दुकान या घर से रजिस्ट्रेशन।",
-                    "Seller अपनी दुकान या घर का पता दर्ज कर सकता है। रजिस्ट्रेशन Owner की जाँच और मंजूरी के बाद सक्रिय होगा।"
-                ),
-                MenuItem(
                     "Pickup Address",
                     "अपना Pickup पता दर्ज करें।",
                     "पार्सल लेने के लिए सही पता और संपर्क जानकारी दर्ज करें।"
