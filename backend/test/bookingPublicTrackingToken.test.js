@@ -1,0 +1,89 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import jwt from "jsonwebtoken";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const testDirectory = mkdtempSync(join(tmpdir(), "najakat-booking-token-"));
+process.env.NODE_ENV = "test";
+process.env.DATABASE_PATH = join(testDirectory, "booking.sqlite");
+process.env.JWT_SECRET = "test-booking-token-secret-at-least-32-bytes";
+
+const { db, initializeDatabase, closeDatabase } = await import("../src/config/database.js");
+const { default: app } = await import("../src/server.js");
+initializeDatabase();
+
+const server = app.listen(0);
+await new Promise((resolve) => server.once("listening", resolve));
+const baseUrl = `http://127.0.0.1:${server.address().port}`;
+
+test("parcel booking returns a one-time secure token and persists only its hash", async () => {
+  const customer = db.prepare(
+    "INSERT INTO users (full_name, phone, role, is_active) VALUES (?, ?, 'CUSTOMER', 1)",
+  ).run("Booking Token Customer", "9000000091");
+
+  const accessToken = jwt.sign(
+    { role: "CUSTOMER" },
+    process.env.JWT_SECRET,
+    {
+      subject: String(customer.lastInsertRowid),
+      expiresIn: "1h",
+      issuer: "najakat-express",
+      audience: "najakat-express-apps",
+      algorithm: "HS256",
+    },
+  );
+
+  const response = await fetch(`${baseUrl}/api/v1/bookings`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      senderName: "Sender Person",
+      senderPhone: "9000000092",
+      pickupAddress: "Ward 4 Kasba Main Road",
+      pickupArea: "KASBA",
+      pickupPincode: "854330",
+      receiverName: "Receiver Person",
+      receiverPhone: "9000000093",
+      deliveryAddress: "Ward 2 Amour Main Road",
+      deliveryArea: "AMOUR",
+      deliveryPincode: "854315",
+      itemCategory: "STATIONERY",
+      itemDescription: "Packed notebooks",
+      weightKg: 2,
+      paymentMethod: "CASH",
+    }),
+  });
+
+  assert.equal(response.status, 201);
+  const body = await response.json();
+  assert.equal(body.success, true);
+  assert.match(body.trackingId, /^NRK-\\d{4}-\\d{6}$/);
+  assert.match(body.publicTrackingToken, /^[A-Za-z0-9_-]{43}$/);
+
+  const tokenHash = createHash("sha256").update(body.publicTrackingToken).digest("hex");
+  const stored = db.prepare(
+    "SELECT public_tracking_token_hash FROM parcels WHERE tracking_id = ?",
+  ).get(body.trackingId);
+  assert.equal(stored.public_tracking_token_hash, tokenHash);
+  assert.notEqual(stored.public_tracking_token_hash, body.publicTrackingToken);
+
+  const publicLookup = await fetch(
+    `${baseUrl}/api/v1/parcels/track/token/${body.publicTrackingToken}`,
+  );
+  assert.equal(publicLookup.status, 200);
+  const publicBody = await publicLookup.json();
+  assert.equal(publicBody.parcel.tracking_id, body.trackingId);
+  assert.equal(JSON.stringify(publicBody).includes(tokenHash), false);
+});
+
+test.after(async () => {
+  await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+  closeDatabase();
+  rmSync(testDirectory, { recursive: true, force: true });
+});
