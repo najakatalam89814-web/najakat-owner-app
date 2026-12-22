@@ -221,6 +221,68 @@ test("support case listing paginates records and returns accurate totals", async
   assert.equal(invalidOffset.status, 400);
 });
 
+
+test("support case creation rolls back when its audit record cannot be written", async () => {
+  const before = db.prepare("SELECT COUNT(*) AS count FROM support_cases").get().count;
+  db.exec(`
+    CREATE TRIGGER fail_support_case_created_audit
+    BEFORE INSERT ON audit_logs
+    WHEN NEW.action = 'SUPPORT_CASE_CREATED'
+    BEGIN
+      SELECT RAISE(ABORT, 'forced support audit failure');
+    END;
+  `);
+  try {
+    const response = await fetch(`${baseUrl}/api/v1/support`, {
+      method: "POST",
+      headers: { ...auth(customerId, "CUSTOMER"), "Content-Type": "application/json" },
+      body: JSON.stringify({
+        category: "OTHER",
+        title: "Atomic create check",
+        description: "The case must not remain when its audit insert fails.",
+      }),
+    });
+    assert.equal(response.status, 500);
+    assert.equal(db.prepare("SELECT COUNT(*) AS count FROM support_cases").get().count, before);
+  } finally {
+    db.exec("DROP TRIGGER IF EXISTS fail_support_case_created_audit");
+  }
+});
+
+test("support case update rolls back when its audit record cannot be written", async () => {
+  const create = await fetch(`${baseUrl}/api/v1/support`, {
+    method: "POST",
+    headers: { ...auth(customerId, "CUSTOMER"), "Content-Type": "application/json" },
+    body: JSON.stringify({
+      category: "OTHER",
+      title: "Atomic update check",
+      description: "The case status must remain unchanged if audit fails.",
+    }),
+  });
+  assert.equal(create.status, 201);
+  const created = await create.json();
+  db.exec(`
+    CREATE TRIGGER fail_support_case_updated_audit
+    BEFORE INSERT ON audit_logs
+    WHEN NEW.action = 'SUPPORT_CASE_UPDATED'
+    BEGIN
+      SELECT RAISE(ABORT, 'forced support update audit failure');
+    END;
+  `);
+  try {
+    const response = await fetch(`${baseUrl}/api/v1/support/${created.supportCase.id}`, {
+      method: "PATCH",
+      headers: { ...auth(ownerId, "OWNER"), "Content-Type": "application/json" },
+      body: JSON.stringify({ status: "RESOLVED" }),
+    });
+    assert.equal(response.status, 500);
+    const row = db.prepare("SELECT status FROM support_cases WHERE id = ?").get(created.supportCase.id);
+    assert.equal(row.status, "OPEN");
+  } finally {
+    db.exec("DROP TRIGGER IF EXISTS fail_support_case_updated_audit");
+  }
+});
+
 test.after(async () => {
   await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   closeDatabase();
