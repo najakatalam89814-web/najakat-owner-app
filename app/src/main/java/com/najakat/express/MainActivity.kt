@@ -3427,6 +3427,50 @@ class MainActivity : Activity() {
             }
         }
         page.addView(trackButton, itemParams())
+
+        val canIssueSecureToken = BuildConfig.APP_ROLE.lowercase() in setOf("owner", "customer", "seller")
+        val secureTokenButton = Button(this).apply {
+            text = "नया सुरक्षित Tracking Token जारी करें"
+            setTextColor(white)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
+            isEnabled = canIssueSecureToken && !accessToken.isNullOrBlank() && ApiClient.isConfigured()
+            setOnClickListener {
+                val trackingId = trackingInput.text.toString().trim().uppercase()
+                if (!trackingId.matches(Regex("^NRK-\\d{4}-\\d{6}$"))) {
+                    resultText.text = "सुरक्षित Token जारी करने के लिए पहले सही NRK Tracking ID दर्ज करें।"
+                    return@setOnClickListener
+                }
+                android.app.AlertDialog.Builder(this@MainActivity)
+                    .setTitle("नया सुरक्षित Token जारी करें?")
+                    .setMessage("इस पार्सल का पुराना Public Tracking Token बंद हो जाएगा। नया Token केवल एक बार दिखेगा। क्या आप जारी रखना चाहते हैं?")
+                    .setNegativeButton("रद्द करें", null)
+                    .setPositiveButton("जारी करें") { _, _ ->
+                        secureTokenButton.isEnabled = false
+                        resultText.text = "सुरक्षित Tracking Token जारी किया जा रहा है..."
+                        ApiClient.request(
+                            "parcels/$trackingId/tracking-token",
+                            method = "POST",
+                            accessToken = accessToken
+                        ) { response ->
+                            secureTokenButton.isEnabled = true
+                            resultText.text = response.fold(
+                                onSuccess = { json ->
+                                    val token = json.optString("publicTrackingToken")
+                                    if (token.isBlank()) {
+                                        "सर्वर ने सुरक्षित Token नहीं लौटाया।"
+                                    } else {
+                                        "नया सुरक्षित Tracking Token (इसे सुरक्षित रखें):\\n$token\\n\\nयह Token दोबारा नहीं दिखेगा। इसे कॉपी करके सुरक्षित रखें। पुराना Token अब काम नहीं करेगा।"
+                                    }
+                                },
+                                onFailure = { error -> error.message ?: "सुरक्षित Token जारी नहीं हो सका।" }
+                            )
+                            resultText.setTextIsSelectable(true)
+                        }
+                    }
+                    .show()
+            }
+        }
+        if (canIssueSecureToken) page.addView(secureTokenButton, itemParams())
         page.addView(resultText, itemParams())
         val backButton = Button(this).apply {
             text = "मुख्य पेज पर वापस जाएँ"
