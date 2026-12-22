@@ -275,3 +275,12 @@ This section supersedes the older Help & Support statements above that said supp
 - Removed the redundant “Seller Registration” informational item from the authenticated Seller home menu. New Seller applications remain available from the Seller app's logged-out registration flow and continue to require Owner approval.
 - This prevents an already signed-in Seller from opening a menu item that only displayed a generic information page and did not perform registration.
 - CI and physical-device verification are pending.
+
+## Owner AI Manager route audit — 2026-12-22
+
+- Rechecked `MainActivity.kt` at source commit `f3c27f8bcd03ed9e30a35a9f4178254b8fee2d13` (the source file blob is `6068ad587443fb73b975a11a824d6f182b212567`). The Owner AI Manager menu item is not handled by a dedicated route and falls through to the generic informational detail screen.
+- No Owner voice assistant, AI action execution, confirmation-gated AI action service, or AI conversation/action audit workflow is connected. Keep this item clearly marked as informational and Owner-only; do not claim it is functional.
+- Owner Activity Log, dashboard, parcel management, approvals, delivery partners, delivery OTP, payout review, pricing, hub management, and packing review each route to dedicated/shared screen functions. This source-level routing audit does not prove end-to-end backend or physical-device acceptance.
+- Customer/Seller/Delivery support and Seller Tutor limitations remain as documented above. Continue to keep production release blocked until real-device and provider acceptance checks are completed.
+- Build #700 push run `50954587811` and matching PR validation Build #701 `50954595586` both completed successfully, including backend-test and four-variant Android build jobs. Build #700 artifact ID `17504052526` was downloaded and ZIP/APK checksum-verified. These are Debug/Test builds only.
+
