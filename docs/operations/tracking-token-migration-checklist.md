@@ -8,10 +8,10 @@ Reviewed branch: `work/owner-delivery-finance-operations`
 
 The current Android source was reviewed directly:
 
-- Customer tracking screen accepts only `NRK-YYYY-XXXXXX` and calls the unauthenticated `GET /api/v1/parcels/track/:trackingId` endpoint.
-- Booking success currently displays the NRK tracking ID only; it does not receive or display a public token or shareable URL.
-- The Owner Hub QR scanner accepts a raw NRK value, validates the NRK format, then calls the authenticated `GET /api/v1/parcels/:trackingId` route.
-- The reviewed Android source contains an Owner Hub QR scanner, but no QR-code generation or customer share-link implementation was found in that source.
+- Customer tracking accepts either a legacy `NRK-YYYY-XXXXXX` ID or a 43-character secure public token. NRK uses the legacy public endpoint; secure tokens use `GET /api/v1/parcels/track/token/:token`.
+- Successful parcel booking displays the one-time secure token and generates a QR containing that token. Token rotation also displays a QR for the replacement token.
+- The Customer-facing secure Tracking QR scanner reads the token and looks up the parcel. The Owner Hub scanner remains a separate operational flow that accepts raw NRK IDs and calls the authenticated parcel endpoint.
+- The QR payload is the raw bearer token, not an HTTPS URL. Generic camera apps do not open a browser tracking page; scanning currently requires the NAJAKAT EXPRESS app.
 - NRK is also used by Seller packing, Owner hub operations, delivery workflows, and parcel history. It remains the operational reference and must not be replaced.
 
 Relevant source at review time:
@@ -72,22 +72,23 @@ Relevant source at review time:
 
 ## Implementation status — 2026-12-22
 
-The secure-token foundation is now implemented on the working branch:
+The secure-token foundation and app-readable QR generation/scanning are implemented on the working branch:
 
 - `backend/src/config/database.js` adds nullable `public_tracking_token_hash` and a partial unique index without changing existing NRK values.
 - New bookings generate a 32-byte random URL-safe token, store only its SHA-256 hash, and return the plaintext token once in the authenticated booking response.
 - `GET /api/v1/parcels/track/token/:token` hashes the supplied token for indexed lookup and returns only status/category/timestamps and event type/timestamps. Phone numbers, addresses, descriptions, and internal event locations are excluded.
 - `POST /api/v1/parcels/:trackingId/tracking-token` allows the Owner or the parcel's authenticated Customer/Seller to issue a new token. It rotates the old token, stores only the hash, and writes an audit entry. The plaintext is returned once.
-- The Customer Tracking screen accepts either the legacy NRK ID or the 43-character secure token. Customer/Seller/Owner users with an authenticated session can explicitly request token rotation; the app warns that the previous token will stop working and shows the new token once.
+- The Customer Tracking screen accepts either the legacy NRK ID or the 43-character secure token. Booking success displays the token and its QR. Customer/Seller/Owner users with an authenticated session can explicitly request token rotation; the app warns that the previous token will stop working and shows the replacement token and QR once.
+- Build #797 (push run `50979690170`, source commit `7585e97c49e5a4718160f96bc4fd731069e4d89a`) passed backend tests and all four Android Debug/Test builds with QR generation and scanner integration. Build #798 PR validation also passed. CI does not replace physical camera/device acceptance.
 - Regression tests cover token storage, privacy-safe responses, malformed/unknown token handling, authentication, ownership checks, token rotation, and invalidation of the previous token.
 - The legacy public NRK endpoint remains available for transition and backward compatibility. It now returns only event type and timestamps, but sequential NRK identifiers are still guessable; rate limiting is not a substitute for secret tokens. Do not treat this as fully resolved until a transition/sunset policy is approved and implemented.
-- Owner Hub QR scanning continues to use authenticated NRK lookup. Customer-facing QR generation, shareable HTTPS URL/deep-link generation, existing-record token backfill, and a physical-device acceptance test remain outstanding.
+- Owner Hub QR scanning continues to use authenticated NRK lookup. Shareable HTTPS URL/deep-link generation, existing-record token backfill, and physical-device acceptance remain outstanding.
 
-Build #771 (PR validation run `50977784688`) passed backend tests, backend container build, and all four Android Debug APK builds for the preceding secure-token implementation. The artifact is Debug/Test only. The newer Customer Tracking token-rotation UI change is awaiting its own CI result.
+Build #797 (push run `50979690170`) and Build #798 (PR validation run `50979699969`) passed backend tests, backend container build, and all four Android Debug APK builds including secure Tracking QR generation and scan integration. Artifacts are Debug/Test only; physical-device acceptance is still pending.
 
 ## Remaining release gates
 
-1. Decide the supported customer-facing share URL/deep-link origin and add QR generation without changing the Owner Hub's existing NRK scanner contract.
+1. Configure and verify a real HTTPS customer tracking URL/deep-link origin, then make customer QR payloads open that URL without changing the Owner Hub's existing NRK scanner contract.
 2. Decide how older parcels receive secure tokens and how customers receive them. Token rotation currently requires an authenticated Customer/Seller/Owner session.
 3. Define the sunset date and customer support process for public NRK lookup; retain authenticated NRK operational routes.
 4. Test token issuance, copy/share, tracking, old-label operations, and session access on physical Android devices.
