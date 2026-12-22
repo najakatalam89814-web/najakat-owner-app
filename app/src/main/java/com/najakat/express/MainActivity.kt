@@ -1199,6 +1199,14 @@ class MainActivity : Activity() {
             page.addView(registrationServiceArea, itemParams())
         }
 
+        val bookingQrImage = ImageView(this).apply {
+            visibility = View.GONE
+            adjustViewBounds = true
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = "NAJAKAT EXPRESS parcel tracking QR"
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            background = rounded(white, 10)
+        }
         val status = makeText("", 14, muted, false).apply {
             setPadding(dp(8), dp(12), dp(8), dp(12))
         }
@@ -1589,6 +1597,14 @@ class MainActivity : Activity() {
                 result.fold(
                     onSuccess = { response ->
                         val publicToken = response.optString("publicTrackingToken")
+                        if (publicToken.matches(Regex("^[A-Za-z0-9_-]{43}$"))) {
+                            runCatching { createSecureTrackingQr(publicToken) }
+                                .onSuccess { bitmap ->
+                                    bookingQrImage.setImageBitmap(bitmap)
+                                    bookingQrImage.visibility = View.VISIBLE
+                                }
+                                .onFailure { bookingQrImage.visibility = View.GONE }
+                        }
                         val tokenLine = if (publicToken.isNotBlank()) {
                             "\nसुरक्षित Public Tracking Token (इसे निजी रखें): $publicToken"
                         } else {
@@ -1607,6 +1623,9 @@ class MainActivity : Activity() {
         }
         page.addView(submit, itemParams())
         page.addView(status, itemParams())
+        page.addView(bookingQrImage, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(300)
+        ))
         val backButton = Button(this).apply {
             text = "मुख्य पेज पर वापस जाएँ"
             setTextColor(white)
