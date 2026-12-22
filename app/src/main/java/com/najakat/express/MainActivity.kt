@@ -1097,6 +1097,7 @@ class MainActivity : Activity() {
 
         val fields = linkedMapOf<String, EditText>()
         var registrationServiceArea: Spinner? = null
+        var registrationVehicleType: Spinner? = null
         fun addField(key: String, hint: String, password: Boolean = false) {
             val input = EditText(this).apply {
                 this.hint = hint
@@ -1138,7 +1139,14 @@ class MainActivity : Activity() {
             }
             page.addView(registrationServiceArea, itemParams())
         } else if (register && role == "delivery") {
-            addField("vehicleType", "वाहन प्रकार: TWO_WHEELER / THREE_WHEELER / FOUR_WHEELER")
+            page.addView(makeText("वाहन प्रकार चुनें", 14, navy, true))
+            registrationVehicleType = Spinner(this).apply {
+                adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item,
+                    listOf("TWO_WHEELER", "THREE_WHEELER", "FOUR_WHEELER"))
+                setPadding(dp(8), dp(8), dp(8), dp(8))
+                background = rounded(white, 10)
+            }
+            page.addView(registrationVehicleType, itemParams())
             addField("vehicleNumber", "वाहन नंबर (वैकल्पिक)")
             page.addView(makeText("सेवा क्षेत्र चुनें", 14, navy, true))
             registrationServiceArea = Spinner(this).apply {
@@ -1165,6 +1173,21 @@ class MainActivity : Activity() {
                 status.text = "सही 10 अंकों का मोबाइल नंबर और कम से कम 8 अक्षर का पासवर्ड दर्ज करें।"
                 return@setOnClickListener
             }
+            if (register) {
+                val fullName = fields["fullName"]?.text?.toString()?.trim().orEmpty()
+                if (fullName.length < 2) {
+                    status.text = "कृपया अपना पूरा नाम सही भरें।"
+                    return@setOnClickListener
+                }
+                if (role == "seller") {
+                    val businessName = fields["businessName"]?.text?.toString()?.trim().orEmpty()
+                    val pickupAddress = fields["pickupAddress"]?.text?.toString()?.trim().orEmpty()
+                    if (businessName.length < 2 || pickupAddress.length < 8) {
+                        status.text = "दुकान/घर के व्यवसाय का नाम और कम से कम 8 अक्षर का पूरा Pickup पता भरें।"
+                        return@setOnClickListener
+                    }
+                }
+            }
 
             val payload = JSONObject().put("phone", phone).put("password", password)
             if (register) {
@@ -1174,7 +1197,7 @@ class MainActivity : Activity() {
                     payload.put("pickupAddress", fields["pickupAddress"]?.text?.toString()?.trim().orEmpty())
                     payload.put("serviceArea", registrationServiceArea?.selectedItem?.toString().orEmpty())
                 } else if (role == "delivery") {
-                    payload.put("vehicleType", fields["vehicleType"]?.text?.toString()?.trim()?.uppercase().orEmpty())
+                    payload.put("vehicleType", registrationVehicleType?.selectedItem?.toString().orEmpty())
                     val vehicleNumber = fields["vehicleNumber"]?.text?.toString()?.trim().orEmpty()
                     if (vehicleNumber.isNotBlank()) payload.put("vehicleNumber", vehicleNumber)
                     payload.put("serviceArea", registrationServiceArea?.selectedItem?.toString().orEmpty())
