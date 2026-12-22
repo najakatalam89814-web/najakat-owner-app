@@ -76,6 +76,27 @@ router.get(
 );
 
 router.get(
+  "/ai-manager/status",
+  requireAuth,
+  allowRoles(USER_ROLES.OWNER),
+  (_req, res) => {
+    // Fail closed until a provider, privacy review, and cost controls are approved.
+    // This endpoint deliberately performs no external request and exposes no business data.
+    return res.status(HTTP_STATUS.OK).json({
+      success: true,
+      aiManager: {
+        available: false,
+        providerConfigured: false,
+        mode: "DISABLED",
+        message: "AI सेवा अभी जुड़ी नहीं है।",
+        externalRequestsEnabled: false,
+        writeActionsEnabled: false,
+      },
+    });
+  },
+);
+
+router.get(
   "/audit-logs",
   requireAuth,
   allowRoles(USER_ROLES.OWNER),
