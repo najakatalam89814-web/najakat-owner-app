@@ -9,6 +9,9 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.speech.tts.TextToSpeech
+import android.widget.Toast
+import java.util.Locale
 import android.view.Gravity
 import android.view.View
 import android.text.InputFilter
@@ -33,12 +36,22 @@ class MainActivity : Activity() {
     private val backgroundColor = Color.rgb(246, 247, 250)
     private val muted = Color.rgb(105, 112, 125)
     private var accessToken: String? = null
+    private var tutorTts: TextToSpeech? = null
+    private var tutorTtsReady = false
 
     private data class MenuItem(
         val title: String,
         val description: String,
         val details: String
     )
+
+    override fun onDestroy() {
+        tutorTts?.stop()
+        tutorTts?.shutdown()
+        tutorTts = null
+        tutorTtsReady = false
+        super.onDestroy()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -774,26 +787,98 @@ class MainActivity : Activity() {
         scroll.addView(page)
         addHeader(page, "Seller Tutor")
         page.addView(makeText("NAJAKAT EXPRESS Seller Training", 19, navy, true))
-        page.addView(makeText("नीचे दिए गए पाठ खोलकर Seller App का सही तरीका सीखें। यह प्रशिक्षण फोन में ऑफलाइन उपलब्ध है।", 14, muted, false).apply { setPadding(0, dp(10), 0, dp(18)) })
+        page.addView(makeText("हर पाठ पढ़ें या हिंदी / اردو में आवाज़ सुनें। यह प्रशिक्षण फोन में ऑफलाइन उपलब्ध है; आवाज़ आपके फोन के Text-to-Speech इंजन से चलेगी।", 14, muted, false).apply { setPadding(0, dp(10), 0, dp(12)) })
+
+        if (tutorTts == null) {
+            tutorTts = TextToSpeech(this) { status ->
+                tutorTtsReady = status == TextToSpeech.SUCCESS
+                if (!tutorTtsReady) {
+                    Toast.makeText(this, "फोन में आवाज़ सुविधा उपलब्ध नहीं है। पाठ पढ़कर सीख सकते हैं।", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+
         val lessons = listOf(
-            "1. Registration and approval" to "सही नाम, मोबाइल और pickup address भरें। दुकान या घर से काम करने वाला Seller आवेदन कर सकता है। Owner की मंजूरी मिलने तक account सक्रिय नहीं होगा।",
-            "2. Allowed parcel items" to "केवल सुरक्षित non-perishable सामान बुक करें: पैक्ड खाद्य सामग्री, अनाज, दाल, मसाले, स्टेशनरी, personal care और hardware। दूध, दही, पनीर, ताजा फल-सब्जी, मांस, मछली, अंडा, ice cream और पका हुआ खाना स्वीकार न करें।",
-            "3. Product details and packing" to "सामान का सही नाम, मात्रा, वजन, रंग और स्थिति लिखें। सामान को मजबूत पैकिंग में रखें, रिसाव या टूट-फूट से बचाएँ और पैकेट पर सही pickup तथा delivery जानकारी दें।",
-            "4. Booking and pickup" to "Booking से पहले ग्राहक का नाम, मोबाइल, पूरा पता और PIN जाँचें। पार्सल तैयार रखें और केवल अधिकृत Delivery Partner को सौंपें। Pickup की पुष्टि ऐप में दर्ज करें।",
-            "5. NRK tracking and OTP" to "हर बुकिंग का NRK Tracking ID सुरक्षित रखें। ग्राहक को tracking जानकारी दें। Delivery OTP किसी को पहले से न बताएँ; सही डिलीवरी की पुष्टि के समय ही ग्राहक से OTP दर्ज करवाएँ।",
-            "6. Cash, UPI and settlement" to "ग्राहक से केवल ऐप में दिखाए गए CASH या UPI तरीके से भुगतान लें। भुगतान का प्रमाण रखें। कंपनी कमीशन और Seller payout का हिसाब ऐप में मिलाएँ; बिना पुष्टि के भुगतान को received न मानें।"
+            Triple(
+                "1. Registration and approval",
+                "सही नाम, मोबाइल और pickup address भरें। दुकान या घर से काम करने वाला Seller आवेदन कर सकता है। Owner की मंजूरी मिलने तक account सक्रिय नहीं होगा।",
+                "درست نام، موبائل نمبر اور پک اَپ کا پتہ درج کریں۔ دکان یا گھر سے کام کرنے والا سیلر درخواست دے سکتا ہے۔ مالک کی منظوری تک اکاؤنٹ فعال نہیں ہوگا۔"
+            ),
+            Triple(
+                "2. Allowed parcel items",
+                "केवल सुरक्षित non-perishable सामान बुक करें: पैक्ड खाद्य सामग्री, अनाज, दाल, मसाले, स्टेशनरी, personal care और hardware। दूध, दही, पनीर, ताजा फल-सब्जी, मांस, मछली, अंडा, ice cream और पका हुआ खाना स्वीकार न करें।",
+                "صرف محفوظ اور جلد خراب نہ ہونے والا سامان بک کریں، جیسے پیک شدہ خوراک، اناج، دال، مصالحے، اسٹیشنری، ذاتی استعمال کی اشیا اور ہارڈویئر۔ دودھ، دہی، پنیر، تازہ پھل اور سبزیاں، گوشت، مچھلی، انڈے، آئس کریم یا پکا ہوا کھانا قبول نہ کریں۔"
+            ),
+            Triple(
+                "3. Product details and packing",
+                "सामान का सही नाम, मात्रा, वजन, रंग और स्थिति लिखें। सामान को मजबूत पैकिंग में रखें, रिसाव या टूट-फूट से बचाएँ और पैकेट पर सही pickup तथा delivery जानकारी दें।",
+                "سامان کا درست نام، مقدار، وزن، رنگ اور حالت لکھیں۔ سامان کو مضبوط پیکنگ میں رکھیں، رسنے یا ٹوٹنے سے بچائیں، اور پیکٹ پر درست پک اَپ اور ڈیلیوری کی معلومات درج کریں۔"
+            ),
+            Triple(
+                "4. Booking and pickup",
+                "Booking से पहले ग्राहक का नाम, मोबाइल, पूरा पता और PIN जाँचें। पार्सल तैयार रखें और केवल अधिकृत Delivery Partner को सौंपें। Pickup की पुष्टि ऐप में दर्ज करें।",
+                "بکنگ سے پہلے گاہک کا نام، موبائل نمبر، مکمل پتہ اور پن کوڈ چیک کریں۔ پارسل تیار رکھیں اور صرف منظور شدہ ڈیلیوری پارٹنر کے حوالے کریں۔ پک اَپ کی تصدیق ایپ میں درج کریں۔"
+            ),
+            Triple(
+                "5. NRK tracking and OTP",
+                "हर बुकिंग का NRK Tracking ID सुरक्षित रखें। ग्राहक को tracking जानकारी दें। Delivery OTP किसी को पहले से न बताएँ; सही डिलीवरी की पुष्टि के समय ही ग्राहक से OTP दर्ज करवाएँ।",
+                "ہر بکنگ کا NRK ٹریکنگ آئی ڈی محفوظ رکھیں اور گاہک کو ٹریکنگ کی معلومات دیں۔ ڈیلیوری OTP پہلے سے کسی کو نہ بتائیں؛ صرف درست ڈیلیوری کی تصدیق کے وقت گاہک سے OTP درج کروائیں۔"
+            ),
+            Triple(
+                "6. Cash, UPI and settlement",
+                "ग्राहक से केवल ऐप में दिखाए गए CASH या UPI तरीके से भुगतान लें। भुगतान का प्रमाण रखें। कंपनी कमीशन और Seller payout का हिसाब ऐप में मिलाएँ; बिना पुष्टि के भुगतान को received न मानें।",
+                "گاہک سے صرف ایپ میں دکھائے گئے CASH یا UPI طریقے سے ادائیگی لیں۔ ادائیگی کا ثبوت محفوظ رکھیں۔ کمپنی کمیشن اور سیلر کی ادائیگی کا حساب ایپ میں ملائیں؛ تصدیق کے بغیر ادائیگی کو وصول شدہ نہ سمجھیں۔"
+            )
         )
-        lessons.forEach { (title, body) ->
+
+        fun speakLesson(text: String, language: String) {
+            val engine = tutorTts
+            if (engine == null || !tutorTtsReady) {
+                Toast.makeText(this, "आवाज़ तैयार हो रही है। कुछ देर बाद फिर दबाएँ।", Toast.LENGTH_SHORT).show()
+                return
+            }
+            val locale = if (language == "ur") Locale("ur", "PK") else Locale("hi", "IN")
+            val languageStatus = engine.setLanguage(locale)
+            if (languageStatus == TextToSpeech.LANG_MISSING_DATA ||
+                languageStatus == TextToSpeech.LANG_NOT_SUPPORTED) {
+                Toast.makeText(this, if (language == "ur") "फोन में Urdu आवाज़ डेटा उपलब्ध नहीं है।" else "फोन में Hindi आवाज़ डेटा उपलब्ध नहीं है।", Toast.LENGTH_LONG).show()
+                return
+            }
+            engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "seller-tutor-$language")
+        }
+
+        lessons.forEach { (title, hindi, urdu) ->
             val button = Button(this).apply {
                 text = title
                 textSize = 14f
                 setTextColor(white)
                 backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
                 setOnClickListener {
+                    val lesson = LinearLayout(this@MainActivity).apply {
+                        orientation = LinearLayout.VERTICAL
+                        setPadding(dp(18), dp(8), dp(18), dp(4))
+                    }
+                    lesson.addView(makeText(hindi, 14, navy, false).apply { setPadding(0, 0, 0, dp(12)) })
+                    lesson.addView(makeText(urdu, 14, navy, false).apply { setPadding(0, 0, 0, dp(12)) })
+                    val hindiButton = Button(this@MainActivity).apply {
+                        text = "हिंदी में सुनें"
+                        setOnClickListener { speakLesson(hindi, "hi") }
+                    }
+                    val urduButton = Button(this@MainActivity).apply {
+                        text = "اردو میں سنیں"
+                        setOnClickListener { speakLesson(urdu, "ur") }
+                    }
+                    val stopButton = Button(this@MainActivity).apply {
+                        text = "आवाज़ रोकें"
+                        setOnClickListener { tutorTts?.stop() }
+                    }
+                    lesson.addView(hindiButton, itemParams())
+                    lesson.addView(urduButton, itemParams())
+                    lesson.addView(stopButton, itemParams())
                     AlertDialog.Builder(this@MainActivity)
                         .setTitle(title)
-                        .setMessage(body)
-                        .setPositiveButton("समझ गया", null)
+                        .setView(ScrollView(this@MainActivity).apply { addView(lesson) })
+                        .setPositiveButton("बंद करें", null)
                         .show()
                 }
             }
@@ -801,7 +886,7 @@ class MainActivity : Activity() {
         }
         val back = Button(this).apply {
             text = "मुख्य पेज पर वापस जाएँ"
-            setOnClickListener { showHome() }
+            setOnClickListener { tutorTts?.stop(); showHome() }
         }
         page.addView(back, itemParams())
         setContentView(scroll)
