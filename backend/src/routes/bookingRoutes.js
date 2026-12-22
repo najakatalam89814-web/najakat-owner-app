@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
 
 import { db } from "../config/database.js";
@@ -76,13 +77,15 @@ router.post(
       ).get(year).last_value;
 
       const trackingId = `NRK-${year}-${String(sequence).padStart(6, "0")}`;
+      const publicTrackingToken = randomBytes(32).toString("base64url");
+      const publicTrackingTokenHash = createHash("sha256").update(publicTrackingToken).digest("hex");
       const insert = db.prepare(`
         INSERT INTO parcels (
           tracking_id, customer_id, seller_id, sender_name, sender_phone, pickup_address,
           pickup_area, pickup_pincode, receiver_name, receiver_phone, delivery_address,
           delivery_area, delivery_pincode, item_category, item_description, weight_kg,
-          quoted_amount_paise, payment_method, status
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
+          quoted_amount_paise, payment_method, status, public_tracking_token_hash
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)
       `).run(
         trackingId,
         bookingUser.id,
@@ -102,6 +105,7 @@ router.post(
         data.weightKg,
         data.paymentMethod,
         PARCEL_STATUSES.QUOTE_PENDING,
+        publicTrackingTokenHash,
       );
 
       db.prepare(
@@ -131,16 +135,17 @@ router.post(
         req.ip,
       );
 
-      return trackingId;
+      return { trackingId, publicTrackingToken };
     });
 
-    const trackingId = createBooking(parsed.data);
+    const { trackingId, publicTrackingToken } = createBooking(parsed.data);
     return res.status(HTTP_STATUS.CREATED).json({
       success: true,
       message: req.auth.role === USER_ROLES.SELLER
         ? "Seller parcel request created. Final price must be confirmed by NAJAKAT EXPRESS before payment or pickup."
         : "Parcel request created. Final price must be confirmed by NAJAKAT EXPRESS before payment or pickup.",
       trackingId,
+      publicTrackingToken,
       status: PARCEL_STATUSES.QUOTE_PENDING,
       quotedAmountPaise: 0,
       paymentStatus: "PENDING",
