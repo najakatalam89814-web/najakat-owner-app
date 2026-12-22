@@ -58,7 +58,49 @@ class MainActivity : Activity() {
         window.statusBarColor = navy
         window.navigationBarColor = navy
         accessToken = SessionStore.read(this)
-        if (accessToken.isNullOrBlank()) showLoginScreen() else showHome()
+        val savedToken = accessToken
+        if (savedToken.isNullOrBlank()) {
+            showLoginScreen()
+        } else {
+            validateSavedSession(savedToken)
+        }
+    }
+
+    /**
+     * Revalidate encrypted tokens with the backend before showing any role-specific screen.
+     * This handles expired tokens and accounts disabled by an Owner while the app was closed.
+     */
+    private fun validateSavedSession(token: String) {
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(24), dp(24), dp(24), dp(24))
+            setBackgroundColor(backgroundColor)
+        }
+        page.addView(makeText("सुरक्षित लॉगिन की जाँच हो रही है...", 16, navy, true, Gravity.CENTER))
+        setContentView(page)
+
+        ApiClient.request("auth/me", accessToken = token) { result ->
+            // Ignore a late response if the user has already changed session state.
+            if (accessToken != token) return@request
+            result.fold(
+                onSuccess = { response ->
+                    val returnedRole = response.optJSONObject("user")?.optString("role")?.lowercase()
+                    if (returnedRole == BuildConfig.APP_ROLE.lowercase()) {
+                        showHome()
+                    } else {
+                        accessToken = null
+                        SessionStore.clear(this@MainActivity)
+                        showLoginScreen()
+                    }
+                },
+                onFailure = {
+                    accessToken = null
+                    SessionStore.clear(this@MainActivity)
+                    showLoginScreen()
+                }
+            )
+        }
     }
 
     private fun getMenu(role: String): List<MenuItem> {
