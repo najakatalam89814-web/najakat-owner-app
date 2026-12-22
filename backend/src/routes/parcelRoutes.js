@@ -233,7 +233,7 @@ router.get("/track/:trackingId", publicTrackingLimiter, (req, res) => {
   }
 
   const events = db.prepare(
-    "SELECT event_type, description, location, created_at FROM parcel_events WHERE parcel_id = ? ORDER BY id ASC",
+    "SELECT event_type, created_at FROM parcel_events WHERE parcel_id = ? ORDER BY id ASC",
   ).all(db.prepare("SELECT id FROM parcels WHERE tracking_id = ?").get(parsed.data).id);
 
   return res.status(HTTP_STATUS.OK).json({
