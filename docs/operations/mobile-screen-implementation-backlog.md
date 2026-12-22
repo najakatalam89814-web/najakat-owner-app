@@ -268,3 +268,10 @@ This section supersedes the older Help & Support statements above that said supp
 - Added client-side checks for a valid full name and, for Seller registration, a business/shop-or-home name and a minimum-length pickup address before the request is sent. Backend validation remains authoritative.
 - Existing Owner approval gate is unchanged: Seller and Delivery applications remain inactive and cannot log in until approved.
 - This is a form usability and early-validation improvement; the backend API schema and approval rules were not weakened. CI and physical-device verification are pending.
+
+
+## Seller menu cleanup — 2026-12-22
+
+- Removed the redundant “Seller Registration” informational item from the authenticated Seller home menu. New Seller applications remain available from the Seller app's logged-out registration flow and continue to require Owner approval.
+- This prevents an already signed-in Seller from opening a menu item that only displayed a generic information page and did not perform registration.
+- CI and physical-device verification are pending.
