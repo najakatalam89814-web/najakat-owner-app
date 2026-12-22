@@ -67,6 +67,30 @@ router.post(
       });
     }
 
+    if (req.auth.role === USER_ROLES.SELLER) {
+      const sellerProfile = db.prepare(
+        "SELECT pickup_address, service_area, approval_status FROM seller_profiles WHERE user_id = ?",
+      ).get(bookingUser.id);
+      const approvedArea = {
+        KASBA: "Kasba, Purnia",
+        AMOUR: "Amour, Purnia",
+        JALALGARH: "Jalalgarh, Purnia",
+        PURNIA: "Purnia",
+      }[parsed.data.pickupArea];
+      const normalizeAddress = (value) => value.trim().replace(/\\s+/g, " ").toLocaleLowerCase("en-IN");
+      if (
+        !sellerProfile ||
+        sellerProfile.approval_status !== "APPROVED" ||
+        sellerProfile.service_area !== approvedArea ||
+        normalizeAddress(sellerProfile.pickup_address) !== normalizeAddress(parsed.data.pickupAddress)
+      ) {
+        return res.status(HTTP_STATUS.FORBIDDEN).json({
+          success: false,
+          message: "Seller bookings must use the exact Owner-approved pickup address and service area. Update the profile and wait for Owner re-approval before booking from a new address.",
+        });
+      }
+    }
+
     const year = new Date().getFullYear();
     const createBooking = db.transaction((data) => {
       db.prepare(
