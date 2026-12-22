@@ -1,6 +1,6 @@
 # NAJAKAT EXPRESS Release Readiness Checklist
 
-Audit date: 2026-12-21
+Audit date: 2026-12-22
 Scope: parcel-only launch; Owner, Customer, Seller, and Delivery Android apps.
 Current branch: `work/owner-delivery-finance-operations`
 Current PR branch head at this review: `08e9bdbf3cec0c55a44ba93d3dc156da301a736c`
@@ -300,3 +300,13 @@ The following are not safe to invent in source code or legal documents. They mus
 - Added `docs/operations/sqlite-backup-restore-runbook.md` with persistent-volume requirements, SQLite online-backup procedure, integrity/checksum verification, staging restore drill, and recovery safeguards.
 - This is an operator procedure template only. No hosting provider, persistent production volume, backup schedule, encryption key, or restore drill has been configured or executed.
 - The production gate remains **BLOCKED** until the selected host is configured and an actual staging persistence test plus encrypted backup/restore drill is evidenced.
+
+
+## Verified Builds #688 and #689 — 2026-12-22
+
+- Build #688 (push run `50952049897`) and Build #689 (pull-request run `50952058582`) both completed successfully on branch head `ae0b126b9ed6dc0d21581acb956120ea3e96d77f`.
+- Both runs passed the backend-test job (Node.js 20 dependency install, JavaScript syntax checks, complete backend tests, and production Docker image build) and the Android build job (Java 17/Gradle/Android SDK setup, all four Debug APK builds, manifest/checksum creation, and artifact upload).
+- Build #688 artifact `Najakat-Express-Test-APKs` (ID `17502553909`, ZIP size 9,070,178 bytes; SHA-256 `848eed39660944bd5c8fdcae4fd14cce8e7581de6fa7214834f59659707f460e`) was downloaded. ZIP integrity passed; all four APK checksum entries matched; all four files were identified as Android APK packages.
+- Build #689 artifact `Najakat-Express-Test-APKs` (ID `17502364294`, ZIP size 9,070,187 bytes; SHA-256 `26817abf770f00c6320a67a5f9a7c85982f3ec502190a96eac9f68a531c3bdd6`) was downloaded. ZIP integrity passed; all four APK checksum entries matched; all four files were identified as Android APK packages.
+- Build #689 manifest records validation commit `3f08a986473d71c09a2c267be7153ff2fe6bab35`; the workflow run's actual PR head is `ae0b126b9ed6dc0d21581acb956120ea3e96d77f`. The manifest commit is a PR validation merge ref, not a merge of PR #14 into `main`.
+- Both archives contain Debug/Test APKs, not production-signed releases. Physical-device acceptance and all production no-go gates remain outstanding. PR #14 remains Draft and unmerged.
