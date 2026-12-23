@@ -19,7 +19,8 @@ import org.json.JSONObject
  */
 internal class CustomerCatalogScreen(
     private val activity: Activity,
-    private val accessToken: String
+    private val accessToken: String,
+    private val onBack: () -> Unit
 ) {
     private val navy = Color.rgb(15, 31, 58)
     private val gold = Color.rgb(205, 166, 74)
@@ -79,7 +80,7 @@ internal class CustomerCatalogScreen(
                 page.addView(card, itemParams())
             }
         }
-        page.addView(button("मुख्य पेज पर वापस जाएँ") { activity.finish() }, itemParams())
+        page.addView(button("मुख्य पेज पर वापस जाएँ", onBack), itemParams())
         activity.setContentView(wrap(page))
     }
 
