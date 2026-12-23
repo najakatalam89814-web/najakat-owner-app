@@ -146,8 +146,8 @@ test("Cart endpoints require an authenticated Customer and do not expose another
   assert.equal((await otherCart.json()).cart.itemCount, 0);
 
   const auditCount = db.prepare(
-    "SELECT COUNT(*) AS count FROM audit_logs WHERE actor_user_id = ? AND entity_type = 'CUSTOMER_CART'",
-  ).get(customerId).count;
+    "SELECT COUNT(*) AS count FROM audit_logs WHERE actor_user_id = ? AND entity_type = 'CUSTOMER_CART' AND entity_id = ?",
+  ).get(customerId, String(productId)).count;
   assert.equal(auditCount, 1);
 });
 
