@@ -93,7 +93,8 @@ test("AI Manager audit records redact credentials and bound untrusted details", 
   assert.equal(logged.details.nested.password, "[REDACTED]");
   assert.equal(logged.details.self, "[TRUNCATED]");
 });
-\ntest.after(async () => {
+
+test.after(async () => {
   await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   closeDatabase();
   rmSync(testDirectory, { recursive: true, force: true });
