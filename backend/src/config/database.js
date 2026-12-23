@@ -249,6 +249,18 @@ export function initializeDatabase() {
     CREATE UNIQUE INDEX IF NOT EXISTS idx_catalog_products_seller_sku
       ON catalog_products(seller_id, sku) WHERE sku IS NOT NULL AND sku <> '';
 
+    CREATE TABLE IF NOT EXISTS customer_cart_items (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      customer_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      product_id INTEGER NOT NULL REFERENCES catalog_products(id) ON DELETE CASCADE,
+      quantity INTEGER NOT NULL CHECK (quantity BETWEEN 1 AND 99),
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE(customer_id, product_id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_customer_cart_customer_updated
+      ON customer_cart_items(customer_id, updated_at DESC);
+
     CREATE INDEX IF NOT EXISTS idx_support_cases_user_created
       ON support_cases(user_id, created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_support_cases_status_created
