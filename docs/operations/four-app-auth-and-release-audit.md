@@ -1,3 +1,12 @@
+## Follow-up audit — Build #872 / current source review (2026-12-23)
+
+- Build #872 (run `51288109615`) completed successfully for backend tests, production-container build, and all four Android Debug/Test APKs. The follow-up documentation commit `085abd70d8f5d6b1d55b8d3e5330b17ce8d50cd0` is being validated separately by Build #873; do not treat that later run as complete until GitHub reports both jobs successful.
+- Customer registration currently accepts a syntactically valid Indian mobile number and password and returns an access token without verifying possession of the phone number. Seller and Delivery registration create pending inactive accounts, but likewise do not verify phone ownership. The current login is password-based; no SMS OTP provider is wired into these routes. This is a public-launch identity/abuse-control gap. Do not claim SMS/OTP verification is live.
+- Login and registration rate limits are Express in-memory per-process limits. They are useful baseline protections but reset on restart and are not shared across instances. Proxy IP trust is intentionally unset pending confirmation of the hosting provider's proxy topology.
+- Production launch remains blocked on phone verification or an approved alternative identity process, durable/shared rate-limit controls appropriate to the chosen hosting topology, payment verification (UPI gateway or audited reconciliation), production API URL and signing secrets, durable database/backups and restore testing, and physical-device end-to-end testing.
+- Owner AI Manager provider actions, voice workflow, and WhatsApp operational integration are not connected. Keep any unavailable AI feature explicitly disabled; do not represent it as a working autonomous service.
+- PR #14 remains Draft and unmerged. No live deployment, production credentials, payment-provider activation, or public release was performed.
+
 # Four-App Identity, Authentication, and Release Audit
 
 Audit date: 2026-12-22
