@@ -1,3 +1,22 @@
+# Latest evidence — Build #866 and PR validation #867 (2026-12-23)
+
+- Build #866 (push run `51117865838`) and PR validation #867 (run `51117878491`) completed successfully on branch commit `08ecf7f0b5ac1481f2f722f7b0e0f54a5bae266f`.
+- Build #866 backend-test and Android build jobs both completed with `success`. The backend test suite passed, and all four Owner, Customer, Seller, and Delivery Debug/Test APKs were produced.
+- Build #866 artifact `Najakat-Express-Test-APKs` (ID `17573165741`, ZIP size 10,218,699 bytes; SHA-256 `a9c44ac7e5626018d022835fcbdced7453cc5720d0a315f8012b8d6c8e8b8e7e`) was downloaded. ZIP integrity passed and all four APK checksums in `SHA256SUMS.txt` matched.
+- APK sizes and SHA-256:
+  - Customer: 2,712,624 bytes; `cb471bebf3fee44893023b51333ea10302427d22e96972487dd3c7caa3b8bcf6`
+  - Delivery: 2,712,605 bytes; `c03a400d1676d15df2c1988e5c4f1e672fad528c29c03fcacd91330f1da0f1cb`
+  - Owner: 2,712,965 bytes; `1c57888b192e9dcf6f273d7c186df002bf380c555654fc2e6d48fcc6355fd25b`
+  - Seller: 2,712,597 bytes; `ce6f5eef7cfafe0c9a04d3eb77359af3d302f67c7afa0c4b8e20e4758eec5ea9`
+- The Seller booking security regression is included: bookings from a Seller are accepted only when the account is active and the submitted pickup address and launch area exactly match the Owner-approved Seller profile. The prior role-access test fixture was updated to represent an approved Seller rather than weakening the production rule.
+- These are Debug/Test APKs, not production-signed releases. Physical-device acceptance, production signing, persistent-volume/backup verification, production HTTPS configuration, and other release gates remain outstanding. PR #14 remains Draft and unmerged.
+
+## PIN-to-area coverage gate
+
+- The booking API currently validates PINs as six numeric digits and restricts area selectors to Kasba, Amour, Jalalgarh, and Purnia. It does **not** yet prove that a PIN belongs to the selected operating area.
+- The official India Post reference worksheet in `docs/operations/purnia-launch-pin-verification.md` is intentionally partial. A PIN can be shared by multiple post offices/settlements (including Baisi and Amour under 854315), so a PIN-only allowlist would create incorrect acceptance/rejection.
+- Do not claim complete district coverage or enable strict PIN-to-area validation until the village/ward-to-post-office mapping is completed, verified against India Post, and approved against actual delivery capacity by the Owner.
+
 ## Current evidence — Build #843 and PR validation #844 (2026-12-22)
 
 - Build #843 (push run `51113582929`) validated branch source commit `82749858d7334b7bedfaf70a6247983f7819e7a5`. Backend syntax checks, the complete backend test suite, production-container build, four Android Debug/Test APK builds, manifest/checksum generation, and artifact upload all passed.
