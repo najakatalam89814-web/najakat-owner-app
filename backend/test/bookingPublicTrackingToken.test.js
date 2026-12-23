@@ -81,6 +81,19 @@ test("parcel booking returns a one-time secure token and persists only its hash"
   assert.equal(publicBody.parcel.tracking_id, body.trackingId);
   assert.equal(JSON.stringify(publicBody).includes(tokenHash), false);
 
+  // The dedicated public tracking limiter allows 20 requests per IP in 15 minutes.
+  // This first successful lookup counts as request 1; requests 2-20 remain available.
+  for (let requestNumber = 2; requestNumber <= 20; requestNumber += 1) {
+    const limitedLookup = await fetch(
+      `${baseUrl}/api/v1/parcels/track/token/${"A".repeat(43)}`,
+    );
+    assert.equal(limitedLookup.status, 404);
+  }
+  const blockedLookup = await fetch(
+    `${baseUrl}/api/v1/parcels/track/token/${"A".repeat(43)}`,
+  );
+  assert.equal(blockedLookup.status, 429);
+
   // The plaintext token is returned only by booking/token-rotation actions.
   // Authenticated parcel lists and detail responses must never expose the stored hash.
   const headers = { Authorization: `Bearer ${accessToken}` };
