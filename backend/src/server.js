@@ -14,6 +14,7 @@ import ownerRoutes from "./routes/ownerRoutes.js";
 import ownerOperationsRoutes from "./routes/ownerOperationsRoutes.js";
 import sellerRoutes from "./routes/sellerRoutes.js";
 import supportRoutes from "./routes/supportRoutes.js";
+import catalogRoutes from "./routes/catalogRoutes.js";
 
 const app = express();
 const PORT = Number.parseInt(process.env.PORT || "3000", 10);
@@ -84,6 +85,7 @@ app.use(`${API_PREFIX}/owner`, ownerRoutes);
 app.use(`${API_PREFIX}/owner-operations`, ownerOperationsRoutes);
 app.use(`${API_PREFIX}/seller`, sellerRoutes);
 app.use(`${API_PREFIX}/support`, supportRoutes);
+app.use(`${API_PREFIX}`, catalogRoutes);
 
 app.get(`${API_PREFIX}/health`, (_req, res) => {
   res.status(HTTP_STATUS.OK).json({
