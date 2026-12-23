@@ -12,6 +12,7 @@ process.env.JWT_SECRET = "test-owner-ai-status-secret-at-least-32-characters";
 
 const { db, initializeDatabase, closeDatabase } = await import("../src/config/database.js");
 const { default: app } = await import("../src/server.js");
+const { evaluateAiManagerAction } = await import("../src/services/aiManagerService.js");
 initializeDatabase();
 
 const accounts = {};
@@ -69,7 +70,30 @@ test("a non-Owner cannot forge an Owner role in the JWT", async () => {
   assert.equal(response.status, 401);
 });
 
-test.after(async () => {
+
+test("AI Manager audit records redact credentials and bound untrusted details", () => {
+  const circular = { note: "routine parcel review", nested: { otp: "123456", password: "do-not-store" } };
+  circular.self = circular;
+  const result = evaluateAiManagerAction({
+    actorRole: "OWNER",
+    actorId: accounts.OWNER,
+    action: "UNKNOWN_UNTRUSTED_ACTION",
+    details: circular,
+  });
+  assert.equal(result.requiresOwnerApproval, true);
+  assert.equal(result.executionPerformed, false);
+
+  const row = db.prepare(
+    "SELECT details_json FROM audit_logs WHERE actor_user_id = ? AND action = ? ORDER BY id DESC LIMIT 1",
+  ).get(accounts.OWNER, "AI_MANAGER_OWNER_APPROVAL_REQUIRED");
+  assert.ok(row);
+  const logged = JSON.parse(row.details_json);
+  assert.equal(logged.details.note, "routine parcel review");
+  assert.equal(logged.details.nested.otp, "[REDACTED]");
+  assert.equal(logged.details.nested.password, "[REDACTED]");
+  assert.equal(logged.details.self, "[TRUNCATED]");
+});
+\ntest.after(async () => {
   await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   closeDatabase();
   rmSync(testDirectory, { recursive: true, force: true });
