@@ -255,6 +255,11 @@ class MainActivity : Activity() {
 
             else -> listOf(
                 MenuItem(
+                    "Product Catalog & Cart",
+                    "मंजूर दुकानदारों के उपलब्ध उत्पाद देखें और Cart में जोड़ें।",
+                    "उत्पाद की कीमत और उपलब्ध स्टॉक सर्वर से आएगा। Checkout अगला सुरक्षित चरण है।"
+                ),
+                MenuItem(
                     "Book a Parcel",
                     "अपने पार्सल की बुकिंग करें।",
                     "भेजने वाले और पाने वाले का पता, पार्सल का विवरण और वजन दर्ज करके बुकिंग की जा सकेगी।"
@@ -485,6 +490,15 @@ class MainActivity : Activity() {
         }
         if (item.title == "Help & Support" || (BuildConfig.APP_ROLE == "owner" && item.title == "Support Cases")) {
             showSupportScreen()
+            return
+        }
+        if (BuildConfig.APP_ROLE == "customer" && item.title == "Product Catalog & Cart") {
+            val token = accessToken
+            if (token.isNullOrBlank()) {
+                showError("लॉगिन जरूरी है", "कृपया दोबारा लॉगिन करें।")
+            } else {
+                CustomerCatalogScreen(this, token).show()
+            }
             return
         }
         if (item.title == "Parcel Tracking") {
