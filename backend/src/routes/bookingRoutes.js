@@ -77,7 +77,7 @@ router.post(
         JALALGARH: "Jalalgarh, Purnia",
         PURNIA: "Purnia",
       }[parsed.data.pickupArea];
-      const normalizeAddress = (value) => value.trim().replace(/\\s+/g, " ").toLocaleLowerCase("en-IN");
+      const normalizeAddress = (value) => value.trim().replace(/\s+/g, " ").toLocaleLowerCase("en-IN");
       if (
         !sellerProfile ||
         sellerProfile.approval_status !== "APPROVED" ||
