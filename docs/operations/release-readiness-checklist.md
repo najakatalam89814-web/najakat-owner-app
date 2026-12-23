@@ -1,3 +1,12 @@
+# Latest evidence — Builds #895 and #896 (2026-12-23)
+
+- Build #895 (push run ID `51361118068`) and PR validation Build #896 (run ID `51361130493`) both completed successfully. For both runs, `backend-test` and Android `build` jobs completed with success.
+- Both runs built the four Owner, Customer, Seller, and Delivery Debug/Test APKs. Build #895 artifact ID `17674338892` (10,218,708 bytes) and PR validation #896 artifact ID `17673864905` (10,218,704 bytes) were downloaded.
+- Both ZIP archives passed integrity testing. All four APK checksums in each archive's `SHA256SUMS.txt` matched the extracted APK files.
+- Build #895 manifest identifies source commit `65c6fd17505058f3c673636447c340b8608f0c0e`. APK SHA-256: Customer `034678b284a60b4bd65ffadee76bddfcd7d75d6216a59ee3f51f84b48082a5f7`; Delivery `aeb45c9fb8ad444e94ec6e188bf71752ca29095772a98c6f0c3419f817945b77`; Owner `2497afe8196e0ba7a52de256624bf137440d398aaa9fbbc5cb06955686ff2074`; Seller `c059aa8732dec595daf2f999312673b039325f541b39a8fc034928631c86967c`.
+- PR validation #896 manifest identifies validation commit `455b5a56a439a315dca9244bbe6e175ea998b3e1`. APK SHA-256: Customer `84d8986b8847743d3ede5e53d3a1ca44a3e6dc988fa8c9cb874222a9f9384e59`; Delivery `6d48874045e689c70af0113f79ae25f7ab779cdb67b763f0aeed678eda2fa043`; Owner `c13b34386903b3f0d92d3e48ef30222f64eba82b531c6a7364d9cf14744b68ee`; Seller `dedb6e7d8367ede8cedba4e41ba6d6c1c46f150a4eda6cbff234c586499748f3`.
+- These are Debug/Test APKs, not production-signed releases. CI does not replace physical-device acceptance. PR #14 remains Draft, open, and unmerged; no production deployment or Play Store publication occurred.
+
 # Latest evidence — Builds #883 and #884 (2026-12-23)
 
 - PR validation Build #883 (run ID `51343714221`) completed successfully: `backend-test` and Android `build` jobs both passed. The test artifact (ID `17667342886`, ZIP size 10,218,690 bytes, SHA-256 `386693765279f7c47862dbb3467fb183496bdaad9fe18294f4ed8e997eb7e590`) was downloaded; ZIP integrity passed and the downloaded digest matched GitHub's artifact digest. All four APK checksum entries passed.
