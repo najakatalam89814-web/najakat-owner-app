@@ -495,7 +495,11 @@ class MainActivity : Activity() {
         if (BuildConfig.APP_ROLE == "customer" && item.title == "Product Catalog & Cart") {
             val token = accessToken
             if (token.isNullOrBlank()) {
-                showError("लॉगिन जरूरी है", "कृपया दोबारा लॉगिन करें।")
+                AlertDialog.Builder(this)
+                    .setTitle("लॉगिन जरूरी है")
+                    .setMessage("कृपया दोबारा लॉगिन करें।")
+                    .setPositiveButton("ठीक है", null)
+                    .show()
             } else {
                 CustomerCatalogScreen(this, token) { showHome() }.show()
             }
