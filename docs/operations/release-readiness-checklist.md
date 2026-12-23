@@ -1,3 +1,11 @@
+# Latest evidence — Build #899: company helpline dialer (2026-12-23)
+
+- Build #899 (push run ID `51368003995`) completed successfully on source commit `42e78842bc69631d2cf4f70fdd2fbaaa255a9529`. Both `backend-test` and Android `build` jobs completed with success. Backend dependency install, JavaScript syntax checks, complete backend tests, and production-container build passed; Android built all four Owner, Customer, Seller, and Delivery Debug/Test APKs.
+- Artifact `Najakat-Express-Test-APKs` (ID `17677782062`, ZIP size 10,219,764 bytes; SHA-256 `66af445880ee4b0ecbaca02368bba38fa83a16945269b6f66d8f59e691548fd9`) was downloaded. ZIP integrity passed, and all four APK checksum entries in `SHA256SUMS.txt` matched the extracted APK files.
+- APK SHA-256: Customer `e7db7658ae1591a32da3774568507eaf6c880930042cbe40ad2958a173fb1032`; Delivery `b63e6a72d1a5698bc1b63f8e4ab2287643ba2acb3cdea6ec5d208d6d15097bd8`; Owner `2e652a955de7ddef47dbfb66358aaa5a88a4ec2222a6dc0ac6898f5b3cf5c134`; Seller `aabf0f38ddd120bcb0e4388772240bd0f944897e0aeaa42d60e8a17c4b3d3688`.
+- The shared Android Support screen now displays company helpline `9315011389` and opens the system dialer with `ACTION_DIAL`. It does not request `CALL_PHONE`, initiate a call automatically, or require a runtime phone permission. The user must confirm the call in the dialer. Physical-device behavior still needs acceptance testing.
+- These are Debug/Test APKs, not production-signed releases. PR #14 remains Draft, open, and unmerged. No production deployment or Play Store publication occurred.
+
 # Latest evidence — Builds #895 and #896 (2026-12-23)
 
 - Build #895 (push run ID `51361118068`) and PR validation Build #896 (run ID `51361130493`) both completed successfully. For both runs, `backend-test` and Android `build` jobs completed with success.
