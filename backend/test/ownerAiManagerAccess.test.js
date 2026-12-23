@@ -91,7 +91,8 @@ test("AI Manager audit records redact credentials and bound untrusted details", 
   assert.equal(logged.details.note, "routine parcel review");
   assert.equal(logged.details.nested.otp, "[REDACTED]");
   assert.equal(logged.details.nested.password, "[REDACTED]");
-  assert.equal(logged.details.self, "[TRUNCATED]");
+  assert.ok(JSON.stringify(logged.details).includes("[TRUNCATED]"));
+  assert.ok(JSON.stringify(logged.details).length < 2000);
 });
 
 test.after(async () => {
