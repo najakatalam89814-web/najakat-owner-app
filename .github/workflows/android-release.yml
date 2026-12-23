@@ -43,6 +43,9 @@ jobs:
   signed-release:
     name: Build four signed Release APKs and AABs
     needs: verify
+    # Signing secrets must never be exposed to a manually selected feature/PR branch.
+    if: github.ref == 'refs/heads/main'
+    environment: production
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
