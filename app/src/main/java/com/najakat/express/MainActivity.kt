@@ -497,7 +497,7 @@ class MainActivity : Activity() {
             if (token.isNullOrBlank()) {
                 showError("लॉगिन जरूरी है", "कृपया दोबारा लॉगिन करें।")
             } else {
-                CustomerCatalogScreen(this, token).show()
+                CustomerCatalogScreen(this, token) { showHome() }.show()
             }
             return
         }
