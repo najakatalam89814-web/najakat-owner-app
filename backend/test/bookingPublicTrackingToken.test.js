@@ -179,6 +179,19 @@ test("Seller booking is restricted to the exact Owner-approved pickup address an
     paymentMethod: "CASH",
   };
 
+  const whitespaceVariant = await fetch(`${baseUrl}/api/v1/bookings`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      ...approvedBooking,
+      pickupAddress: "Ward 4   Kasba Main Road",
+    }),
+  });
+  assert.equal(whitespaceVariant.status, 201);
+
   for (const booking of [
     { ...approvedBooking, pickupAddress: "Different Unapproved Pickup Road" },
     { ...approvedBooking, pickupArea: "AMOUR" },
@@ -197,7 +210,7 @@ test("Seller booking is restricted to the exact Owner-approved pickup address an
   const created = db.prepare(
     "SELECT COUNT(*) AS count FROM parcels WHERE seller_id = ?",
   ).get(seller.lastInsertRowid).count;
-  assert.equal(created, 0);
+  assert.equal(created, 1);
 });
 
 test.after(async () => {
