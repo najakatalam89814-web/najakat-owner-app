@@ -1,3 +1,12 @@
+# Latest evidence — Builds #883 and #884 (2026-12-23)
+
+- PR validation Build #883 (run ID `51343714221`) completed successfully: `backend-test` and Android `build` jobs both passed. The test artifact (ID `17667342886`, ZIP size 10,218,690 bytes, SHA-256 `386693765279f7c47862dbb3467fb183496bdaad9fe18294f4ed8e997eb7e590`) was downloaded; ZIP integrity passed and the downloaded digest matched GitHub's artifact digest. All four APK checksum entries passed.
+- PR validation Build #884 (run ID `51343725988`) completed successfully: `backend-test` and Android `build` jobs both passed. The test artifact (ID `17667261388`, ZIP size 10,218,712 bytes, SHA-256 `a62d1156eca63b4ad5f42d33be4117e7fbd9e00ad7fa07dc45cf6a3767485ccc`) was downloaded; ZIP integrity passed and the downloaded digest matched GitHub's artifact digest. All four APK checksum entries passed.
+- Build #883 manifest records branch commit `9099624c6e0fb46d88c11bff523ca9f2bb54c049`; Build #884 PR merge-validation manifest records merge commit `bcb57b752547050f3ea751fcac8895f2edd72800`. Both artifacts contain Owner, Customer, Seller, and Delivery Debug/Test APKs, not production-signed releases.
+- APK sizes for #884: Owner 2,712,968 bytes; Customer 2,712,626 bytes; Seller 2,712,600 bytes; Delivery 2,712,606 bytes. The manifest checksum verification passed for all four.
+- The production release workflow now restricts the signed-release job to `refs/heads/main` and the GitHub `production` environment. The environment itself still needs to be created/configured in GitHub Settings with required reviewers and protected secrets/variables before any production release can run. No signing secrets were created and no production release was initiated.
+- PR #14 remains Draft, open, and unmerged. These CI results do not establish physical-device acceptance or production readiness.
+
 # Latest evidence — Builds #875 and #876 (2026-12-23)
 
 - Build #875 (push run `51288868509`) and PR validation #876 (run `51288877315`) both completed successfully on branch commit `97f659dbde84f53d1063c48e433489eded2c44fa`. Both `backend-test` and Android `build` jobs completed with success.
