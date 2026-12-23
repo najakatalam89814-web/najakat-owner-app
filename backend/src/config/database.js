@@ -112,9 +112,6 @@ export function initializeDatabase() {
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
-    CREATE INDEX IF NOT EXISTS idx_seller_packing_seller_updated
-      ON seller_packing_records(seller_id, updated_at DESC);
-
     CREATE TABLE IF NOT EXISTS delivery_otp_challenges (
       parcel_id INTEGER PRIMARY KEY REFERENCES parcels(id) ON DELETE RESTRICT,
       otp_salt TEXT NOT NULL,
@@ -157,9 +154,6 @@ export function initializeDatabase() {
       approved_by INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
-
-    CREATE INDEX IF NOT EXISTS idx_price_reviews_parcel_created
-      ON parcel_price_reviews(parcel_id, created_at DESC);
 
     CREATE TABLE IF NOT EXISTS parcel_pricing_tariff (
       id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -227,11 +221,38 @@ export function initializeDatabase() {
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
+
+    CREATE TABLE IF NOT EXISTS catalog_products (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      seller_id INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+      name TEXT NOT NULL CHECK (length(name) BETWEEN 3 AND 120),
+      description TEXT NOT NULL CHECK (length(description) BETWEEN 10 AND 3000),
+      category TEXT NOT NULL,
+      sku TEXT,
+      price_paise INTEGER NOT NULL CHECK (price_paise > 0),
+      compare_at_price_paise INTEGER CHECK (compare_at_price_paise IS NULL OR compare_at_price_paise >= price_paise),
+      stock_quantity INTEGER NOT NULL DEFAULT 0 CHECK (stock_quantity >= 0),
+      weight_grams INTEGER NOT NULL CHECK (weight_grams > 0 AND weight_grams <= 1000000),
+      image_urls_json TEXT NOT NULL DEFAULT '[]',
+      status TEXT NOT NULL DEFAULT 'PENDING_REVIEW'
+        CHECK (status IN ('PENDING_REVIEW', 'ACTIVE', 'REJECTED', 'ARCHIVED')),
+      review_note TEXT,
+      reviewed_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      reviewed_at TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_catalog_products_public
+      ON catalog_products(status, category, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_catalog_products_seller
+      ON catalog_products(seller_id, status, updated_at DESC);
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_catalog_products_seller_sku
+      ON catalog_products(seller_id, sku) WHERE sku IS NOT NULL AND sku <> '';
+
     CREATE INDEX IF NOT EXISTS idx_support_cases_user_created
       ON support_cases(user_id, created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_support_cases_status_created
       ON support_cases(status, created_at DESC);
-
     CREATE INDEX IF NOT EXISTS idx_users_role_active
       ON users(role, is_active);
     CREATE INDEX IF NOT EXISTS idx_parcels_customer_created
@@ -240,6 +261,8 @@ export function initializeDatabase() {
       ON parcels(status, created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_parcels_delivery_partner
       ON parcels(delivery_partner_id, status);
+    CREATE INDEX IF NOT EXISTS idx_seller_packing_seller_updated
+      ON seller_packing_records(seller_id, updated_at DESC);
     CREATE INDEX IF NOT EXISTS idx_parcel_events_parcel_created
       ON parcel_events(parcel_id, created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_hub_scans_parcel_created
@@ -255,7 +278,6 @@ export function initializeDatabase() {
       ON audit_logs(actor_user_id, created_at DESC);
   `);
 
-  // Additive migrations: existing SQLite installations receive these columns safely.
   const packingColumns = new Set(
     db.prepare("PRAGMA table_info(seller_packing_records)").all().map((column) => column.name),
   );
@@ -279,8 +301,6 @@ export function initializeDatabase() {
     }
   }
 
-  // Secure public tracking token hashes are nullable during the compatibility rollout.
-  // Existing NRK identifiers remain unchanged and continue to serve operational workflows.
   const refreshedParcelColumns = new Set(
     db.prepare("PRAGMA table_info(parcels)").all().map((column) => column.name),
   );
