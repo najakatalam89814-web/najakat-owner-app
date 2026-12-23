@@ -52,9 +52,13 @@ const product = {
   weightGrams: 450,
   imageUrls: ["https://images.example.com/container.jpg"],
 };
+let productSequence = 0;
 async function createProduct(userId = sellerId, body = product) {
+  const submitted = body === product
+    ? { ...product, sku: `KITCHEN-${String(++productSequence).padStart(3, "0")}` }
+    : body;
   return fetch(`${baseUrl}/api/v1/seller/products`, {
-    method: "POST", headers: headers(userId, "SELLER"), body: JSON.stringify(body),
+    method: "POST", headers: headers(userId, "SELLER"), body: JSON.stringify(submitted),
   });
 }
 
