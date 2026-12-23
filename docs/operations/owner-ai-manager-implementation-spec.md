@@ -6,7 +6,12 @@ Status: guarded foundation only; provider integration and AI conversations are d
 - AI Manager is an Owner-only capability inside the OWNER app.
 - It must not be rendered, exposed, or invoked from CUSTOMER, SELLER, or DELIVERY apps or their API roles.
 - Keep it separate from customer/shopkeeper WhatsApp automation and any public helpline assistant.
-- Owner interaction may support text and, later, optional male/female speech output and speech input. Voice identity is not authentication: every sensitive action still requires the normal Owner login/session and explicit confirmation.
+- Owner interaction is planned for both typed and spoken Hindi/Urdu input, with written and spoken responses.
+- Provide selectable male and female speech voices where the chosen speech provider and device support them; disclose that voice availability and language quality depend on the device/provider.
+- Voice input must be opt-in through Android microphone permission at runtime. Do not listen in the background or retain raw voice recordings by default.
+- Voice output must include a text transcript/visible answer so important information is not audio-only. Provide stop/replay controls and a clear listening state.
+- Voice identity is never authentication: every sensitive action still requires the normal Owner login/session and explicit confirmation. High-risk actions also require an on-screen confirmation.
+- Before activation, separately approve microphone permission, provider/data-processing terms, API spending limit, and any optional voice/telephony service. No permission or paid service is enabled merely because the UI is prepared.
 
 ## Current verified implementation
 - `GET /api/v1/owner/ai-manager/status` is protected by authentication and Owner-role authorization.
