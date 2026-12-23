@@ -1,3 +1,11 @@
+# Latest evidence — Build #872 and UPI payment release gate (2026-12-23)
+
+- Build #872 (run ID `51288109615`) completed successfully on branch commit `9f0370f98eec6068aa401153131ea643413e7ffc`. Both `backend-test` and Android `build` jobs completed with success. Backend syntax checks, complete backend tests, and production-container build passed; all four Owner, Customer, Seller, and Delivery Debug/Test APKs were built.
+- Artifact `Najakat-Express-Test-APKs` (ID `17644445085`, ZIP size 10,218,710 bytes; GitHub SHA-256 `2641e82ec4ba78cd2f363bd01cbd76ce1fbef7bb2fd1915cd4f0ee23eab56c37`) was downloaded by the GitHub connector. The artifact is available, but a local ZIP integrity/checksum verification has not yet been recorded in this checklist.
+- The Owner API currently has a cash-only confirmation endpoint. It explicitly rejects UPI parcels and says UPI must be verified by a payment gateway. The database can store UPI payment rows and a unique transaction reference, but the reviewed route set does not contain a gateway callback/webhook or a verified UPI reconciliation workflow.
+- Therefore, UPI must remain a **production launch blocker**. Never mark an UPI parcel paid from a customer screenshot, QR display, or unverified UTR text. Before enabling UPI, implement a provider-backed signed webhook/status verification or a documented Owner reconciliation process with authoritative bank/UPI statement evidence, duplicate-reference protection, amount/order matching, audit logging, and tests. Do not add a fake “payment successful” action.
+- PR #14 remains Draft, open, and unmerged. These are Debug/Test APKs, not production-signed releases. No production deployment, payment-provider activation, or public release was performed.
+
 # Latest evidence — Build #866 and PR validation #867 (2026-12-23)
 
 - Build #866 (push run `51117865838`) and PR validation #867 (run `51117878491`) completed successfully on branch commit `08ecf7f0b5ac1481f2f722f7b0e0f54a5bae266f`.
