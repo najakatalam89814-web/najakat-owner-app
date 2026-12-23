@@ -70,7 +70,7 @@ function productView(row) {
   };
 }
 
-router.get("/products", (req, res) => {
+router.get("/catalog/products", (req, res) => {
   const parsed = paginationSchema.safeParse(req.query);
   if (!parsed.success) {
     return res.status(HTTP_STATUS.BAD_REQUEST).json({ success: false, message: "Invalid catalog filters." });
@@ -107,7 +107,7 @@ router.get("/products", (req, res) => {
   });
 });
 
-router.get("/products/:id", (req, res) => {
+router.get("/catalog/products/:id", (req, res) => {
   const id = z.coerce.number().int().positive().safeParse(req.params.id);
   if (!id.success) return res.status(HTTP_STATUS.BAD_REQUEST).json({ success: false, message: "Invalid product ID." });
   const row = db.prepare(`
