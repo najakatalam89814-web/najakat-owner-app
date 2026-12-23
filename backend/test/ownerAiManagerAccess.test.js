@@ -95,6 +95,34 @@ test("AI Manager audit records redact credentials and bound untrusted details", 
   assert.ok(JSON.stringify(logged.details).length < 2000);
 });
 
+test("audit log endpoint is Owner-only and paginates safely", async () => {
+  const ownerResponse = await fetch(`${baseUrl}/api/v1/owner/audit-logs?limit=1&offset=0`, {
+    headers: auth(accounts.OWNER, "OWNER"),
+  });
+  assert.equal(ownerResponse.status, 200);
+  const ownerBody = await ownerResponse.json();
+  assert.equal(ownerBody.success, true);
+  assert.equal(ownerBody.auditLogs.length <= 1, true);
+  assert.equal(ownerBody.pagination.limit, 1);
+  assert.equal(typeof ownerBody.pagination.total, "number");
+
+  for (const role of ["CUSTOMER", "SELLER", "DELIVERY"]) {
+    const response = await fetch(`${baseUrl}/api/v1/owner/audit-logs`, {
+      headers: auth(accounts[role], role),
+    });
+    assert.equal(response.status, 403, `${role} must not read Owner audit logs`);
+  }
+});
+
+test("audit log endpoint rejects invalid pagination and filters", async () => {
+  for (const query of ["?limit=0", "?limit=101", "?offset=-1", "?unexpected=value"]) {
+    const response = await fetch(`${baseUrl}/api/v1/owner/audit-logs${query}`, {
+      headers: auth(accounts.OWNER, "OWNER"),
+    });
+    assert.equal(response.status, 400, `query ${query} must be rejected`);
+  }
+});
+
 test.after(async () => {
   await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   closeDatabase();
