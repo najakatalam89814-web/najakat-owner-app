@@ -534,3 +534,12 @@ The following are not safe to invent in source code or legal documents. They mus
   - Owner: 2,422,506 bytes.
   - Seller: 2,422,730 bytes.
 - Manifest identifies all four as Debug/Test APKs, not production-signed releases. Physical-device acceptance and production no-go gates remain outstanding. PR #14 remains Draft and unmerged.
+
+
+## CI verification — Builds #889 and #890 — 2026-12-23
+
+- Build #889 (push run ID `51345053309`) and PR validation #890 (run ID `51345061806`) completed successfully on branch commit `d9e0d900df2f9d48ce558693706780ad181ba968`.
+- Both runs passed the backend-test and Android build jobs. Backend dependency installation, JavaScript syntax checks, complete backend tests, and production-container build passed. Android built all four Owner, Customer, Seller, and Delivery Debug/Test APKs and uploaded the test artifact.
+- Build #889 artifact ID `17668056293`, ZIP size 10,218,705 bytes. PR validation #890 artifact ID `17668755385`, ZIP size 10,218,692 bytes. Artifacts are available in GitHub Actions; ZIP/APK checksums have not yet been independently downloaded and verified in this entry.
+- These are Debug/Test APKs, not production-signed releases. CI success does not establish physical-device acceptance or production readiness. PR #14 remains Draft and unmerged.
+- Account phone-number verification remains a documented implementation specification only. No SMS provider, DLT registration, OTP sending, or paid subscription has been activated.
