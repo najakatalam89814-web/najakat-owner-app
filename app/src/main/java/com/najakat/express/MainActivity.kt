@@ -648,6 +648,19 @@ class MainActivity : Activity() {
         scroll.addView(page)
         addHeader(page, if (isOwner) "Support Cases" else "Help & Support")
 
+        page.addView(makeText("कंपनी हेल्पलाइन: 9315011389", 16, navy, true), itemParams())
+        val callHelpline = Button(this).apply {
+            text = "कंपनी हेल्पलाइन पर कॉल करें"
+            setOnClickListener {
+                val dialIntent = android.content.Intent(
+                    android.content.Intent.ACTION_DIAL,
+                    android.net.Uri.parse("tel:9315011389")
+                )
+                startActivity(dialIntent)
+            }
+        }
+        page.addView(callHelpline, itemParams())
+
         val status = makeText("सहायता रिक्वेस्ट लोड हो रही है।", 14, muted, false)
         page.addView(status, itemParams())
         val pageSize = 25
