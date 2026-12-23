@@ -80,6 +80,21 @@ test("parcel booking returns a one-time secure token and persists only its hash"
   const publicBody = await publicLookup.json();
   assert.equal(publicBody.parcel.tracking_id, body.trackingId);
   assert.equal(JSON.stringify(publicBody).includes(tokenHash), false);
+
+  // The plaintext token is returned only by booking/token-rotation actions.
+  // Authenticated parcel lists and detail responses must never expose the stored hash.
+  const headers = { Authorization: `Bearer ${accessToken}` };
+  const listResponse = await fetch(`${baseUrl}/api/v1/parcels`, { headers });
+  assert.equal(listResponse.status, 200);
+  const listBody = await listResponse.json();
+  assert.equal(JSON.stringify(listBody).includes(tokenHash), false);
+  assert.equal(JSON.stringify(listBody).includes(body.publicTrackingToken), false);
+
+  const detailResponse = await fetch(`${baseUrl}/api/v1/parcels/${body.trackingId}`, { headers });
+  assert.equal(detailResponse.status, 200);
+  const detailBody = await detailResponse.json();
+  assert.equal(JSON.stringify(detailBody).includes(tokenHash), false);
+  assert.equal(JSON.stringify(detailBody).includes(body.publicTrackingToken), false);
 });
 
 
