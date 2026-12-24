@@ -713,18 +713,13 @@ class MainActivity : Activity() {
         scroll.addView(page)
         addHeader(page, if (isOwner) "Support Cases" else "Help & Support")
 
-        page.addView(makeText("कंपनी हेल्पलाइन: 9315011389", 16, navy, true), itemParams())
-        val callHelpline = Button(this).apply {
-            text = "कंपनी हेल्पलाइन पर कॉल करें"
-            setOnClickListener {
-                val dialIntent = android.content.Intent(
-                    android.content.Intent.ACTION_DIAL,
-                    android.net.Uri.parse("tel:9315011389")
-                )
-                startActivity(dialIntent)
-            }
-        }
-        page.addView(callHelpline, itemParams())
+        page.addView(
+            makeText(
+                "कंपनी का सार्वजनिक हेल्पलाइन नंबर अभी उपलब्ध नहीं है। कृपया ऐप से सहायता रिक्वेस्ट भेजें।",
+                14, muted, false
+            ),
+            itemParams()
+        )
 
         val status = makeText("सहायता रिक्वेस्ट लोड हो रही है।", 14, muted, false)
         page.addView(status, itemParams())
@@ -3819,21 +3814,35 @@ class MainActivity : Activity() {
         page.addView(summary)
         val records = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         page.addView(records)
+        val pageSize = 100
+        var pageOffset = 0
+        var totalRecords = 0
+        val pageInfo = makeText("", 13, muted, true)
+        val pageControls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val previous = Button(this).apply { text = "पिछले 100 रिकॉर्ड"; isEnabled = false }
+        val next = Button(this).apply { text = "अगले 100 रिकॉर्ड"; isEnabled = false }
+        pageControls.addView(previous, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(6) })
+        pageControls.addView(next, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginStart = dp(6) })
+        page.addView(pageControls, itemParams())
+        page.addView(pageInfo, itemParams())
         setContentView(scroll)
 
-        fun loadRevenue() {
+        fun loadRevenue(offset: Int = pageOffset) {
+            pageOffset = offset.coerceAtLeast(0)
             summary.text = "कंपनी कमीशन रिकॉर्ड लोड हो रहे हैं..."
             records.removeAllViews()
-            ApiClient.request("owner/company-revenue?limit=100&offset=0", accessToken = accessToken) { result ->
+            ApiClient.request("owner/company-revenue?limit=$pageSize&offset=$pageOffset", accessToken = accessToken) { result ->
                 result.fold(
                     onSuccess = { response ->
                         val totals = response.optJSONObject("totals")
                         val entries = response.optJSONArray("entries")
+                        val pagination = response.optJSONObject("pagination")
                         val totalPaise = totals?.optLong("totalCommissionPaise") ?: 0L
-                        val count = totals?.optInt("entryCount") ?: 0
-                        summary.text = "कुल दर्ज कंपनी कमीशन: ₹${String.format("%.2f", totalPaise / 100.0)}\nकुल रिकॉर्ड: $count\nयह दर्ज कमीशन का हिसाब है; इसे बैंक में प्राप्त रकम न समझें।"
+                        totalRecords = pagination?.optInt("total", totals?.optInt("entryCount") ?: 0)
+                            ?: (totals?.optInt("entryCount") ?: 0)
+                        summary.text = "कुल दर्ज कंपनी कमीशन: ₹${String.format("%.2f", totalPaise / 100.0)}\nकुल रिकॉर्ड: $totalRecords\nयह दर्ज कमीशन का हिसाब है; इसे बैंक में प्राप्त रकम न समझें।"
                         if (entries == null || entries.length() == 0) {
-                            records.addView(makeText("अभी कंपनी कमीशन का कोई रिकॉर्ड नहीं है।", 14, muted, false))
+                            records.addView(makeText("अभी इस पेज पर कंपनी कमीशन का कोई रिकॉर्ड नहीं है।", 14, muted, false))
                         } else {
                             for (index in 0 until entries.length()) {
                                 val entry = entries.optJSONObject(index) ?: continue
@@ -3851,15 +3860,26 @@ class MainActivity : Activity() {
                                 records.addView(card, itemParams())
                             }
                         }
+                        pageInfo.text = if (totalRecords == 0) "कोई रिकॉर्ड नहीं" else "दिखाए गए रिकॉर्ड: ${pageOffset + 1}–${pageOffset + (entries?.length() ?: 0)} / $totalRecords"
+                        previous.isEnabled = pageOffset > 0
+                        next.isEnabled = pagination?.optBoolean("hasMore", false)
+                            ?: (pageOffset + (entries?.length() ?: 0) < totalRecords)
                     },
-                    onFailure = { error -> summary.text = error.message ?: "कंपनी कमीशन रिकॉर्ड लोड नहीं हुए।" }
+                    onFailure = { error ->
+                        summary.text = error.message ?: "कंपनी कमीशन रिकॉर्ड लोड नहीं हुए।"
+                        pageInfo.text = ""
+                        previous.isEnabled = false
+                        next.isEnabled = false
+                    }
                 )
             }
         }
 
+        previous.setOnClickListener { loadRevenue(pageOffset - pageSize) }
+        next.setOnClickListener { if (pageOffset + pageSize < totalRecords) loadRevenue(pageOffset + pageSize) }
         val refresh = Button(this).apply {
             text = "कमीशन रिकॉर्ड Refresh करें"
-            setOnClickListener { loadRevenue() }
+            setOnClickListener { loadRevenue(0) }
         }
         page.addView(refresh, itemParams())
         val back = Button(this).apply {
