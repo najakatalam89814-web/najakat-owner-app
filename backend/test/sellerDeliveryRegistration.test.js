@@ -228,6 +228,13 @@ test("Seller and Delivery registrations stay inactive until Owner approval", asy
   });
   assert.equal(suspend.status, 200);
   assert.equal((await login("9110000101", "SellerPass123")).status, 401);
+
+  const suspendDelivery = await fetch(`${baseUrl}/api/v1/owner/delivery-partners/${delivery.userId}/approval`, {
+    method: "PATCH", headers: ownerHeaders, body: JSON.stringify({ status: "SUSPENDED" }),
+  });
+  assert.equal(suspendDelivery.status, 200);
+  assert.equal((await login("9110000102", "DeliveryPass123")).status, 401);
+  assert.equal(db.prepare("SELECT is_active FROM users WHERE id = ?").get(delivery.userId).is_active, 0);
 });
 
 test.after(async () => {
