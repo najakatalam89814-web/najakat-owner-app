@@ -130,29 +130,34 @@ router.post(
       });
     }
     const expense = parsed.data;
-    const result = db.prepare(`
-      INSERT INTO owner_expenses
-        (category, amount_paise, description, payment_method, expense_date, receipt_reference, created_by)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
-    `).run(
-      expense.category,
-      expense.amountPaise,
-      expense.description,
-      expense.paymentMethod,
-      expense.expenseDate,
-      expense.receiptReference || null,
-      req.auth.userId,
-    );
-    const id = Number(result.lastInsertRowid);
-    db.prepare(`
-      INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details_json, ip_address)
-      VALUES (?, 'OWNER_EXPENSE_RECORDED', 'OWNER_EXPENSE', ?, ?, ?)
-    `).run(req.auth.userId, String(id), JSON.stringify({
-      category: expense.category,
-      amountPaise: expense.amountPaise,
-      paymentMethod: expense.paymentMethod,
-      expenseDate: expense.expenseDate,
-    }), req.ip || null);
+    // Keep the financial record and its audit trail indivisible: if either write
+    // fails, SQLite rolls back both so reports never contain an unaudited expense.
+    const id = db.transaction(() => {
+      const result = db.prepare(`
+        INSERT INTO owner_expenses
+          (category, amount_paise, description, payment_method, expense_date, receipt_reference, created_by)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+      `).run(
+        expense.category,
+        expense.amountPaise,
+        expense.description,
+        expense.paymentMethod,
+        expense.expenseDate,
+        expense.receiptReference || null,
+        req.auth.userId,
+      );
+      const expenseId = Number(result.lastInsertRowid);
+      db.prepare(`
+        INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details_json, ip_address)
+        VALUES (?, 'OWNER_EXPENSE_RECORDED', 'OWNER_EXPENSE', ?, ?, ?)
+      `).run(req.auth.userId, String(expenseId), JSON.stringify({
+        category: expense.category,
+        amountPaise: expense.amountPaise,
+        paymentMethod: expense.paymentMethod,
+        expenseDate: expense.expenseDate,
+      }), req.ip || null);
+      return expenseId;
+    })();
     return res.status(HTTP_STATUS.CREATED).json({
       success: true,
       expense: { id, ...expense },
