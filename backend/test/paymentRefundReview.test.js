@@ -143,6 +143,25 @@ test("approval is recorded only and does not mark payment refunded or transfer m
   assert.equal(refund.completed_at, null);
 });
 
+test("Owner payment register keeps overall totals stable when records are filtered", async () => {
+  db.prepare(
+    "INSERT INTO payments (parcel_id, amount_paise, method, status, transaction_reference) VALUES (?, 2500, 'CASH', 'PENDING', 'PAY-REGISTER-PENDING')",
+  ).run(parcelId);
+  const response = await fetch(baseUrl + "/api/v1/payments/?status=PAID&limit=100&offset=0", {
+    headers: auth(ownerId, "OWNER"),
+  });
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.ok(body.payments.every((payment) => payment.status === "PAID"));
+  assert.ok(body.totals.pendingAmountPaise >= 2500);
+  assert.ok(body.totals.paidAmountPaise >= 10000);
+
+  const denied = await fetch(baseUrl + "/api/v1/payments/", {
+    headers: auth(customerId, "CUSTOMER"),
+  });
+  assert.equal(denied.status, 403);
+});
+
 test.after(async () => {
   await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   closeDatabase();
