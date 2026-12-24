@@ -121,6 +121,11 @@ class MainActivity : Activity() {
                     "बुकिंग वजन और Seller द्वारा दर्ज वास्तविक वजन की तुलना करें। जाँच से कीमत अपने-आप नहीं बदलेगी।"
                 ),
                 MenuItem(
+                    "Refund Review",
+                    "ग्राहकों के रिफंड अनुरोध की जाँच और निर्णय।",
+                    "हर अनुरोध की रकम और कारण देखें। मंजूरी केवल समीक्षा रिकॉर्ड करेगी; इससे अपने-आप पैसा वापस नहीं जाएगा।"
+                ),
+                MenuItem(
                     "Owner Dashboard",
                     "आज की बुकिंग, भुगतान और काम की स्थिति।",
                     "कंपनी के पार्सल, भुगतान, लंबित मंजूरियाँ और रिपोर्ट का सारांश।"
@@ -485,6 +490,10 @@ class MainActivity : Activity() {
     }
 
     private fun showDetail(item: MenuItem) {
+        if (BuildConfig.APP_ROLE == "owner" && item.title == "Refund Review") {
+            showOwnerRefundReviewScreen()
+            return
+        }
         if (BuildConfig.APP_ROLE == "owner" && item.title == "Owner AI Manager") {
             showOwnerAiManagerUnavailableScreen()
             return
@@ -4207,6 +4216,131 @@ class MainActivity : Activity() {
         if (accessToken.isNullOrBlank()) {
             status.text = "Owner लॉगिन जरूरी है।"
         } else loadLogs()
+    }
+
+
+    private fun showOwnerRefundReviewScreen() {
+        val scroll = ScrollView(this).apply { setBackgroundColor(backgroundColor); isFillViewport = true }
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(22), dp(20), dp(30))
+        }
+        scroll.addView(page)
+        addHeader(page, "Refund Review")
+        val status = makeText("लंबित अनुरोध लोड हो रहे हैं...", 14, muted, false)
+        page.addView(status, itemParams())
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        page.addView(list, itemParams())
+        page.addView(Button(this).apply {
+            text = "मुख्य पेज पर वापस जाएँ"
+            setTextColor(white)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
+            setOnClickListener { showHome() }
+        }, itemParams())
+        setContentView(scroll)
+
+        fun loadRefunds() {
+            list.removeAllViews()
+            status.text = "लंबित रिफंड अनुरोध लोड हो रहे हैं..."
+            ApiClient.request("payments/refunds/pending", accessToken = accessToken) { result ->
+                result.fold(
+                    onSuccess = { response ->
+                        val refunds = response.optJSONArray("refunds")
+                        if (refunds == null || refunds.length() == 0) {
+                            status.text = "अभी कोई लंबित रिफंड अनुरोध नहीं है।"
+                            return@fold
+                        }
+                        status.text = "Owner समीक्षा के लिए लंबित अनुरोध: ${refunds.length()}"
+                        for (i in 0 until refunds.length()) {
+                            val refund = refunds.optJSONObject(i) ?: continue
+                            val id = refund.optLong("id")
+                            val card = LinearLayout(this).apply {
+                                orientation = LinearLayout.VERTICAL
+                                setPadding(dp(14), dp(12), dp(14), dp(12))
+                                background = rounded(white, 12)
+                            }
+                            card.addView(makeText(
+                                "Refund #$id — ${refund.optString("trackingId")}",
+                                16, navy, true
+                            ))
+                            card.addView(makeText(
+                                "रकम: ₹${String.format("%.2f", refund.optLong("amountPaise") / 100.0)}\n" +
+                                "भुगतान तरीका: ${refund.optString("paymentMethod")}\n" +
+                                "कारण: ${refund.optString("reason")}\n" +
+                                "ग्राहक ID: ${refund.optString("customerId")}\n" +
+                                "लेन-देन संदर्भ: ${refund.optString("transactionReference", "—")}\n" +
+                                "अनुरोध समय: ${refund.optString("createdAt")}",
+                                13, muted, false
+                            ).apply { setPadding(0, dp(7), 0, dp(8)) })
+                            val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                            val approve = Button(this).apply {
+                                text = "मंजूर करें"
+                                setOnClickListener { reviewRefund(id, "APPROVE", "") { loadRefunds() } }
+                            }
+                            val reject = Button(this).apply {
+                                text = "अस्वीकार करें"
+                                setOnClickListener {
+                                    val reason = EditText(this@MainActivity).apply {
+                                        hint = "अस्वीकार करने का कारण (कम से कम 4 अक्षर)"
+                                        minLines = 2
+                                    }
+                                    AlertDialog.Builder(this@MainActivity)
+                                        .setTitle("रिफंड अनुरोध अस्वीकार करें")
+                                        .setView(reason)
+                                        .setNegativeButton("वापस", null)
+                                        .setPositiveButton("अस्वीकार करें") { _, _ ->
+                                            val note = reason.text.toString().trim()
+                                            if (note.length < 4) {
+                                                Toast.makeText(this@MainActivity, "कृपया कारण लिखें।", Toast.LENGTH_LONG).show()
+                                            } else reviewRefund(id, "REJECT", note) { loadRefunds() }
+                                        }
+                                        .show()
+                                }
+                            }
+                            actions.addView(approve, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(5) })
+                            actions.addView(reject, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginStart = dp(5) })
+                            card.addView(actions)
+                            list.addView(card, itemParams())
+                        }
+                    },
+                    onFailure = { error ->
+                        status.text = error.message ?: "रिफंड अनुरोध लोड नहीं हो सके।"
+                    }
+                )
+            }
+        }
+        loadRefunds()
+    }
+
+    private fun reviewRefund(refundId: Long, decision: String, note: String, onComplete: () -> Unit) {
+        val body = JSONObject().apply {
+            put("decision", decision)
+            put("note", note)
+        }
+        ApiClient.request(
+            "payments/refunds/$refundId/review",
+            method = "POST",
+            accessToken = accessToken,
+            body = body
+        ) { result ->
+            result.fold(
+                onSuccess = { response ->
+                    Toast.makeText(
+                        this,
+                        response.optString("message", "निर्णय रिकॉर्ड हो गया।"),
+                        Toast.LENGTH_LONG
+                    ).show()
+                    onComplete()
+                },
+                onFailure = { error ->
+                    AlertDialog.Builder(this)
+                        .setTitle("निर्णय सेव नहीं हुआ")
+                        .setMessage(error.message ?: "कृपया दोबारा कोशिश करें।")
+                        .setPositiveButton("ठीक है", null)
+                        .show()
+                }
+            )
+        }
     }
 
     private fun showOwnerDeliveryPartnersScreen() {
