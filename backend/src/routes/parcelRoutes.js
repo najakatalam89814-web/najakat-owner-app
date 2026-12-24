@@ -414,9 +414,14 @@ router.post(
     }
 
     const confirmPickup = db.transaction(() => {
-      db.prepare(
-        "UPDATE parcels SET status = ?, updated_at = datetime('now') WHERE id = ? AND delivery_partner_id = ?",
-      ).run(PARCEL_STATUSES.PICKED_UP, parcel.id, req.auth.userId);
+      const updated = db.prepare(
+        "UPDATE parcels SET status = ?, updated_at = datetime('now') WHERE id = ? AND delivery_partner_id = ? AND status = ?",
+      ).run(PARCEL_STATUSES.PICKED_UP, parcel.id, req.auth.userId, PARCEL_STATUSES.PICKUP_ASSIGNED);
+      if (updated.changes !== 1) {
+        const conflict = new Error("Parcel pickup state changed during confirmation.");
+        conflict.code = "PICKUP_CONFIRMATION_CONFLICT";
+        throw conflict;
+      }
 
       db.prepare(
         "INSERT INTO parcel_events (parcel_id, event_type, description, location, actor_user_id) VALUES (?, ?, ?, ?, ?)",
@@ -438,7 +443,17 @@ router.post(
       );
     });
 
-    confirmPickup();
+    try {
+      confirmPickup();
+    } catch (error) {
+      if (error.code === "PICKUP_CONFIRMATION_CONFLICT") {
+        return res.status(HTTP_STATUS.CONFLICT).json({
+          success: false,
+          message: "Parcel pickup was already confirmed. Refresh the parcel list.",
+        });
+      }
+      throw error;
+    }
     return res.status(HTTP_STATUS.OK).json({
       success: true,
       message: "Parcel pickup confirmed. It must now be scanned at the hub.",
