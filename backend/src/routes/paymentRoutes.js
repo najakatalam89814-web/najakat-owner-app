@@ -131,8 +131,7 @@ router.get(
         COUNT(CASE WHEN py.status = 'PAID' THEN 1 END) AS paid_count,
         COUNT(CASE WHEN py.status = 'PENDING' THEN 1 END) AS pending_count
       FROM payments py
-      ${where}
-    `).get(...values);
+    `).get();
     return res.status(HTTP_STATUS.OK).json({
       success: true,
       payments: rows.map(paymentView),
