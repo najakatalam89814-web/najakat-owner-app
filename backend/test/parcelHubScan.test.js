@@ -221,13 +221,16 @@ test("Owner hub action queue returns only hub-relevant parcels with safe paginat
 });
 
 test("parcel list pagination totals stay scoped to each authenticated role", async () => {
+  const expectedCustomerTotal = db.prepare("SELECT COUNT(*) AS total FROM parcels WHERE customer_id = ?").get(customerId).total;
+  const expectedOwnerTotal = db.prepare("SELECT COUNT(*) AS total FROM parcels").get().total;
   const customerPage = await fetch(`${baseUrl}/api/v1/parcels?limit=1&page=1`, {
     headers: auth(customerId, "CUSTOMER"),
   });
   assert.equal(customerPage.status, 200);
   const customerPayload = await customerPage.json();
-  assert.equal(customerPayload.pagination.total, 2);
-  assert.equal(customerPayload.pagination.totalPages, 2);
+  assert.equal(customerPayload.pagination.total, expectedCustomerTotal);
+  assert.equal(customerPayload.pagination.totalPages, expectedCustomerTotal);
+  assert.ok(expectedCustomerTotal >= 2);
   assert.equal(customerPayload.pagination.hasMore, true);
   assert.equal(customerPayload.parcels.length, 1);
 
@@ -236,7 +239,7 @@ test("parcel list pagination totals stay scoped to each authenticated role", asy
   });
   assert.equal(customerSecondPage.status, 200);
   const secondPayload = await customerSecondPage.json();
-  assert.equal(secondPayload.pagination.hasMore, false);
+  assert.equal(secondPayload.pagination.hasMore, expectedCustomerTotal > 2);
   assert.notEqual(secondPayload.parcels[0].tracking_id, customerPayload.parcels[0].tracking_id);
 
   const deliveryPage = await fetch(`${baseUrl}/api/v1/parcels?limit=1&page=1`, {
@@ -260,7 +263,7 @@ test("parcel list pagination totals stay scoped to each authenticated role", asy
     headers: auth(ownerId, "OWNER"),
   });
   assert.equal(ownerPage.status, 200);
-  assert.equal((await ownerPage.json()).pagination.total, 2);
+  assert.equal((await ownerPage.json()).pagination.total, expectedOwnerTotal);
 });
 
 test.after(async () => {
