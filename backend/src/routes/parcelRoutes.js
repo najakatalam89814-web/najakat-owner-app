@@ -322,6 +322,7 @@ router.get(
     }
 
     let rows;
+    let total;
     let hubQueueTotal;
     if (req.auth.role === USER_ROLES.OWNER && hubQueueRequested) {
       const hubStatuses = [
@@ -333,22 +334,27 @@ router.get(
       hubQueueTotal = db.prepare(
         `SELECT COUNT(*) AS total FROM parcels WHERE status IN (${placeholders})`,
       ).get(...hubStatuses).total;
+      total = hubQueueTotal;
       rows = db.prepare(
         `SELECT tracking_id, sender_name, receiver_name, item_category, weight_kg, status, payment_method, payment_status, final_amount_paise, seller_id, delivery_partner_id, created_at FROM parcels WHERE status IN (${placeholders}) ORDER BY id DESC LIMIT ? OFFSET ?`,
       ).all(...hubStatuses, limit, offset);
     } else if (req.auth.role === USER_ROLES.OWNER) {
+      total = db.prepare("SELECT COUNT(*) AS total FROM parcels").get().total;
       rows = db.prepare(
         "SELECT tracking_id, sender_name, receiver_name, item_category, weight_kg, status, payment_method, payment_status, final_amount_paise, seller_id, delivery_partner_id, created_at FROM parcels ORDER BY id DESC LIMIT ? OFFSET ?",
       ).all(limit, offset);
     } else if (req.auth.role === USER_ROLES.CUSTOMER) {
+      total = db.prepare("SELECT COUNT(*) AS total FROM parcels WHERE customer_id = ?").get(req.auth.userId).total;
       rows = db.prepare(
         "SELECT tracking_id, sender_name, receiver_name, item_category, weight_kg, status, payment_method, payment_status, final_amount_paise, created_at FROM parcels WHERE customer_id = ? ORDER BY id DESC LIMIT ? OFFSET ?",
       ).all(req.auth.userId, limit, offset);
     } else if (req.auth.role === USER_ROLES.SELLER) {
+      total = db.prepare("SELECT COUNT(*) AS total FROM parcels WHERE seller_id = ?").get(req.auth.userId).total;
       rows = db.prepare(
         "SELECT tracking_id, sender_name, receiver_name, item_category, weight_kg, status, payment_status, created_at FROM parcels WHERE seller_id = ? ORDER BY id DESC LIMIT ? OFFSET ?",
       ).all(req.auth.userId, limit, offset);
     } else {
+      total = db.prepare("SELECT COUNT(*) AS total FROM parcels WHERE delivery_partner_id = ?").get(req.auth.userId).total;
       rows = db.prepare(
         "SELECT tracking_id, sender_name, sender_phone, pickup_address, receiver_name, receiver_phone, delivery_address, item_category, weight_kg, status, payment_status, created_at FROM parcels WHERE delivery_partner_id = ? ORDER BY id DESC LIMIT ? OFFSET ?",
       ).all(req.auth.userId, limit, offset);
@@ -358,12 +364,11 @@ router.get(
       success: true,
       page,
       limit,
-      ...(hubQueueRequested ? {
-        pagination: {
-          total: hubQueueTotal,
-          hasMore: offset + rows.length < hubQueueTotal,
-        },
-      } : {}),
+      pagination: {
+        total,
+        hasMore: offset + rows.length < total,
+        totalPages: Math.ceil(total / limit),
+      },
       parcels: rows,
     });
   },
