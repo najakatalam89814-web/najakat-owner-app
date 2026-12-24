@@ -149,4 +149,140 @@ router.get(
   },
 );
 
+ 
+// Customer refund requests are recorded for Owner review only. This endpoint
+// never sends money or changes a payment to REFUNDED.
+router.post(
+  "/parcel/:trackingId/refunds",
+  requireAuth,
+  allowRoles(USER_ROLES.CUSTOMER),
+  (req, res) => {
+    const tracking = trackingSchema.safeParse(req.params.trackingId);
+    const body = z.object({
+      paymentId: z.number().int().positive(),
+      amountPaise: z.number().int().positive().max(100000000),
+      reason: z.string().trim().min(4).max(500),
+    }).strict().safeParse(req.body);
+    if (!tracking.success || !body.success) {
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({
+        success: false,
+        message: "Valid tracking ID, payment, refund amount and reason are required.",
+      });
+    }
+    const parcel = parcelForUser(tracking.data, req.auth);
+    if (!parcel) {
+      return res.status(HTTP_STATUS.NOT_FOUND).json({ success: false, message: "Parcel not found." });
+    }
+    const payment = db.prepare(
+      "SELECT id, amount_paise, status FROM payments WHERE id = ? AND parcel_id = ?",
+    ).get(body.data.paymentId, parcel.id);
+    if (!payment || !["PAID", "PARTIALLY_REFUNDED"].includes(payment.status)) {
+      return res.status(HTTP_STATUS.CONFLICT).json({
+        success: false,
+        message: "Only a verified paid payment can be submitted for refund review.",
+      });
+    }
+
+    try {
+      const createRequest = db.transaction(() => {
+        const reserved = db.prepare(
+          `SELECT COALESCE(SUM(amount_paise), 0) AS amount FROM payment_refunds
+           WHERE payment_id = ? AND status IN ('REQUESTED', 'APPROVED', 'PROCESSING', 'SUCCEEDED')`,
+        ).get(payment.id).amount;
+        const remaining = payment.amount_paise - reserved;
+        if (body.data.amountPaise > remaining) {
+          return { conflict: true, remaining };
+        }
+        const duplicate = db.prepare(
+          `SELECT id FROM payment_refunds
+           WHERE payment_id = ? AND requested_by = ?
+             AND status IN ('REQUESTED', 'APPROVED', 'PROCESSING')
+           LIMIT 1`,
+        ).get(payment.id, req.auth.userId);
+        if (duplicate) return { duplicate: duplicate.id };
+
+        const result = db.prepare(
+          `INSERT INTO payment_refunds (payment_id, amount_paise, reason, requested_by)
+           VALUES (?, ?, ?, ?)`,
+        ).run(payment.id, body.data.amountPaise, body.data.reason, req.auth.userId);
+        const refundId = Number(result.lastInsertRowid);
+        db.prepare(
+          `INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details_json, ip_address)
+           VALUES (?, 'REFUND_REQUESTED', 'PAYMENT_REFUND', ?, ?, ?)`,
+        ).run(
+          req.auth.userId,
+          String(refundId),
+          JSON.stringify({ trackingId: parcel.tracking_id, paymentId: payment.id, amountPaise: body.data.amountPaise }),
+          req.ip || null,
+        );
+        return { refundId };
+      });
+
+      const outcome = createRequest();
+      if (outcome.conflict) {
+        return res.status(HTTP_STATUS.CONFLICT).json({
+          success: false,
+          message: "Refund amount is higher than the remaining refundable amount.",
+          remainingAmountPaise: outcome.remaining,
+        });
+      }
+      if (outcome.duplicate) {
+        return res.status(HTTP_STATUS.CONFLICT).json({
+          success: false,
+          message: "A refund request for this payment is already awaiting review.",
+          refundId: outcome.duplicate,
+        });
+      }
+      return res.status(HTTP_STATUS.CREATED).json({
+        success: true,
+        refundId: outcome.refundId,
+        status: "REQUESTED",
+        message: "Refund request recorded for Owner review. No money has been transferred.",
+      });
+    } catch {
+      return res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({
+        success: false,
+        message: "Refund request could not be saved. Please try again.",
+      });
+    }
+  },
+);
+
+// Owner-only queue for refund decisions. Decisions and transfers are separate
+// guarded actions and are intentionally not performed by this read endpoint.
+router.get(
+  "/refunds/pending",
+  requireAuth,
+  allowRoles(USER_ROLES.OWNER),
+  (req, res) => {
+    const rows = db.prepare(
+      `SELECT r.id, r.amount_paise, r.reason, r.status, r.created_at,
+        py.id AS payment_id, py.method, py.transaction_reference,
+        p.tracking_id, p.customer_id
+       FROM payment_refunds r
+       JOIN payments py ON py.id = r.payment_id
+       JOIN parcels p ON p.id = py.parcel_id
+       WHERE r.status = 'REQUESTED'
+       ORDER BY r.created_at ASC, r.id ASC
+       LIMIT 100`,
+    ).all();
+    return res.status(HTTP_STATUS.OK).json({
+      success: true,
+      refunds: rows.map((row) => ({
+        id: row.id,
+        trackingId: row.tracking_id,
+        paymentId: row.payment_id,
+        customerId: row.customer_id,
+        amountPaise: row.amount_paise,
+        reason: row.reason,
+        paymentMethod: row.method,
+        transactionReference: row.transaction_reference || null,
+        status: row.status,
+        createdAt: row.created_at,
+      })),
+      message: "Pending refund requests for Owner review. No refunds are executed here.",
+    });
+  },
+);
+
 export default router;
