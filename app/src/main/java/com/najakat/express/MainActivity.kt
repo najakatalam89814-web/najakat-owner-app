@@ -280,6 +280,11 @@ class MainActivity : Activity() {
                     "भुगतान के लिए Cash और UPI विकल्प रखे जाएँगे।"
                 ),
                 MenuItem(
+                    "Scan UPI QR",
+                    "दुकानदार या भुगतान QR को सुरक्षित तरीके से स्कैन करें।",
+                    "QR से UPI ID, प्राप्तकर्ता और दिखाई गई राशि पढ़कर पुष्टि स्क्रीन दिखाई जाएगी। स्कैन करने मात्र से भुगतान नहीं होगा।"
+                ),
+                MenuItem(
                     "Booking History",
                     "पुरानी बुकिंग का रिकॉर्ड।",
                     "पहले किए गए पार्सल बुकिंग का रिकॉर्ड यहाँ दिखेगा।"
@@ -512,6 +517,10 @@ class MainActivity : Activity() {
         if ((BuildConfig.APP_ROLE == "customer" && item.title == "Book a Parcel") ||
             (BuildConfig.APP_ROLE == "seller" && item.title == "Parcel Booking")) {
             showBookingScreen()
+            return
+        }
+        if (BuildConfig.APP_ROLE == "customer" && item.title == "Scan UPI QR") {
+            showCustomerUpiQrScanner()
             return
         }
         if (BuildConfig.APP_ROLE == "customer" &&
@@ -1766,6 +1775,67 @@ class MainActivity : Activity() {
             submit.isEnabled = false
         }
         setContentView(scroll)
+    }
+
+    /**
+     * Scan a merchant UPI QR and show its details before the user chooses
+     * whether to hand the URI to an installed UPI app. Scanning never records
+     * a payment as successful; only a verified backend/provider confirmation can.
+     */
+    private fun showCustomerUpiQrScanner() {
+        if (BuildConfig.APP_ROLE != "customer" || accessToken.isNullOrBlank()) {
+            showMessage("UPI QR स्कैन करने के लिए Customer लॉगिन जरूरी है।")
+            return
+        }
+        val options = GmsBarcodeScannerOptions.Builder()
+            .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
+            .enableAutoZoom()
+            .build()
+        GmsBarcodeScanning.getClient(this, options)
+            .startScan()
+            .addOnSuccessListener { barcode ->
+                val raw = barcode.rawValue?.trim().orEmpty()
+                val uri = runCatching { android.net.Uri.parse(raw) }.getOrNull()
+                val payeeVpa = uri?.getQueryParameter("pa")?.trim().orEmpty()
+                val payeeName = uri?.getQueryParameter("pn")?.trim().orEmpty()
+                val amountText = uri?.getQueryParameter("am")?.trim().orEmpty()
+                val currency = uri?.getQueryParameter("cu")?.trim()?.uppercase().orEmpty()
+                val amount = amountText.toBigDecimalOrNull()
+                val validVpa = payeeVpa.matches(Regex("^[A-Za-z0-9._-]{2,256}@[A-Za-z]{2,64}$"))
+                if (uri == null || !raw.startsWith("upi://", ignoreCase = true) ||
+                    !uri.scheme.equals("upi", ignoreCase = true) ||
+                    !uri.host.equals("pay", ignoreCase = true) ||
+                    !validVpa || payeeName.isBlank() ||
+                    (amountText.isNotBlank() && (amount == null || amount <= java.math.BigDecimal.ZERO)) ||
+                    (currency.isNotBlank() && currency != "INR")) {
+                    showMessage("यह मान्य और समर्थित UPI भुगतान QR नहीं है। किसी अनजान QR से भुगतान न करें।")
+                    return@addOnSuccessListener
+                }
+                val details = buildString {
+                    append("प्राप्तकर्ता: ").append(payeeName).append("\n")
+                    append("UPI ID: ").append(payeeVpa).append("\n")
+                    append("राशि: ").append(if (amount == null) "QR में तय नहीं" else "₹$amount")
+                    append("\n\nभुगतान करने से पहले UPI ऐप में प्राप्तकर्ता और राशि दोबारा जाँचें।")
+                }
+                AlertDialog.Builder(this)
+                    .setTitle("UPI QR की जानकारी")
+                    .setMessage(details)
+                    .setNegativeButton("रद्द करें", null)
+                    .setPositiveButton("UPI ऐप में खोलें") { _, _ ->
+                        try {
+                            startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, uri))
+                        } catch (_: Exception) {
+                            showMessage("इस फोन में कोई समर्थित UPI ऐप उपलब्ध नहीं मिला।")
+                        }
+                    }
+                    .show()
+            }
+            .addOnCanceledListener {
+                // User cancelled the scanner; no payment or parcel state changes.
+            }
+            .addOnFailureListener { error ->
+                showMessage(error.message ?: "UPI QR स्कैनर शुरू नहीं हो सका।")
+            }
     }
 
     private fun showCustomerBookingsScreen() {
