@@ -102,6 +102,30 @@ test("Owner can record pending payout amounts only after paid delivery, without 
   assert.equal(duplicate.status, 409);
 });
 
+test("Owner payout ledger returns stable totals and filtered pagination metadata", async () => {
+  db.prepare(
+    "INSERT INTO payout_ledger (user_id, entry_type, amount_paise, status) VALUES (?, 'SELLER_EARNING', 4100, 'PENDING')",
+  ).run(sellerId);
+  db.prepare(
+    "INSERT INTO payout_ledger (user_id, entry_type, amount_paise, status) VALUES (?, 'DELIVERY_EARNING', 2200, 'PAID')",
+  ).run(deliveryId);
+
+  const headers = { Authorization: `Bearer ${tokenFor(ownerId, "OWNER")}` };
+  const response = await fetch(`${baseUrl}/api/v1/owner/payout-ledger?status=PAID&limit=1&offset=0`, { headers });
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.ok(body.entries.every((entry) => entry.status === "PAID"));
+  assert.equal(body.totals.pendingPaise, 4100);
+  assert.equal(body.totals.paidPaise, 2200);
+  assert.equal(body.pagination.limit, 1);
+  assert.equal(body.pagination.offset, 0);
+  assert.equal(body.pagination.total, 1);
+  assert.equal(body.pagination.hasMore, false);
+
+  const invalid = await fetch(`${baseUrl}/api/v1/owner/payout-ledger?status=FAILED`, { headers });
+  assert.equal(invalid.status, 400);
+});
+
 test("simultaneous Owner payout allocation requests create only one ledger allocation", async () => {
   const trackingId = "NRK-2026-000705";
   createParcel({ trackingId });
