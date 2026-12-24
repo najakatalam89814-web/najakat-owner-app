@@ -83,6 +83,11 @@ test("only assigned Delivery Partner can receive and dispatch parcel at hub", as
   assert.equal(received.status, 200);
   assert.equal((await received.json()).status, "HUB_RECEIVED");
 
+  // Ownership must be checked again for dispatch, not only for hub receipt.
+  const otherPartnerDispatch = await scan(otherDeliveryId, "HUB_DISPATCHED");
+  assert.equal(otherPartnerDispatch.status, 404);
+  assert.equal(db.prepare("SELECT status FROM parcels WHERE id = ?").get(parcelId).status, "HUB_RECEIVED");
+
   const damagedDispatch = await scan(assignedDeliveryId, "HUB_DISPATCHED", "DAMAGED");
   assert.equal(damagedDispatch.status, 409);
 
