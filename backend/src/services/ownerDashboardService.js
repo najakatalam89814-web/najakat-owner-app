@@ -128,11 +128,10 @@ export function getOwnerDashboard(database) {
 export function getOwnerDailyReport(database, date) {
   const parcels = database.prepare(`
     SELECT
-      COUNT(*) AS booked_count,
+      SUM(CASE WHEN date(created_at, '+5 hours', '+30 minutes') = ? THEN 1 ELSE 0 END) AS booked_count,
       SUM(CASE WHEN status = 'DELIVERED' AND date(delivered_at, '+5 hours', '+30 minutes') = ? THEN 1 ELSE 0 END) AS delivered_count
     FROM parcels
-    WHERE date(created_at, '+5 hours', '+30 minutes') = ? OR date(delivered_at, '+5 hours', '+30 minutes') = ?
-  `).get(date, date, date);
+  `).get(date, date);
 
   const payments = database.prepare(`
     SELECT method,
