@@ -1964,7 +1964,7 @@ class MainActivity : Activity() {
                                 14, muted, false
                             ).apply { setPadding(0, dp(7), 0, dp(8)) })
                             val secureShare = Button(this).apply {
-                                text = "सुरक्षित Tracking लिंक बनाएँ / साझा करें"
+                                text = "सुरक्षित Tracking Token बनाएँ / साझा करें"
                                 setOnClickListener {
                                     isEnabled = false
                                     ApiClient.request(
