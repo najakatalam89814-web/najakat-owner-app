@@ -176,21 +176,24 @@ test("only the assigned Delivery Partner can confirm delivery; OTP success is si
   });
   assert.equal(wrong.status, 400);
 
-  const success = await fetch(`${baseUrl}/api/v1/parcels/NRK-2026-000091/delivery-confirmation`, {
+  const confirmDelivery = () => fetch(`${baseUrl}/api/v1/parcels/NRK-2026-000091/delivery-confirmation`, {
     method: "POST",
     headers: { ...auth(deliveryId, "DELIVERY"), "Content-Type": "application/json" },
     body: JSON.stringify({ otp: globalThis.issuedOtpForTest }),
   });
-  const body = await success.json();
-  assert.equal(success.status, 200);
-  assert.equal(body.status, "DELIVERED");
+  const concurrentSuccesses = await Promise.all([confirmDelivery(), confirmDelivery()]);
+  const concurrentBodies = await Promise.all(concurrentSuccesses.map((response) => response.json()));
+  assert.deepEqual(concurrentSuccesses.map((response) => response.status).sort(), [200, 409]);
+  assert.equal(concurrentBodies.find((body) => body.status === "DELIVERED")?.status, "DELIVERED");
   assert.equal(db.prepare("SELECT status FROM parcels WHERE id = ?").get(parcelId).status, "DELIVERED");
+  assert.equal(db.prepare(
+    "SELECT COUNT(*) AS count FROM parcel_events WHERE parcel_id = ? AND event_type = 'DELIVERED'",
+  ).get(parcelId).count, 1);
+  assert.equal(db.prepare(
+    "SELECT COUNT(*) AS count FROM audit_logs WHERE entity_type = 'PARCEL' AND entity_id = ? AND action = 'PARCEL_DELIVERED_OTP_VERIFIED'",
+  ).get(String(parcelId)).count, 1);
 
-  const replay = await fetch(`${baseUrl}/api/v1/parcels/NRK-2026-000091/delivery-confirmation`, {
-    method: "POST",
-    headers: { ...auth(deliveryId, "DELIVERY"), "Content-Type": "application/json" },
-    body: JSON.stringify({ otp: globalThis.issuedOtpForTest }),
-  });
+  const replay = await confirmDelivery();
   assert.equal(replay.status, 409);
 });
 
