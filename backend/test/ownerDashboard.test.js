@@ -44,6 +44,8 @@ test("Owner dashboard summarizes parcels, payments, payouts and pending approval
     .run(paidParcel, 2500);
   db.prepare("INSERT INTO payout_ledger (user_id, parcel_id, entry_type, amount_paise, status) VALUES (?, ?, 'SELLER_EARNING', 3000, 'PENDING')")
     .run(sellerId, paidParcel);
+  db.prepare("INSERT INTO payout_ledger (user_id, parcel_id, entry_type, amount_paise, status) VALUES (?, ?, 'COMPANY_COMMISSION', 1200, 'PAID')")
+    .run(sellerId, paidParcel);
 
   const dashboard = getOwnerDashboard(db);
 
@@ -52,6 +54,13 @@ test("Owner dashboard summarizes parcels, payments, payouts and pending approval
   assert.equal(dashboard.parcels.awaitingQuote, 1);
   assert.equal(dashboard.payments.receivedPaise, 15000);
   assert.equal(dashboard.payments.pendingPaise, 2500);
+  assert.deepEqual(dashboard.payments.byMethod, [
+    { method: "CASH", receivedPaise: 15000, pendingPaise: 2500, paidCount: 1, pendingCount: 1 },
+  ]);
+  assert.equal(dashboard.companyCommission.totalPaise, 1200);
+  assert.equal(dashboard.companyCommission.settledPaise, 1200);
+  assert.equal(dashboard.companyCommission.unsettledPaise, 0);
+  assert.equal(dashboard.companyCommission.entryCount, 1);
   assert.equal(dashboard.payouts.pendingPaise, 3000);
   assert.equal(dashboard.people.customers, 1);
   assert.equal(dashboard.people.sellers, 1);
