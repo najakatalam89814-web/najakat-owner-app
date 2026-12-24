@@ -161,6 +161,11 @@ class MainActivity : Activity() {
                     "यहाँ Cash और UPI भुगतान, कंपनी कमीशन, Seller भुगतान, Delivery Partner की कमाई और रिपोर्ट दिखाई जाएगी।"
                 ),
                 MenuItem(
+                    "Payment Register",
+                    "हर भुगतान की स्थिति और लेन-देन हिसाब।",
+                    "भुगतान रिकॉर्ड को स्थिति और माध्यम के अनुसार देखें। यह केवल पढ़ने और मिलान के लिए है; यहाँ से भुगतान या रिफंड नहीं भेजा जाएगा।"
+                ),
+                MenuItem(
                     "Pricing & Commission Settings",
                     "पार्सल की कीमत और कंपनी कमीशन की व्यवस्था।",
                     "यहाँ बेस चार्ज, दूरी, वजन, हैंडलिंग, पैकिंग और कमीशन की दरें Owner तय करेगा। AI की सुझाई कीमत और Owner की कीमत अलग दर्ज होंगी। अंतिम मंजूरी के बाद ही ग्राहक को कीमत दिखाई जाएगी। यह स्क्रीन HTTPS Backend से दरें लोड और सुरक्षित करती है। Backend सर्वर सेट न होने पर सुविधा उपलब्ध नहीं होगी।"
@@ -578,6 +583,10 @@ class MainActivity : Activity() {
         }
         if (BuildConfig.APP_ROLE == "owner" && item.title == "Payments & Reports") {
             showOwnerPayoutReviewScreen()
+            return
+        }
+        if (BuildConfig.APP_ROLE == "owner" && item.title == "Payment Register") {
+            showOwnerPaymentRegisterScreen()
             return
         }
         if (BuildConfig.APP_ROLE == "owner" && item.title == "Issue Delivery OTP") {
@@ -3604,6 +3613,53 @@ class MainActivity : Activity() {
         if (accessToken.isNullOrBlank()) status.text = "पहले Owner लॉगिन करें।" else loadEntries()
     }
 
+    private fun showOwnerPaymentRegisterScreen() {
+        val scroll = ScrollView(this).apply { setBackgroundColor(backgroundColor); isFillViewport = true }
+        val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(22), dp(20), dp(30)) }
+        scroll.addView(page)
+        addHeader(page, "Payment Register")
+        val status = makeText("भुगतान रिकॉर्ड लोड हो रहे हैं...", 14, muted, false)
+        page.addView(status, itemParams())
+        val totals = makeText("", 15, navy, true).apply { setPadding(dp(12), dp(12), dp(12), dp(12)); background = rounded(white, 10) }
+        page.addView(totals, itemParams())
+        val records = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        page.addView(records, itemParams())
+        var selectedStatus = ""
+        var selectedMethod = ""
+        fun money(paise: Long): String = String.format("₹%.2f", paise / 100.0)
+        fun loadRegister() {
+            status.text = "भुगतान रिकॉर्ड लोड हो रहे हैं..."
+            records.removeAllViews()
+            val query = buildList { if (selectedStatus.isNotBlank()) add("status=$selectedStatus"); if (selectedMethod.isNotBlank()) add("method=$selectedMethod"); add("limit=100"); add("offset=0") }.joinToString("&")
+            ApiClient.request("payments/?$query", accessToken = accessToken) { result ->
+                result.fold(
+                    onSuccess = { response ->
+                        val summary = response.optJSONObject("totals") ?: JSONObject()
+                        totals.text = "प्राप्त भुगतान: ${money(summary.optLong("paidAmountPaise"))} (${summary.optInt("paidCount")})\n" + "लंबित भुगतान: ${money(summary.optLong("pendingAmountPaise"))} (${summary.optInt("pendingCount")})\n" + "दर्ज रिफंड: ${money(summary.optLong("refundedAmountPaise"))}"
+                        val entries = response.optJSONArray("payments")
+                        status.text = if (entries == null || entries.length() == 0) "चुने हुए फ़िल्टर में कोई भुगतान रिकॉर्ड नहीं है।" else "दिखाए गए रिकॉर्ड: ${entries.length()} / कुल ${response.optJSONObject("pagination")?.optInt("total") ?: entries.length()}"
+                        if (entries != null) for (index in 0 until entries.length()) {
+                            val entry = entries.optJSONObject(index) ?: continue
+                            val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(12), dp(14), dp(12)); background = rounded(white, 12); elevation = dp(1).toFloat() }
+                            card.addView(makeText("Payment #${entry.optLong("id")} — ${entry.optString("trackingId")}", 15, navy, true))
+                            card.addView(makeText("रकम: ${money(entry.optLong("amountPaise"))}\nमाध्यम: ${entry.optString("method")}\nस्थिति: ${entry.optString("status")}\nलेन-देन संदर्भ: ${entry.optString("transactionReference", "—")}\nसत्यापन समय: ${entry.optString("verifiedAt", "—")}\nरिकॉर्ड समय: ${entry.optString("createdAt", "—")}", 14, muted, false).apply { setPadding(0, dp(6), 0, 0) })
+                            records.addView(card, itemParams())
+                        }
+                    },
+                    onFailure = { error -> status.text = error.message ?: "भुगतान रिकॉर्ड लोड नहीं हुए।"; totals.text = "Backend से भुगतान हिसाब प्राप्त नहीं हो सका।" }
+                )
+            }
+        }
+        page.addView(makeText("स्थिति के अनुसार", 15, navy, true))
+        listOf("" to "सभी", "PENDING" to "लंबित", "PAID" to "भुगतान प्राप्त", "FAILED" to "असफल", "REFUNDED" to "रिफंड").forEach { (value, label) -> page.addView(Button(this).apply { text = label; setOnClickListener { selectedStatus = value; loadRegister() } }, itemParams()) }
+        page.addView(makeText("भुगतान माध्यम", 15, navy, true))
+        listOf("" to "सभी माध्यम", "CASH" to "Cash", "UPI" to "UPI").forEach { (value, label) -> page.addView(Button(this).apply { text = label; setOnClickListener { selectedMethod = value; loadRegister() } }, itemParams()) }
+        page.addView(Button(this).apply { text = "Refresh करें"; setOnClickListener { loadRegister() } }, itemParams())
+        page.addView(makeText("सुरक्षा: यह रिपोर्ट केवल रिकॉर्ड दिखाती है। स्क्रीन से कोई भुगतान, रिफंड या बैंक ट्रांसफर नहीं किया जाता।", 13, muted, false))
+        page.addView(Button(this).apply { text = "मुख्य पेज पर वापस जाएँ"; setTextColor(white); backgroundTintList = android.content.res.ColorStateList.valueOf(navy); setOnClickListener { showHome() } }, itemParams())
+        setContentView(scroll)
+        if (accessToken.isNullOrBlank() || !ApiClient.isConfigured()) status.text = "Owner लॉगिन और Backend HTTPS सर्वर जरूरी है।" else loadRegister()
+    }
     private fun showOwnerCompanyRevenueScreen() {
         val scroll = ScrollView(this).apply { setBackgroundColor(backgroundColor); isFillViewport = true }
         val page = LinearLayout(this).apply {
