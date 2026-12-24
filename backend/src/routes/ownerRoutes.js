@@ -64,12 +64,12 @@ const ownerExpenseSchema = z.object({
   amountPaise: z.number().int().positive().max(100000000),
   description: z.string().trim().min(3).max(300),
   paymentMethod: z.enum(["CASH", "UPI", "OTHER"]),
-  expenseDate: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/),
+  expenseDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   receiptReference: z.string().trim().max(100).optional(),
 }).strict();
 
 const expenseListSchema = z.object({
-  date: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/).optional(),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),
   offset: z.coerce.number().int().min(0).max(100000).default(0),
 }).strict();
