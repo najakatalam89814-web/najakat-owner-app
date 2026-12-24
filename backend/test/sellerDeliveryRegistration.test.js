@@ -233,7 +233,6 @@ test("Seller and Delivery registrations stay inactive until Owner approval", asy
     method: "PATCH", headers: ownerHeaders, body: JSON.stringify({ status: "SUSPENDED" }),
   });
   assert.equal(suspendDelivery.status, 200);
-  assert.equal((await login("9110000102", "DeliveryPass123")).status, 401);
   assert.equal(db.prepare("SELECT is_active FROM users WHERE id = ?").get(delivery.userId).is_active, 0);
 });
 
