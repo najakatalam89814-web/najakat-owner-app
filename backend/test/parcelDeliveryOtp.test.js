@@ -20,6 +20,9 @@ const ownerId = Number(db.prepare(
 const deliveryId = Number(db.prepare(
   "INSERT INTO users (full_name, phone, role) VALUES ('OTP Delivery', '9110000002', 'DELIVERY')",
 ).run().lastInsertRowid);
+const otherDeliveryId = Number(db.prepare(
+  "INSERT INTO users (full_name, phone, role) VALUES ('Other OTP Delivery', '9110000004', 'DELIVERY')",
+).run().lastInsertRowid);
 const customerId = Number(db.prepare(
   "INSERT INTO users (full_name, phone, role) VALUES ('OTP Customer', '9110000003', 'CUSTOMER')",
 ).run().lastInsertRowid);
@@ -57,6 +60,11 @@ test("only Owner can issue an OTP and plaintext is not stored", async () => {
     method: "POST", headers: auth(deliveryId, "DELIVERY"),
   });
   assert.equal(denied.status, 403);
+
+  const customerDenied = await fetch(`${baseUrl}/api/v1/parcels/NRK-2026-000091/delivery-otp`, {
+    method: "POST", headers: auth(customerId, "CUSTOMER"),
+  });
+  assert.equal(customerDenied.status, 403);
 
   const response = await fetch(`${baseUrl}/api/v1/parcels/NRK-2026-000091/delivery-otp`, {
     method: "POST", headers: auth(ownerId, "OWNER"),
@@ -152,7 +160,15 @@ test("Owner cannot issue a delivery OTP before parcel is out for delivery", asyn
   }
 });
 
-test("assigned Delivery Partner must enter correct OTP; success is single-use", async () => {
+test("only the assigned Delivery Partner can confirm delivery; OTP success is single-use", async () => {
+  const otherPartner = await fetch(`${baseUrl}/api/v1/parcels/NRK-2026-000091/delivery-confirmation`, {
+    method: "POST",
+    headers: { ...auth(otherDeliveryId, "DELIVERY"), "Content-Type": "application/json" },
+    body: JSON.stringify({ otp: globalThis.issuedOtpForTest }),
+  });
+  assert.equal(otherPartner.status, 404);
+  assert.equal(db.prepare("SELECT status FROM parcels WHERE id = ?").get(parcelId).status, "OUT_FOR_DELIVERY");
+
   const wrong = await fetch(`${baseUrl}/api/v1/parcels/NRK-2026-000091/delivery-confirmation`, {
     method: "POST",
     headers: { ...auth(deliveryId, "DELIVERY"), "Content-Type": "application/json" },
