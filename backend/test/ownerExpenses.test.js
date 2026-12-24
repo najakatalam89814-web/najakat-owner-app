@@ -129,6 +129,36 @@ test("Expense endpoint rejects impossible dates and invalid money/category value
   assert.equal(invalidFilter.status, 400);
 });
 
+test("Expense and audit history roll back together if audit recording fails", async () => {
+  db.exec(`
+    CREATE TRIGGER reject_owner_expense_audit
+    BEFORE INSERT ON audit_logs
+    WHEN NEW.action = 'OWNER_EXPENSE_RECORDED'
+    BEGIN
+      SELECT RAISE(ABORT, 'simulated audit storage failure');
+    END;
+  `);
+
+  const beforeExpenses = db.prepare("SELECT COUNT(*) AS count FROM owner_expenses").get().count;
+  const beforeAudits = db.prepare(
+    "SELECT COUNT(*) AS count FROM audit_logs WHERE action = 'OWNER_EXPENSE_RECORDED'",
+  ).get().count;
+
+  const response = await fetch(`${baseUrl}/expenses`, {
+    method: "POST",
+    headers: { ...auth(ownerId, "OWNER"), "Content-Type": "application/json" },
+    body: JSON.stringify({ ...validExpense, amountPaise: 7777, description: "Atomic rollback test" }),
+  });
+  assert.equal(response.status, 500);
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM owner_expenses").get().count, beforeExpenses);
+  assert.equal(
+    db.prepare("SELECT COUNT(*) AS count FROM audit_logs WHERE action = 'OWNER_EXPENSE_RECORDED'").get().count,
+    beforeAudits,
+  );
+
+  db.exec("DROP TRIGGER reject_owner_expense_audit");
+});
+
 test.after(async () => {
   await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   closeDatabase();
