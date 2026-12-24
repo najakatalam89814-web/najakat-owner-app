@@ -4023,18 +4023,114 @@ class MainActivity : Activity() {
                         metric("Seller/Delivery भुगतान मंजूर", money(payouts.optLong("approvedPaise")))
                         metric("Seller/Delivery भुगतान दर्ज सेटल", money(payouts.optLong("paidPaise")))
                         val expenses = report.optJSONObject("expenses") ?: JSONObject()
-                        metric("खर्च का हिसाब", if (expenses.optBoolean("trackingAvailable")) money(expenses.optLong("amountPaise")) else "अभी खर्च दर्ज करने की सुविधा नहीं जुड़ी")
+                        metric("आज का दर्ज खर्च", money(expenses.optLong("amountPaise")))
+                        metric("खर्च की प्रविष्टियाँ", expenses.optInt("entryCount").toString())
+                        val expenseMethods = expenses.optJSONArray("byMethod")
+                        if (expenseMethods != null) {
+                            for (i in 0 until expenseMethods.length()) {
+                                val row = expenseMethods.optJSONObject(i) ?: continue
+                                metric("खर्च — ${row.optString("method")}", money(row.optLong("amountPaise")))
+                            }
+                        }
+                        val net = payments.optLong("receivedPaise") - payments.optLong("refundedPaise") - expenses.optLong("amountPaise")
+                        metric("प्राप्त रकम में से रिफंड और खर्च घटाकर", money(net))
                         status.text = "रिपोर्ट तैयार • ${report.optString("generatedAt", "")}"
                     },
                     onFailure = { error -> status.text = error.message ?: "आज की रिपोर्ट लोड नहीं हुई।" }
                 )
             }
         }
+        page.addView(Button(this).apply {
+            text = "नया खर्च दर्ज करें"
+            isAllCaps = false
+            setOnClickListener { showOwnerExpenseDialog(reportDate) { loadReport() } }
+        }, itemParams())
         page.addView(Button(this).apply { text = "रिपोर्ट Refresh करें"; setOnClickListener { loadReport() } }, itemParams())
         page.addView(makeText("ध्यान दें: यह दिन के रिकॉर्ड का सारांश है। बैंक में जमा रकम और वास्तविक खर्च का मिलान अलग से करना होगा। कोई भुगतान या रिफंड इस स्क्रीन से नहीं भेजा जाता।", 13, muted, false), itemParams())
         page.addView(Button(this).apply { text = "मुख्य पेज पर वापस जाएँ"; setTextColor(white); backgroundTintList = android.content.res.ColorStateList.valueOf(navy); setOnClickListener { showHome() } }, itemParams())
         setContentView(scroll)
         if (accessToken.isNullOrBlank() || !ApiClient.isConfigured()) status.text = "Owner लॉगिन और Backend HTTPS सर्वर जरूरी है।" else loadReport()
+    }
+
+    private fun showOwnerExpenseDialog(expenseDate: String, onSaved: () -> Unit) {
+        val form = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), 0)
+        }
+        fun field(hint: String, type: Int = InputType.TYPE_CLASS_TEXT): EditText {
+            return EditText(this).apply {
+                this.hint = hint
+                inputType = type
+                maxLines = 1
+                form.addView(this, LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, dp(52)
+                ))
+            }
+        }
+        val amount = field("रकम रुपये में (जैसे 150.50)", InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL)
+        val description = field("खर्च का विवरण")
+        val categories = listOf("FUEL", "PACKAGING", "RENT", "SALARY", "MAINTENANCE", "COMMUNICATION", "GENERAL", "OTHER")
+        val categoryLabels = listOf("ईंधन", "पैकिंग", "किराया", "वेतन", "मरम्मत", "फोन / इंटरनेट", "सामान्य", "अन्य")
+        val category = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, categoryLabels)
+        }
+        form.addView(category, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(48)
+        ))
+        val methods = listOf("CASH", "UPI", "OTHER")
+        val method = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, listOf("नकद", "UPI", "अन्य"))
+        }
+        form.addView(method, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(48)
+        ))
+        val receipt = field("रसीद / संदर्भ नंबर (वैकल्पिक)")
+        AlertDialog.Builder(this)
+            .setTitle("कंपनी का खर्च दर्ज करें")
+            .setMessage("तारीख: $expenseDate — यह केवल खर्च का रिकॉर्ड बनाएगा, कोई पैसा नहीं भेजेगा।")
+            .setView(form)
+            .setNegativeButton("रद्द करें", null)
+            .setPositiveButton("खर्च सेव करें", null)
+            .create().also { dialog ->
+                dialog.setOnShowListener {
+                    dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                        val amountPaise = runCatching {
+                            amount.text.toString().trim().toBigDecimal()
+                                .movePointRight(2).longValueExact()
+                        }.getOrNull()
+                        val note = description.text.toString().trim()
+                        if (amountPaise == null || amountPaise <= 0L || note.length < 3) {
+                            Toast.makeText(this, "सही रकम और कम-से-कम 3 अक्षर का विवरण भरें।", Toast.LENGTH_LONG).show()
+                            return@setOnClickListener
+                        }
+                        val body = JSONObject().apply {
+                            put("category", categories[category.selectedItemPosition])
+                            put("amountPaise", amountPaise)
+                            put("description", note)
+                            put("paymentMethod", methods[method.selectedItemPosition])
+                            put("expenseDate", expenseDate)
+                            if (receipt.text.toString().trim().isNotEmpty()) {
+                                put("receiptReference", receipt.text.toString().trim())
+                            }
+                        }
+                        dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = false
+                        ApiClient.request("owner/expenses", method = "POST", accessToken = accessToken, body = body) { result ->
+                            result.fold(
+                                onSuccess = {
+                                    dialog.dismiss()
+                                    Toast.makeText(this, "खर्च दर्ज हो गया।", Toast.LENGTH_SHORT).show()
+                                    onSaved()
+                                },
+                                onFailure = { error ->
+                                    dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = true
+                                    Toast.makeText(this, error.message ?: "खर्च सेव नहीं हुआ।", Toast.LENGTH_LONG).show()
+                                }
+                            )
+                        }
+                    }
+                }
+                dialog.show()
+            }
     }
 
     private fun showOwnerCompanyRevenueScreen() {
