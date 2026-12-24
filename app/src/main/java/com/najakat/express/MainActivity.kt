@@ -3551,6 +3551,7 @@ class MainActivity : Activity() {
             "Seller मंजूरी" to { showApprovalScreen(true) },
             "Delivery Partner मंजूरी" to { showApprovalScreen(false) },
             "Payments और Payout Review" to { showOwnerPayoutReviewScreen() },
+            "आज की कमाई और कारोबार रिपोर्ट" to { showOwnerDailyReportScreen() },
             "Payment Register" to { showOwnerPaymentRegisterScreen() },
             "Refund Review" to { showOwnerRefundReviewScreen() },
             "Delivery OTP" to { showOwnerOtpScreen() },
@@ -3970,6 +3971,72 @@ class MainActivity : Activity() {
         setContentView(scroll)
         if (accessToken.isNullOrBlank() || !ApiClient.isConfigured()) status.text = "Owner लॉगिन और Backend HTTPS सर्वर जरूरी है।" else loadRegister()
     }
+    private fun showOwnerDailyReportScreen() {
+        val scroll = ScrollView(this).apply { setBackgroundColor(backgroundColor); isFillViewport = true }
+        val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(22), dp(20), dp(30)) }
+        scroll.addView(page)
+        addHeader(page, "NAJAKAT EXPRESS — Daily Business Report")
+        val reportDate = android.text.format.DateFormat.format("yyyy-MM-dd", java.util.Date()).toString()
+        val status = makeText("आज की रिपोर्ट लोड हो रही है...", 14, muted, false)
+        page.addView(status, itemParams())
+        val summary = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        page.addView(summary, itemParams())
+        fun money(paise: Long): String = String.format("₹%.2f", paise / 100.0)
+        fun metric(label: String, value: String) {
+            val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(12), dp(14), dp(12)); background = rounded(white, 12); elevation = dp(1).toFloat() }
+            card.addView(makeText(label, 13, muted, false))
+            card.addView(makeText(value, 19, navy, true).apply { setPadding(0, dp(5), 0, 0) })
+            summary.addView(card, itemParams())
+        }
+        fun loadReport() {
+            status.text = "रिपोर्ट लोड हो रही है..."
+            summary.removeAllViews()
+            ApiClient.request("owner/daily-report?date=$reportDate", accessToken = accessToken) { result ->
+                result.fold(
+                    onSuccess = { response ->
+                        val report = response.optJSONObject("report") ?: JSONObject()
+                        val parcels = report.optJSONObject("parcels") ?: JSONObject()
+                        val payments = report.optJSONObject("payments") ?: JSONObject()
+                        val commission = report.optJSONObject("companyCommission") ?: JSONObject()
+                        val payouts = report.optJSONObject("payouts") ?: JSONObject()
+                        val methods = payments.optJSONArray("byMethod")
+                        fun received(method: String): Long {
+                            if (methods == null) return 0L
+                            for (i in 0 until methods.length()) {
+                                val row = methods.optJSONObject(i) ?: continue
+                                if (row.optString("method") == method) return row.optLong("receivedPaise")
+                            }
+                            return 0L
+                        }
+                        metric("रिपोर्ट की तारीख", report.optString("date", reportDate))
+                        metric("आज की नई बुकिंग", parcels.optInt("booked").toString())
+                        metric("आज डिलीवर हुए पार्सल", parcels.optInt("delivered").toString())
+                        metric("Cash से प्राप्त", money(received("CASH")))
+                        metric("UPI से प्राप्त", money(received("UPI")))
+                        metric("कुल प्राप्त भुगतान", money(payments.optLong("receivedPaise")))
+                        metric("लंबित भुगतान", money(payments.optLong("pendingPaise")))
+                        metric("दर्ज रिफंड", money(payments.optLong("refundedPaise")))
+                        metric("कंपनी कमीशन कुल", money(commission.optLong("totalPaise")))
+                        metric("कमीशन सेटल / प्राप्त", money(commission.optLong("settledPaise")))
+                        metric("कमीशन बाकी", money(commission.optLong("unsettledPaise")))
+                        metric("Seller/Delivery भुगतान लंबित", money(payouts.optLong("pendingPaise")))
+                        metric("Seller/Delivery भुगतान मंजूर", money(payouts.optLong("approvedPaise")))
+                        metric("Seller/Delivery भुगतान दर्ज सेटल", money(payouts.optLong("paidPaise")))
+                        val expenses = report.optJSONObject("expenses") ?: JSONObject()
+                        metric("खर्च का हिसाब", if (expenses.optBoolean("trackingAvailable")) money(expenses.optLong("amountPaise")) else "अभी खर्च दर्ज करने की सुविधा नहीं जुड़ी")
+                        status.text = "रिपोर्ट तैयार • ${report.optString("generatedAt", "")}"
+                    },
+                    onFailure = { error -> status.text = error.message ?: "आज की रिपोर्ट लोड नहीं हुई।" }
+                )
+            }
+        }
+        page.addView(Button(this).apply { text = "रिपोर्ट Refresh करें"; setOnClickListener { loadReport() } }, itemParams())
+        page.addView(makeText("ध्यान दें: यह दिन के रिकॉर्ड का सारांश है। बैंक में जमा रकम और वास्तविक खर्च का मिलान अलग से करना होगा। कोई भुगतान या रिफंड इस स्क्रीन से नहीं भेजा जाता।", 13, muted, false), itemParams())
+        page.addView(Button(this).apply { text = "मुख्य पेज पर वापस जाएँ"; setTextColor(white); backgroundTintList = android.content.res.ColorStateList.valueOf(navy); setOnClickListener { showHome() } }, itemParams())
+        setContentView(scroll)
+        if (accessToken.isNullOrBlank() || !ApiClient.isConfigured()) status.text = "Owner लॉगिन और Backend HTTPS सर्वर जरूरी है।" else loadReport()
+    }
+
     private fun showOwnerCompanyRevenueScreen() {
         val scroll = ScrollView(this).apply { setBackgroundColor(backgroundColor); isFillViewport = true }
         val page = LinearLayout(this).apply {
