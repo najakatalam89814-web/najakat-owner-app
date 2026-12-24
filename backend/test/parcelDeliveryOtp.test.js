@@ -139,6 +139,19 @@ test("expired OTP is rejected, five incorrect attempts lock it, and Owner can re
   globalThis.issuedOtpForTest = afterConcurrentLockBody.otp;
 });
 
+test("Owner cannot issue a delivery OTP before parcel is out for delivery", async () => {
+  db.prepare("UPDATE parcels SET status = 'PICKED_UP' WHERE id = ?").run(parcelId);
+  try {
+    const response = await fetch(`${baseUrl}/api/v1/parcels/NRK-2026-000091/delivery-otp`, {
+      method: "POST",
+      headers: auth(ownerId, "OWNER"),
+    });
+    assert.equal(response.status, 409);
+  } finally {
+    db.prepare("UPDATE parcels SET status = 'OUT_FOR_DELIVERY' WHERE id = ?").run(parcelId);
+  }
+});
+
 test("assigned Delivery Partner must enter correct OTP; success is single-use", async () => {
   const wrong = await fetch(`${baseUrl}/api/v1/parcels/NRK-2026-000091/delivery-confirmation`, {
     method: "POST",
