@@ -515,13 +515,28 @@ router.post(
       : PARCEL_STATUSES.OUT_FOR_DELIVERY;
 
     const saveScan = db.transaction(() => {
+      // Compare-and-set the expected status inside the transaction. This prevents
+      // two simultaneous scans from both advancing the same parcel.
+      const expectedStatus = scanType === "HUB_RECEIVED"
+        ? PARCEL_STATUSES.PICKED_UP
+        : PARCEL_STATUSES.HUB_RECEIVED;
+      const statusUpdate = req.auth.role === USER_ROLES.DELIVERY
+        ? db.prepare(
+          "UPDATE parcels SET status = ?, updated_at = datetime('now') WHERE id = ? AND status = ? AND delivery_partner_id = ?",
+        ).run(nextStatus, parcel.id, expectedStatus, req.auth.userId)
+        : db.prepare(
+          "UPDATE parcels SET status = ?, updated_at = datetime('now') WHERE id = ? AND status = ?",
+        ).run(nextStatus, parcel.id, expectedStatus);
+
+      if (statusUpdate.changes !== 1) {
+        const conflict = new Error("Parcel status changed while this scan was being saved.");
+        conflict.code = "HUB_SCAN_CONFLICT";
+        throw conflict;
+      }
+
       db.prepare(
         "INSERT INTO hub_scans (parcel_id, scan_type, hub_name, scanned_by, weight_kg, package_condition) VALUES (?, ?, ?, ?, ?, ?)",
       ).run(parcel.id, scanType, hubName, req.auth.userId, weightKg, packageCondition);
-
-      db.prepare(
-        "UPDATE parcels SET status = ?, updated_at = datetime('now') WHERE id = ?",
-      ).run(nextStatus, parcel.id);
 
       db.prepare(
         "INSERT INTO parcel_events (parcel_id, event_type, description, location, actor_user_id) VALUES (?, ?, ?, ?, ?)",
@@ -544,7 +559,17 @@ router.post(
       );
     });
 
-    saveScan();
+    try {
+      saveScan();
+    } catch (error) {
+      if (error.code === "HUB_SCAN_CONFLICT") {
+        return res.status(HTTP_STATUS.CONFLICT).json({
+          success: false,
+          message: "Parcel status changed during this scan. Refresh the parcel and try again.",
+        });
+      }
+      throw error;
+    }
 
     return res.status(HTTP_STATUS.OK).json({
       success: true,
