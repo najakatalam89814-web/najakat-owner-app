@@ -46,8 +46,13 @@ test("Owner dashboard summarizes parcels, payments, payouts and pending approval
     payment_id, amount_paise, reason, status, requested_by, reviewed_by, reviewed_at, completed_at
   ) VALUES (?, 1200, 'Partial refund test', 'SUCCEEDED', ?, ?, datetime('now'), datetime('now'))`)
     .run(cashPaymentId, customerId, customerId);
-  db.prepare("INSERT INTO payments (parcel_id, amount_paise, method, status) VALUES (?, ?, 'UPI', 'PAID')")
-    .run(paidParcel, 5000);
+  const oldUpiPaymentId = db.prepare(`INSERT INTO payments (parcel_id, amount_paise, method, status, created_at)
+    VALUES (?, 5000, 'UPI', 'PAID', datetime('now', '-1 day'))`)
+    .run(paidParcel).lastInsertRowid;
+  db.prepare(`INSERT INTO payment_refunds (
+    payment_id, amount_paise, reason, status, requested_by, reviewed_by, reviewed_at, completed_at
+  ) VALUES (?, 400, 'Refund from earlier payment', 'SUCCEEDED', ?, ?, datetime('now'), datetime('now'))`)
+    .run(oldUpiPaymentId, customerId, customerId);
   db.prepare("INSERT INTO payout_ledger (user_id, parcel_id, entry_type, amount_paise, status) VALUES (?, ?, 'SELLER_EARNING', 3000, 'PENDING')")
     .run(sellerId, paidParcel);
   db.prepare("INSERT INTO payout_ledger (user_id, parcel_id, entry_type, amount_paise, status) VALUES (?, ?, 'COMPANY_COMMISSION', 1200, 'PAID')")
@@ -79,10 +84,12 @@ test("Owner dashboard summarizes parcels, payments, payouts and pending approval
   const todayIndia = db.prepare("SELECT date('now', '+5 hours', '+30 minutes') AS today").get().today;
   const daily = getOwnerDailyReport(db, todayIndia);
   assert.equal(daily.parcels.booked, 2);
-  assert.equal(daily.payments.receivedPaise, 20000);
+  assert.equal(daily.payments.receivedPaise, 15000);
   assert.equal(daily.payments.pendingPaise, 2500);
-  assert.equal(daily.payments.refundedPaise, 1200);
+  assert.equal(daily.payments.refundedPaise, 1600);
   assert.equal(daily.payments.byMethod.find((row) => row.method === "CASH").refundedPaise, 1200);
+  assert.equal(daily.payments.byMethod.find((row) => row.method === "UPI").receivedPaise, 0);
+  assert.equal(daily.payments.byMethod.find((row) => row.method === "UPI").refundedPaise, 400);
   assert.equal(daily.companyCommission.totalPaise, 1200);
   assert.equal(daily.payouts.pendingPaise, 3000);
   assert.equal(daily.expenses.trackingAvailable, false);
