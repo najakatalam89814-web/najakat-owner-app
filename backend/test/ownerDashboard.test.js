@@ -42,6 +42,8 @@ test("Owner dashboard summarizes parcels, payments, payouts and pending approval
     .run(paidParcel, 15000);
   db.prepare("INSERT INTO payments (parcel_id, amount_paise, method, status) VALUES (?, ?, 'CASH', 'PENDING')")
     .run(paidParcel, 2500);
+  db.prepare("INSERT INTO payments (parcel_id, amount_paise, method, status) VALUES (?, ?, 'UPI', 'PAID')")
+    .run(paidParcel, 5000);
   db.prepare("INSERT INTO payout_ledger (user_id, parcel_id, entry_type, amount_paise, status) VALUES (?, ?, 'SELLER_EARNING', 3000, 'PENDING')")
     .run(sellerId, paidParcel);
   db.prepare("INSERT INTO payout_ledger (user_id, parcel_id, entry_type, amount_paise, status) VALUES (?, ?, 'COMPANY_COMMISSION', 1200, 'PAID')")
@@ -52,10 +54,11 @@ test("Owner dashboard summarizes parcels, payments, payouts and pending approval
   assert.equal(dashboard.parcels.total, 2);
   assert.equal(dashboard.parcels.delivered, 1);
   assert.equal(dashboard.parcels.awaitingQuote, 1);
-  assert.equal(dashboard.payments.receivedPaise, 15000);
+  assert.equal(dashboard.payments.receivedPaise, 20000);
   assert.equal(dashboard.payments.pendingPaise, 2500);
   assert.deepEqual(dashboard.payments.byMethod, [
     { method: "CASH", receivedPaise: 15000, pendingPaise: 2500, paidCount: 1, pendingCount: 1 },
+    { method: "UPI", receivedPaise: 5000, pendingPaise: 0, paidCount: 1, pendingCount: 0 },
   ]);
   assert.equal(dashboard.companyCommission.totalPaise, 1200);
   assert.equal(dashboard.companyCommission.settledPaise, 1200);
