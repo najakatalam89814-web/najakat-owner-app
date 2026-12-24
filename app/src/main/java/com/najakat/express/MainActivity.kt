@@ -3565,11 +3565,13 @@ class MainActivity : Activity() {
             else -> value
         }
 
-        fun loadEntries(filter: String = selectedStatus) {
+        var selectedOffset = 0
+        fun loadEntries(filter: String = selectedStatus, offset: Int = 0) {
             selectedStatus = filter
+            selectedOffset = offset
             status.text = "${statusLabel(filter)} भुगतान रिकॉर्ड लोड हो रहे हैं..."
-            page.removeViews(8, (page.childCount - 8).coerceAtLeast(0))
-            ApiClient.request("owner/payout-ledger?status=$filter&limit=100&offset=0", accessToken = accessToken) { result ->
+            page.removeViews(9, (page.childCount - 9).coerceAtLeast(0))
+            ApiClient.request("owner/payout-ledger?status=$filter&limit=100&offset=$offset", accessToken = accessToken) { result ->
                 result.fold(
                     onSuccess = { response ->
                         val entries = response.optJSONArray("entries")
@@ -3676,6 +3678,28 @@ class MainActivity : Activity() {
                                 page.addView(card, itemParams())
                             }
                         }
+                        val total = pagination?.optInt("total", entries?.length() ?: 0) ?: (entries?.length() ?: 0)
+                        val hasMore = pagination?.optBoolean("hasMore", false) ?: false
+                        status.text = if (entries == null || entries.length() == 0) {
+                            "इस श्रेणी में कोई भुगतान रिकॉर्ड नहीं है। कुल मिलान रिकॉर्ड: $total"
+                        } else "${statusLabel(filter)} रिकॉर्ड: ${selectedOffset + 1}–${selectedOffset + entries.length()} / $total"
+                        val pageControls = LinearLayout(this).apply {
+                            orientation = LinearLayout.HORIZONTAL
+                            gravity = Gravity.CENTER
+                        }
+                        if (selectedOffset > 0) {
+                            pageControls.addView(Button(this).apply {
+                                text = "पिछले 100 रिकॉर्ड"
+                                setOnClickListener { loadEntries(selectedStatus, (selectedOffset - 100).coerceAtLeast(0)) }
+                            }, LinearLayout.LayoutParams(0, dp(48), 1f))
+                        }
+                        if (hasMore) {
+                            pageControls.addView(Button(this).apply {
+                                text = "अगले 100 रिकॉर्ड"
+                                setOnClickListener { loadEntries(selectedStatus, selectedOffset + 100) }
+                            }, LinearLayout.LayoutParams(0, dp(48), 1f))
+                        }
+                        if (pageControls.childCount > 0) page.addView(pageControls, itemParams())
                     },
                     onFailure = { error -> status.text = error.message ?: "भुगतान रिकॉर्ड लोड नहीं हुए।" }
                 )
