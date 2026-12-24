@@ -2157,6 +2157,7 @@ class MainActivity : Activity() {
         fun render(response: JSONObject) {
             val totals = response.optJSONObject("totals") ?: JSONObject()
             val entries = response.optJSONArray("entries")
+            val pagination = response.optJSONObject("pagination")
             page.removeViews(4, (page.childCount - 4).coerceAtLeast(0))
             addMetric("लंबित Seller कमाई", money(totals.optLong("pendingPaise")))
             addMetric("मंजूर भुगतान", money(totals.optLong("approvedPaise")))
@@ -2194,12 +2195,37 @@ class MainActivity : Activity() {
                 ).apply { setPadding(0, dp(6), 0, 0) })
                 page.addView(card, itemParams())
             }
+            val total = pagination?.optInt("total", entries?.length() ?: 0) ?: (entries?.length() ?: 0)
+            val hasMore = pagination?.optBoolean("hasMore", false) ?: false
+            page.addView(makeText(
+                "रिकॉर्ड ${if (total == 0) 0 else selectedOffset + 1}–${selectedOffset + (entries?.length() ?: 0)} / $total",
+                13, muted, false
+            ).apply { setPadding(0, dp(12), 0, dp(6)) })
+            val pageControls = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+            }
+            if (selectedOffset > 0) {
+                pageControls.addView(Button(this).apply {
+                    text = "पिछले रिकॉर्ड"
+                    setOnClickListener { loadLedger(selectedStatus, (selectedOffset - 50).coerceAtLeast(0)) }
+                }, LinearLayout.LayoutParams(0, dp(48), 1f))
+            }
+            if (hasMore) {
+                pageControls.addView(Button(this).apply {
+                    text = "अगले रिकॉर्ड"
+                    setOnClickListener { loadLedger(selectedStatus, selectedOffset + 50) }
+                }, LinearLayout.LayoutParams(0, dp(48), 1f))
+            }
+            if (pageControls.childCount > 0) page.addView(pageControls, itemParams())
         }
 
         var selectedStatus = "ALL"
-        fun loadLedger(filter: String = selectedStatus) {
+        var selectedOffset = 0
+        fun loadLedger(filter: String = selectedStatus, offset: Int = 0) {
             selectedStatus = filter
-            val query = if (filter == "ALL") "" else "?status=$filter"
+            selectedOffset = offset
+            val query = "?limit=50&offset=$offset" + if (filter == "ALL") "" else "&status=$filter"
             val filterLabel = when (filter) {
                 "PENDING" -> "लंबित"
                 "APPROVED" -> "मंजूर"
@@ -2282,6 +2308,7 @@ class MainActivity : Activity() {
         fun render(response: JSONObject) {
             val totals = response.optJSONObject("totals") ?: JSONObject()
             val entries = response.optJSONArray("entries")
+            val pagination = response.optJSONObject("pagination")
             page.removeViews(4, (page.childCount - 4).coerceAtLeast(0))
             addMetric("लंबित Delivery कमाई", money(totals.optLong("pendingPaise")))
             addMetric("मंजूर भुगतान", money(totals.optLong("approvedPaise")))
@@ -2319,12 +2346,37 @@ class MainActivity : Activity() {
                 ).apply { setPadding(0, dp(6), 0, 0) })
                 page.addView(card, itemParams())
             }
+            val total = pagination?.optInt("total", entries?.length() ?: 0) ?: (entries?.length() ?: 0)
+            val hasMore = pagination?.optBoolean("hasMore", false) ?: false
+            page.addView(makeText(
+                "रिकॉर्ड ${if (total == 0) 0 else selectedOffset + 1}–${selectedOffset + (entries?.length() ?: 0)} / $total",
+                13, muted, false
+            ).apply { setPadding(0, dp(12), 0, dp(6)) })
+            val pageControls = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+            }
+            if (selectedOffset > 0) {
+                pageControls.addView(Button(this).apply {
+                    text = "पिछले रिकॉर्ड"
+                    setOnClickListener { loadLedger(selectedStatus, (selectedOffset - 50).coerceAtLeast(0)) }
+                }, LinearLayout.LayoutParams(0, dp(48), 1f))
+            }
+            if (hasMore) {
+                pageControls.addView(Button(this).apply {
+                    text = "अगले रिकॉर्ड"
+                    setOnClickListener { loadLedger(selectedStatus, selectedOffset + 50) }
+                }, LinearLayout.LayoutParams(0, dp(48), 1f))
+            }
+            if (pageControls.childCount > 0) page.addView(pageControls, itemParams())
         }
 
         var selectedStatus = "ALL"
-        fun loadLedger(filter: String = selectedStatus) {
+        var selectedOffset = 0
+        fun loadLedger(filter: String = selectedStatus, offset: Int = 0) {
             selectedStatus = filter
-            val query = if (filter == "ALL") "" else "?status=$filter"
+            selectedOffset = offset
+            val query = "?limit=50&offset=$offset" + if (filter == "ALL") "" else "&status=$filter"
             val filterLabel = when (filter) {
                 "PENDING" -> "लंबित"
                 "APPROVED" -> "मंजूर"
