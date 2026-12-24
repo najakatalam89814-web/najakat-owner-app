@@ -1358,24 +1358,7 @@ class MainActivity : Activity() {
         val status = makeText("", 14, muted, false).apply {
             setPadding(dp(8), dp(12), dp(8), dp(12))
         }
-        val shareTrackingButton = Button(this).apply {
-            text = "सुरक्षित Tracking जानकारी साझा करें"
-            visibility = View.GONE
-            setOnClickListener {
-                val token = tag as? String
-                if (token.isNullOrBlank() || !token.matches(Regex("^[A-Za-z0-9_-]{43}$"))) {
-                    status.text = "साझा करने के लिए सुरक्षित Tracking Token उपलब्ध नहीं है।"
-                } else {
-                    val trackingId = contentDescription?.toString().orEmpty()
-                    val shareText = "NAJAKAT EXPRESS पार्सल Tracking\nTracking ID: $trackingId\nसुरक्षित Tracking Token: $token\n\nइस Token को केवल पार्सल के सही प्राप्तकर्ता के साथ साझा करें।"
-                    val sendIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-                        type = "text/plain"
-                        putExtra(android.content.Intent.EXTRA_TEXT, shareText)
-                    }
-                    startActivity(android.content.Intent.createChooser(sendIntent, "Tracking जानकारी साझा करें"))
-                }
-            }
-        }
+
         val submit = Button(this).apply {
             text = if (register) "रजिस्ट्रेशन जमा करें" else "लॉगिन करें"
             setTextColor(white)
@@ -1724,6 +1707,24 @@ class MainActivity : Activity() {
         }
         val status = makeText("", 14, muted, false).apply {
             setPadding(dp(8), dp(12), dp(8), dp(12))
+        }
+        val shareTrackingButton = Button(this).apply {
+            text = "सुरक्षित Tracking जानकारी साझा करें"
+            visibility = View.GONE
+            setOnClickListener {
+                val token = tag as? String
+                if (token.isNullOrBlank() || !token.matches(Regex("^[A-Za-z0-9_-]{43}$"))) {
+                    status.text = "साझा करने के लिए सुरक्षित Tracking Token उपलब्ध नहीं है।"
+                } else {
+                    val trackingId = contentDescription?.toString().orEmpty()
+                    val shareText = "NAJAKAT EXPRESS पार्सल Tracking\nTracking ID: $trackingId\nसुरक्षित Tracking Token: $token\n\nइस Token को केवल पार्सल के सही प्राप्तकर्ता के साथ साझा करें।"
+                    val sendIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(android.content.Intent.EXTRA_TEXT, shareText)
+                    }
+                    startActivity(android.content.Intent.createChooser(sendIntent, "Tracking जानकारी साझा करें"))
+                }
+            }
         }
         val submit = Button(this).apply {
             text = "बुकिंग अनुरोध भेजें"
