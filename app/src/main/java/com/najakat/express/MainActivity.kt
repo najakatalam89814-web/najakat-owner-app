@@ -1878,14 +1878,38 @@ class MainActivity : Activity() {
             status.text = "पहले Customer लॉगिन करें।"
             return
         }
-        ApiClient.request("parcels?limit=100&page=1", accessToken = accessToken) { result ->
-            result.fold(
+        val pageSize = 20
+        var currentPage = 1
+        val bookingContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val pageInfo = makeText("", 13, muted, true)
+        val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val previousPage = Button(this).apply { text = "पिछला पेज"; isEnabled = false }
+        val nextPage = Button(this).apply { text = "अगला पेज"; isEnabled = false }
+        controls.addView(previousPage, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        controls.addView(nextPage, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        page.addView(pageInfo, itemParams())
+        page.addView(bookingContainer, itemParams())
+        page.addView(controls, itemParams())
+
+        fun loadCustomerBookings() {
+            ApiClient.request("parcels?limit=$pageSize&page=$currentPage", accessToken = accessToken) { result ->
+                result.fold(
                 onSuccess = { response ->
                     val parcels = response.optJSONArray("parcels")
+                    val pagination = response.optJSONObject("pagination")
+                    val total = pagination?.optInt("total", parcels?.length() ?: 0) ?: (parcels?.length() ?: 0)
+                    val hasMore = pagination?.optBoolean("hasMore", false) ?: false
+                    bookingContainer.removeAllViews()
                     if (parcels == null || parcels.length() == 0) {
-                        status.text = "अभी आपके खाते में कोई पार्सल बुकिंग नहीं है।"
+                        status.text = if (total == 0) "अभी आपके खाते में कोई पार्सल बुकिंग नहीं है।" else "इस पेज पर बुकिंग नहीं मिली।"
+                        pageInfo.text = "कुल बुकिंग: $total"
+                        previousPage.isEnabled = currentPage > 1
+                        nextPage.isEnabled = false
                     } else {
-                        status.text = "कुल बुकिंग: ${parcels.length()}"
+                        status.text = "आपकी पार्सल बुकिंग"
+                        pageInfo.text = "कुल $total में से ${(currentPage - 1) * pageSize + 1}–${(currentPage - 1) * pageSize + parcels.length()}"
+                        previousPage.isEnabled = currentPage > 1
+                        nextPage.isEnabled = hasMore
                         for (i in 0 until parcels.length()) {
                             val parcel = parcels.optJSONObject(i) ?: continue
                             val card = LinearLayout(this).apply {
@@ -2050,13 +2074,28 @@ class MainActivity : Activity() {
                                 }
                             }
                             card.addView(paymentDetails)
-                            page.addView(card, itemParams())
+                            bookingContainer.addView(card, itemParams())
                         }
                     }
                 },
                 onFailure = { error -> status.text = error.message ?: "बुकिंग लोड नहीं हो सकीं।" }
-            )
+                )
+            }
         }
+
+        previousPage.setOnClickListener {
+            if (currentPage > 1) {
+                currentPage--
+                loadCustomerBookings()
+            }
+        }
+        nextPage.setOnClickListener {
+            if (nextPage.isEnabled) {
+                currentPage++
+                loadCustomerBookings()
+            }
+        }
+        loadCustomerBookings()
     }
 
     private fun showSellerParcelsScreen() {
