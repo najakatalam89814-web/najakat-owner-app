@@ -46,6 +46,9 @@ test("Seller and Delivery registration reject service areas outside launch cover
   });
   assert.equal(sellerResponse.status, 400);
 
+  const unauthenticatedQueue = await fetch(`${baseUrl}/api/v1/owner/approvals?status=PENDING`);
+  assert.equal(unauthenticatedQueue.status, 401);
+
   const deliveryResponse = await post("/api/v1/auth/register-delivery", {
     fullName: "Out of Area Delivery", phone: "9110000192", password: "DeliveryPass123",
     vehicleType: "TWO_WHEELER", serviceArea: "Outside District",
