@@ -4455,10 +4455,6 @@ class MainActivity : Activity() {
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         page.addView(list, itemParams())
         page.addView(Button(this).apply {
-            text = "रिफंड सूची Refresh करें"
-            setOnClickListener { loadRefunds() }
-        }, itemParams())
-        page.addView(Button(this).apply {
             text = "मुख्य पेज पर वापस जाएँ"
             setTextColor(white)
             backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
@@ -4547,6 +4543,10 @@ class MainActivity : Activity() {
                 )
             }
         }
+        page.addView(Button(this).apply {
+            text = "रिफंड सूची Refresh करें"
+            setOnClickListener { loadRefunds() }
+        }, itemParams())
         loadRefunds()
     }
 
