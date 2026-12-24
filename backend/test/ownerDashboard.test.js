@@ -72,7 +72,8 @@ test("Owner dashboard summarizes parcels, payments, payouts and pending approval
   assert.equal(dashboard.pendingApprovals.deliveryPartners, 1);
   assert.equal(dashboard.recentParcels.length, 2);
 
-  const daily = getOwnerDailyReport(db, new Date().toISOString().slice(0, 10));
+  const todayIndia = db.prepare("SELECT date('now', '+5 hours', '+30 minutes') AS today").get().today;
+  const daily = getOwnerDailyReport(db, todayIndia);
   assert.equal(daily.parcels.booked, 2);
   assert.equal(daily.payments.receivedPaise, 20000);
   assert.equal(daily.payments.pendingPaise, 2500);
