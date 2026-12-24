@@ -83,7 +83,8 @@ router.get(
     const parsed = z.object({
       date: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/),
     }).strict().safeParse(req.query);
-    if (!parsed.success || new Date(`${parsed.data?.date}T00:00:00.000Z`).toISOString?.().slice(0, 10) !== parsed.data?.date) {
+    const requestedDate = parsed.success ? new Date(`${parsed.data.date}T00:00:00.000Z`) : null;
+    if (!parsed.success || Number.isNaN(requestedDate.getTime()) || requestedDate.toISOString().slice(0, 10) !== parsed.data.date) {
       return res.status(HTTP_STATUS.BAD_REQUEST).json({
         success: false,
         message: "Date must be a valid calendar date in YYYY-MM-DD format.",
