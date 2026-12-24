@@ -78,6 +78,14 @@ test("Seller and Delivery registrations stay inactive until Owner approval", asy
   assert.equal(delivery.approvalStatus, "PENDING");
   assert.equal((await login("9110000102", "DeliveryPass123")).status, 401);
 
+  const ownerQueueResponse = await fetch(`${baseUrl}/api/v1/owner/approvals?status=PENDING&limit=100&offset=0`, {
+    headers: ownerHeaders,
+  });
+  const ownerQueue = await ownerQueueResponse.json();
+  assert.equal(ownerQueueResponse.status, 200);
+  assert.ok(ownerQueue.sellers.some((applicant) => applicant.user_id === seller.userId));
+  assert.ok(ownerQueue.deliveryPartners.some((applicant) => applicant.user_id === delivery.userId));
+
   const sellerApproval = await fetch(`${baseUrl}/api/v1/owner/sellers/${seller.userId}/approval`, {
     method: "PATCH", headers: ownerHeaders, body: JSON.stringify({ status: "APPROVED" }),
   });
