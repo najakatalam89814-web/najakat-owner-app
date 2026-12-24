@@ -4009,8 +4009,8 @@ class MainActivity : Activity() {
                             return 0L
                         }
                         metric("रिपोर्ट की तारीख", report.optString("date", reportDate))
-                        metric("आज की नई बुकिंग", parcels.optInt("booked").toString())
-                        metric("आज डिलीवर हुए पार्सल", parcels.optInt("delivered").toString())
+                        metric("इस तारीख़ की नई बुकिंग", parcels.optInt("booked").toString())
+                        metric("इस तारीख़ डिलीवर हुए पार्सल", parcels.optInt("delivered").toString())
                         metric("Cash से प्राप्त", money(received("CASH")))
                         metric("UPI से प्राप्त", money(received("UPI")))
                         metric("कुल प्राप्त भुगतान", money(payments.optLong("receivedPaise")))
@@ -4023,7 +4023,7 @@ class MainActivity : Activity() {
                         metric("Seller/Delivery भुगतान मंजूर", money(payouts.optLong("approvedPaise")))
                         metric("Seller/Delivery भुगतान दर्ज सेटल", money(payouts.optLong("paidPaise")))
                         val expenses = report.optJSONObject("expenses") ?: JSONObject()
-                        metric("आज का दर्ज खर्च", money(expenses.optLong("amountPaise")))
+                        metric("इस तारीख़ का दर्ज खर्च", money(expenses.optLong("amountPaise")))
                         metric("खर्च की प्रविष्टियाँ", expenses.optInt("entryCount").toString())
                         val expenseMethods = expenses.optJSONArray("byMethod")
                         if (expenseMethods != null) {
