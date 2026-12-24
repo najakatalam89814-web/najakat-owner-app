@@ -3753,18 +3753,36 @@ class MainActivity : Activity() {
         page.addView(records, itemParams())
         var selectedStatus = ""
         var selectedMethod = ""
+        var selectedOffset = 0
+        var totalRecords = 0
+        val pageInfo = makeText("", 13, muted, false)
+        val previous = Button(this).apply { text = "पिछले 100 रिकॉर्ड"; isEnabled = false }
+        val next = Button(this).apply { text = "अगले 100 रिकॉर्ड"; isEnabled = false }
+        val pageControls = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(previous, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(6) })
+            addView(next, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginStart = dp(6) })
+        }
+        page.addView(pageControls, itemParams())
+        page.addView(pageInfo, itemParams())
         fun money(paise: Long): String = String.format("₹%.2f", paise / 100.0)
-        fun loadRegister() {
+        fun loadRegister(offset: Int = selectedOffset) {
+            selectedOffset = offset
             status.text = "भुगतान रिकॉर्ड लोड हो रहे हैं..."
             records.removeAllViews()
-            val query = buildList { if (selectedStatus.isNotBlank()) add("status=$selectedStatus"); if (selectedMethod.isNotBlank()) add("method=$selectedMethod"); add("limit=100"); add("offset=0") }.joinToString("&")
+            val query = buildList { if (selectedStatus.isNotBlank()) add("status=$selectedStatus"); if (selectedMethod.isNotBlank()) add("method=$selectedMethod"); add("limit=100"); add("offset=$selectedOffset") }.joinToString("&")
             ApiClient.request("payments/?$query", accessToken = accessToken) { result ->
                 result.fold(
                     onSuccess = { response ->
                         val summary = response.optJSONObject("totals") ?: JSONObject()
                         totals.text = "प्राप्त भुगतान: ${money(summary.optLong("paidAmountPaise"))} (${summary.optInt("paidCount")})\n" + "लंबित भुगतान: ${money(summary.optLong("pendingAmountPaise"))} (${summary.optInt("pendingCount")})\n" + "दर्ज रिफंड: ${money(summary.optLong("refundedAmountPaise"))}"
                         val entries = response.optJSONArray("payments")
-                        status.text = if (entries == null || entries.length() == 0) "चुने हुए फ़िल्टर में कोई भुगतान रिकॉर्ड नहीं है।" else "दिखाए गए रिकॉर्ड: ${entries.length()} / कुल ${response.optJSONObject("pagination")?.optInt("total") ?: entries.length()}"
+                        val pagination = response.optJSONObject("pagination")
+                        totalRecords = pagination?.optInt("total", entries?.length() ?: 0) ?: (entries?.length() ?: 0)
+                        status.text = if (entries == null || entries.length() == 0) "चुने हुए फ़िल्टर में कोई भुगतान रिकॉर्ड नहीं है। कुल रिकॉर्ड: $totalRecords" else "दिखाए गए रिकॉर्ड: ${selectedOffset + 1}–${selectedOffset + entries.length()} / कुल $totalRecords"
+                        pageInfo.text = if (totalRecords == 0) "कोई रिकॉर्ड नहीं" else "पेज में अधिकतम 100 रिकॉर्ड"
+                        previous.isEnabled = selectedOffset > 0
+                        next.isEnabled = pagination?.optBoolean("hasMore", false) ?: (selectedOffset + (entries?.length() ?: 0) < totalRecords)
                         if (entries != null) for (index in 0 until entries.length()) {
                             val entry = entries.optJSONObject(index) ?: continue
                             val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(12), dp(14), dp(12)); background = rounded(white, 12); elevation = dp(1).toFloat() }
@@ -3777,11 +3795,13 @@ class MainActivity : Activity() {
                 )
             }
         }
+        previous.setOnClickListener { if (selectedOffset >= 100) loadRegister(selectedOffset - 100) }
+        next.setOnClickListener { if (selectedOffset + 100 < totalRecords) loadRegister(selectedOffset + 100) }
         page.addView(makeText("स्थिति के अनुसार", 15, navy, true))
-        listOf("" to "सभी", "PENDING" to "लंबित", "PAID" to "भुगतान प्राप्त", "FAILED" to "असफल", "REFUNDED" to "रिफंड").forEach { (value, label) -> page.addView(Button(this).apply { text = label; setOnClickListener { selectedStatus = value; loadRegister() } }, itemParams()) }
+        listOf("" to "सभी", "PENDING" to "लंबित", "PAID" to "भुगतान प्राप्त", "FAILED" to "असफल", "REFUNDED" to "रिफंड").forEach { (value, label) -> page.addView(Button(this).apply { text = label; setOnClickListener { selectedStatus = value; loadRegister(0) } }, itemParams()) }
         page.addView(makeText("भुगतान माध्यम", 15, navy, true))
-        listOf("" to "सभी माध्यम", "CASH" to "Cash", "UPI" to "UPI").forEach { (value, label) -> page.addView(Button(this).apply { text = label; setOnClickListener { selectedMethod = value; loadRegister() } }, itemParams()) }
-        page.addView(Button(this).apply { text = "Refresh करें"; setOnClickListener { loadRegister() } }, itemParams())
+        listOf("" to "सभी माध्यम", "CASH" to "Cash", "UPI" to "UPI").forEach { (value, label) -> page.addView(Button(this).apply { text = label; setOnClickListener { selectedMethod = value; loadRegister(0) } }, itemParams()) }
+        page.addView(Button(this).apply { text = "Refresh करें"; setOnClickListener { loadRegister(selectedOffset) } }, itemParams())
         page.addView(makeText("सुरक्षा: यह रिपोर्ट केवल रिकॉर्ड दिखाती है। स्क्रीन से कोई भुगतान, रिफंड या बैंक ट्रांसफर नहीं किया जाता।", 13, muted, false))
         page.addView(Button(this).apply { text = "मुख्य पेज पर वापस जाएँ"; setTextColor(white); backgroundTintList = android.content.res.ColorStateList.valueOf(navy); setOnClickListener { showHome() } }, itemParams())
         setContentView(scroll)
