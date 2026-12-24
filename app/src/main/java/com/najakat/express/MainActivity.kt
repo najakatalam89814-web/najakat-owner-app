@@ -1486,7 +1486,7 @@ class MainActivity : Activity() {
         fun loadApplications() {
             status.text = "लंबित आवेदन लोड हो रहे हैं..."
             ApiClient.request("owner/approvals?status=PENDING&limit=100&offset=0", accessToken = accessToken) { result ->
-                page.removeViews(4, (page.childCount - 4).coerceAtLeast(0))
+                page.removeViews(5, (page.childCount - 5).coerceAtLeast(0))
                 result.fold(
                     onSuccess = { response ->
                         val key = if (showSellers) "sellers" else "deliveryPartners"
@@ -3591,7 +3591,15 @@ class MainActivity : Activity() {
             setPadding(dp(20), dp(22), dp(20), dp(30))
         }
         scroll.addView(page)
-        addHeader(page, "Payments & Reports")
+        addHeader(page, "Owner Dashboard")
+        val controlCenter = Button(this).apply {
+            text = "Owner Control Center खोलें"
+            isAllCaps = false
+            setTextColor(navy)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(white)
+            setOnClickListener { showOwnerControlCenterScreen() }
+        }
+        page.addView(controlCenter, itemParams())
         val status = makeText("रिपोर्ट लोड हो रही है...", 14, muted, false).apply {
             setPadding(0, dp(14), 0, dp(12))
         }
