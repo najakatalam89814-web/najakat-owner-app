@@ -29,20 +29,20 @@ internal class CustomerCatalogScreen(
 
     fun show() = loadCatalog()
 
-    private fun loadCatalog(query: String = "") {
+    private fun loadCatalog(query: String = "", offset: Int = 0) {
         val path = buildString {
-            append("catalog/products?limit=50&offset=0")
+            append("catalog/products?limit=20&offset=").append(offset)
             if (query.isNotBlank()) append("&q=").append(java.net.URLEncoder.encode(query, "UTF-8"))
         }
         ApiClient.request(path, accessToken = null) { result ->
             result.onSuccess { response ->
                 val products = response.optJSONArray("products")
-                renderCatalog(products, query)
+                renderCatalog(products, query, offset, response.optJSONObject("pagination"))
             }.onFailure { showError("कैटलॉग लोड नहीं हुआ", it.message ?: "सर्वर से संपर्क नहीं हो सका।") }
         }
     }
 
-    private fun renderCatalog(products: org.json.JSONArray?, query: String) {
+    private fun renderCatalog(products: org.json.JSONArray?, query: String, offset: Int, pagination: JSONObject?) {
         val page = page("Product Catalog")
         val search = EditText(activity).apply {
             hint = "उत्पाद खोजें"
@@ -55,6 +55,9 @@ internal class CustomerCatalogScreen(
         val searchButton = button("खोजें") { loadCatalog(search.text.toString().trim()) }
         page.addView(searchButton, itemParams())
         page.addView(button("मेरा Cart देखें") { loadCart() }, itemParams())
+        val total = pagination?.optInt("total", products?.length() ?: 0) ?: (products?.length() ?: 0)
+        val shown = products?.length() ?: 0
+        page.addView(label("कुल $total उत्पाद • ${if (shown == 0) 0 else offset + 1}–${offset + shown} दिख रहे हैं"))
 
         if (products == null || products.length() == 0) {
             page.addView(label("अभी कोई मंजूर और स्टॉक में उपलब्ध उत्पाद नहीं है। दुकानदार के उत्पाद Owner की मंजूरी के बाद ही यहाँ दिखेंगे।"))
@@ -80,6 +83,18 @@ internal class CustomerCatalogScreen(
                 page.addView(card, itemParams())
             }
         }
+        val hasMore = pagination?.optBoolean("hasMore", offset + shown < total) ?: (offset + shown < total)
+        val navigation = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        val previous = button("पिछला पेज") { loadCatalog(query, (offset - 20).coerceAtLeast(0)) }
+        previous.isEnabled = offset > 0
+        navigation.addView(previous, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        val next = button("अगला पेज") { loadCatalog(query, offset + 20) }
+        next.isEnabled = hasMore
+        navigation.addView(next, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        page.addView(navigation, itemParams())
         page.addView(button("मुख्य पेज पर वापस जाएँ", onBack), itemParams())
         activity.setContentView(wrap(page))
     }
