@@ -3487,9 +3487,28 @@ class MainActivity : Activity() {
                 result.fold(
                     onSuccess = { response ->
                         val entries = response.optJSONArray("entries")
+                        val totals = response.optJSONObject("totals")
+                        val pagination = response.optJSONObject("pagination")
+                        if (totals != null) {
+                            val totalsCard = LinearLayout(this).apply {
+                                orientation = LinearLayout.VERTICAL
+                                setPadding(dp(14), dp(12), dp(14), dp(12))
+                                background = rounded(white, 12)
+                                elevation = dp(1).toFloat()
+                            }
+                            fun rupees(key: String): String =
+                                "₹" + String.format("%.2f", totals.optLong(key) / 100.0)
+                            totalsCard.addView(makeText("सभी भुगतान रिकॉर्ड का कुल हिसाब", 15, navy, true))
+                            totalsCard.addView(makeText(
+                                "लंबित: ${rupees("pendingPaise")}\nमंजूर: ${rupees("approvedPaise")}\nभुगतान हो चुका: ${rupees("paidPaise")}",
+                                14, muted, false
+                            ))
+                            page.addView(totalsCard, itemParams())
+                        }
+                        val matching = pagination?.optInt("total", entries?.length() ?: 0) ?: (entries?.length() ?: 0)
                         status.text = if (entries == null || entries.length() == 0) {
-                            "इस श्रेणी में कोई भुगतान रिकॉर्ड नहीं है।"
-                        } else "${statusLabel(filter)} रिकॉर्ड: ${entries.length()}"
+                            "इस श्रेणी में कोई भुगतान रिकॉर्ड नहीं है। कुल मिलान रिकॉर्ड: $matching"
+                        } else "${statusLabel(filter)} रिकॉर्ड: ${entries.length()} / $matching"
                         if (entries != null) {
                             for (index in 0 until entries.length()) {
                                 val entry = entries.optJSONObject(index) ?: continue
