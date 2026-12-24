@@ -183,6 +183,35 @@ test("simultaneous Owner approval requests approve a pending payout only once", 
   assert.equal(auditCount, 1);
 });
 
+test("approval update rolls back when the audit record cannot be written", async () => {
+  const id = createEntry({ status: "PENDING" });
+  db.exec(`
+    CREATE TRIGGER fail_payout_approval_audit
+    BEFORE INSERT ON audit_logs
+    WHEN NEW.action = 'PAYOUT_LEDGER_APPROVED'
+    BEGIN
+      SELECT RAISE(ABORT, 'forced payout approval audit failure');
+    END;
+  `);
+  try {
+    const response = await fetch(`${baseUrl}/api/v1/owner/payout-ledger/${id}/approval`, {
+      method: "PATCH",
+      headers: auth(ownerId, "OWNER"),
+    });
+    assert.equal(response.status, 500);
+    const row = db.prepare(
+      "SELECT status FROM payout_ledger WHERE id = ?",
+    ).get(id);
+    assert.equal(row.status, "PENDING");
+    const auditCount = db.prepare(
+      "SELECT COUNT(*) AS count FROM audit_logs WHERE action = 'PAYOUT_LEDGER_APPROVED' AND entity_id = ?",
+    ).get(String(id)).count;
+    assert.equal(auditCount, 0);
+  } finally {
+    db.exec("DROP TRIGGER IF EXISTS fail_payout_approval_audit");
+  }
+});
+
 test.after(async () => {
   await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   closeDatabase();
