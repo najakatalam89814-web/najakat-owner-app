@@ -1,8 +1,13 @@
 ## Latest evidence — Build #1090 (2026-12-24)
 
-- GitHub Actions run #1090 (run ID `51621251715`) completed successfully on branch commit `e3f7ea9846d20625c54193692d16dc7b96922bee`. Both `backend-test` and Android `build` jobs completed with success. Backend syntax checks, the complete backend test suite, and production-container build passed; Android built all four Owner, Customer, Seller, and Delivery Debug/Test APKs.
-- Artifact `Najakat-Express-Test-APKs` (ID `17783225191`, ZIP size 10,403,511 bytes; GitHub SHA-256 `30a4ec18ed70ad4cc54a47ee802c6f09bce9b15858919ee26539723a4d328b61`) uploaded successfully. The artifact is available until 2027-03-24. The archive and individual APK checksums have not yet been independently downloaded and verified.
-- The source includes the Owner expense-date validation fix and clearer selected-date report labels. These are Debug/Test APKs, not production-signed releases; physical-device acceptance and production release gates remain outstanding. PR #14 remains Draft, open, and unmerged.
+- GitHub Actions run #1090 (run ID `51621251715`) completed successfully. Both `backend-test` and Android `build` jobs passed; backend syntax checks, the complete backend test suite, production-container build, and all four Owner, Customer, Seller, and Delivery Debug/Test APK builds succeeded.
+- Artifact `Najakat-Express-Test-APKs` (ID `17783225191`, ZIP size 10,403,511 bytes; GitHub SHA-256 `30a4ec18ed70ad4cc54a47ee802c6f09bce9b15858919ee26539723a4d328b61`) was downloaded. ZIP integrity passed and the downloaded SHA-256 exactly matched GitHub's digest.
+- All four APKs were identified as Android package files. Every checksum in `SHA256SUMS.txt` matched:
+  - Customer (2,759,626 bytes): `054926f5b682adfabec64a8d2df8fa9bc25849069d4f74356359ff983ef4971a`
+  - Delivery (2,758,570 bytes): `d96241a480c60c485636a52bc0f672258e04874b41e38123dc846e504a2b92f9`
+  - Owner (2,762,751 bytes): `5340406968f9db5111e04a30cee108a156fde88a53fea4d44e3e8356c920cc8c`
+  - Seller (2,758,692 bytes): `8b33627a0e168cd4aa78bf4e5ca9b65073f88ed7ee3492342cc8439e5048b3a6`
+- Artifact manifest records validation commit `d6702b80e6d8af754cd6c0e31146b3d0aba3fa32`; workflow run is associated with branch commit `e3f7ea9846d20625c54193692d16dc7b96922bee`. These are Debug/Test APKs, not production-signed releases. Physical-device acceptance and production release gates remain outstanding. PR #14 remains Draft, open, and unmerged.
 
 # Latest evidence — Build #899: company helpline dialer (2026-12-23)
 
