@@ -831,21 +831,32 @@ router.patch(
       });
     }
 
-    const latestReview = db.prepare(
-      "SELECT approved_amount_paise FROM parcel_price_reviews WHERE parcel_id = ? ORDER BY created_at DESC, id DESC LIMIT 1",
-    ).get(parcel.id);
-    if (!latestReview || latestReview.approved_amount_paise !== parsed.data.amountPaise) {
-      return res.status(HTTP_STATUS.CONFLICT).json({
-        success: false,
-        message: "Record the AI suggestion, your proposed price and your approved final price before confirming the customer quote.",
-        priceReviewRequired: true,
-      });
-    }
-
     const update = db.transaction(() => {
-      db.prepare(
-        "UPDATE parcels SET quoted_amount_paise = ?, final_amount_paise = ?, status = ?, updated_at = datetime('now') WHERE id = ?",
-      ).run(parsed.data.amountPaise, parsed.data.amountPaise, PARCEL_STATUSES.BOOKED, parcel.id);
+      const latestReview = db.prepare(
+        "SELECT approved_amount_paise FROM parcel_price_reviews WHERE parcel_id = ? ORDER BY created_at DESC, id DESC LIMIT 1",
+      ).get(parcel.id);
+      if (!latestReview || latestReview.approved_amount_paise !== parsed.data.amountPaise) {
+        const error = new Error("The latest Owner price review does not match this quote.");
+        error.code = "PARCEL_PRICE_REVIEW_CONFLICT";
+        throw error;
+      }
+
+      // Compare-and-set protects against stale or simultaneous quote requests.
+      // The quote, parcel event and audit record commit or roll back together.
+      const changed = db.prepare(
+        "UPDATE parcels SET quoted_amount_paise = ?, final_amount_paise = ?, status = ?, updated_at = datetime('now') WHERE id = ? AND status = ? AND quoted_amount_paise IS NULL AND final_amount_paise IS NULL",
+      ).run(
+        parsed.data.amountPaise,
+        parsed.data.amountPaise,
+        PARCEL_STATUSES.BOOKED,
+        parcel.id,
+        PARCEL_STATUSES.QUOTE_PENDING,
+      );
+      if (changed.changes !== 1) {
+        const error = new Error("Parcel quote state changed before confirmation.");
+        error.code = "PARCEL_QUOTE_CONFLICT";
+        throw error;
+      }
 
       db.prepare(
         "INSERT INTO parcel_events (parcel_id, event_type, description, location, actor_user_id) VALUES (?, ?, ?, ?, ?)",
@@ -868,10 +879,12 @@ router.patch(
     try {
       update();
     } catch (error) {
-      if (error.code === "PARCEL_ASSIGNMENT_CONFLICT") {
+      if (error.code === "PARCEL_QUOTE_CONFLICT" || error.code === "PARCEL_PRICE_REVIEW_CONFLICT") {
         return res.status(HTTP_STATUS.CONFLICT).json({
           success: false,
-          message: "Parcel was already assigned or its payment/status changed. Refresh and try again.",
+          message: error.code === "PARCEL_PRICE_REVIEW_CONFLICT"
+            ? "Latest approved price does not match. Refresh the parcel and confirm the current approved price."
+            : "Parcel price was already confirmed or its status changed. Refresh and try again.",
         });
       }
       throw error;
