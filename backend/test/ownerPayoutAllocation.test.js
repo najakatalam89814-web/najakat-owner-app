@@ -103,6 +103,13 @@ test("Owner can record pending payout amounts only after paid delivery, without 
 });
 
 test("Owner payout ledger returns stable totals and filtered pagination metadata", async () => {
+  const baseline = db.prepare(`
+    SELECT
+      COALESCE(SUM(CASE WHEN status = 'PENDING' THEN amount_paise ELSE 0 END), 0) AS pending_paise,
+      COALESCE(SUM(CASE WHEN status = 'PAID' THEN amount_paise ELSE 0 END), 0) AS paid_paise
+    FROM payout_ledger
+    WHERE entry_type IN ('SELLER_EARNING', 'DELIVERY_EARNING')
+  `).get();
   db.prepare(
     "INSERT INTO payout_ledger (user_id, entry_type, amount_paise, status) VALUES (?, 'SELLER_EARNING', 4100, 'PENDING')",
   ).run(sellerId);
@@ -115,8 +122,8 @@ test("Owner payout ledger returns stable totals and filtered pagination metadata
   const body = await response.json();
   assert.equal(response.status, 200);
   assert.ok(body.entries.every((entry) => entry.status === "PAID"));
-  assert.equal(body.totals.pendingPaise, 4100);
-  assert.equal(body.totals.paidPaise, 2200);
+  assert.equal(body.totals.pendingPaise, Number(baseline.pending_paise) + 4100);
+  assert.equal(body.totals.paidPaise, Number(baseline.paid_paise) + 2200);
   assert.equal(body.pagination.limit, 1);
   assert.equal(body.pagination.offset, 0);
   assert.equal(body.pagination.total, 1);
