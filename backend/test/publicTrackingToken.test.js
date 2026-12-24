@@ -152,3 +152,46 @@ test.after(async () => {
   closeDatabase();
   rmSync(testDirectory, { recursive: true, force: true });
 });
+
+test("seller can issue a secure token only for a parcel belonging to that seller", async () => {
+  const seller = db.prepare(
+    "INSERT INTO users (full_name, phone, role) VALUES (?, ?, 'SELLER')",
+  ).run("Authorized Seller", "9000000091");
+  const otherSeller = db.prepare(
+    "INSERT INTO users (full_name, phone, role) VALUES (?, ?, 'SELLER')",
+  ).run("Other Seller", "9000000092");
+  const customer = db.prepare(
+    "INSERT INTO users (full_name, phone, role) VALUES (?, ?, 'CUSTOMER')",
+  ).run("Seller Parcel Customer", "9000000093");
+  const parcel = db.prepare(`
+    INSERT INTO parcels (
+      tracking_id, customer_id, seller_id, sender_name, sender_phone, pickup_address,
+      receiver_name, receiver_phone, delivery_address, item_category,
+      item_description, weight_kg, quoted_amount_paise, payment_method
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(
+    "NRK-2026-000091", customer.lastInsertRowid, seller.lastInsertRowid,
+    "Seller", "9000000094", "Private pickup", "Receiver", "9000000095",
+    "Private delivery", "STATIONERY", "Notebook", 1, 10000, "CASH",
+  );
+  const authToken = (userId, role) => jwt.sign(
+    { role },
+    process.env.JWT_SECRET,
+    { subject: String(userId), expiresIn: "1h", issuer: "najakat-express", audience: "najakat-express-apps", algorithm: "HS256" },
+  );
+  const issue = (userId) => fetch(`${baseUrl}/api/v1/parcels/NRK-2026-000091/tracking-token`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${authToken(userId, "SELLER")}` },
+  });
+
+  const foreignParcel = await issue(otherSeller.lastInsertRowid);
+  assert.equal(foreignParcel.status, 404);
+  assert.equal(db.prepare("SELECT public_tracking_token_hash FROM parcels WHERE id = ?").get(parcel.lastInsertRowid).public_tracking_token_hash, null);
+
+  const ownParcel = await issue(seller.lastInsertRowid);
+  assert.equal(ownParcel.status, 201);
+  const body = await ownParcel.json();
+  assert.match(body.publicTrackingToken, /^[A-Za-z0-9_-]{43}$/);
+  const expectedHash = createHash("sha256").update(body.publicTrackingToken).digest("hex");
+  assert.equal(db.prepare("SELECT public_tracking_token_hash FROM parcels WHERE id = ?").get(parcel.lastInsertRowid).public_tracking_token_hash, expectedHash);
+});
