@@ -311,6 +311,33 @@ test("simultaneous hub receipt scans create exactly one scan, event, and audit r
   assert.equal(db.prepare("SELECT COUNT(*) AS count FROM audit_logs WHERE entity_type = 'PARCEL' AND entity_id = ? AND action = 'HUB_RECEIVED'").get(String(concurrentParcelId)).count, 1);
 });
 
+
+test("simultaneous pickup confirmations create only one pickup event and audit entry", async () => {
+  const trackingId = "NRK-2026-000096";
+  const pickupParcelId = Number(db.prepare(`
+    INSERT INTO parcels (
+      tracking_id, customer_id, delivery_partner_id, sender_name, sender_phone,
+      pickup_address, receiver_name, receiver_phone, delivery_address,
+      item_category, item_description, weight_kg, quoted_amount_paise,
+      final_amount_paise, payment_method, payment_status, status
+    ) VALUES (
+      ?, ?, ?, 'Sender', '9111111130', 'Kasba, Purnia',
+      'Receiver', '9222222240', 'Amour, Purnia', 'STATIONERY',
+      'Concurrent pickup test', 1.0, 3000, 3000, 'CASH', 'PAID', 'PICKUP_ASSIGNED'
+    )
+  `).run(trackingId, customerId, assignedDeliveryId).lastInsertRowid);
+
+  const confirm = () => fetch(`${baseUrl}/api/v1/parcels/${trackingId}/pickup-confirmation`, {
+    method: "POST",
+    headers: auth(assignedDeliveryId),
+  });
+  const responses = await Promise.all([confirm(), confirm()]);
+  assert.deepEqual(responses.map((response) => response.status).sort(), [200, 409]);
+  assert.equal(db.prepare("SELECT status FROM parcels WHERE id = ?").get(pickupParcelId).status, "PICKED_UP");
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM parcel_events WHERE parcel_id = ? AND event_type = 'PICKED_UP'").get(pickupParcelId).count, 1);
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM audit_logs WHERE entity_type = 'PARCEL' AND entity_id = ? AND action = 'PARCEL_PICKED_UP'").get(String(pickupParcelId)).count, 1);
+});
+
 test.after(async () => {
   await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   closeDatabase();
