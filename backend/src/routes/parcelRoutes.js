@@ -18,8 +18,8 @@ const router = Router();
 const trackingSchema = z.string().regex(PARCEL.TRACKING_ID_PATTERN);
 const deliveryOtpSchema = z.object({ otp: z.string().regex(/^\d{6}$/) }).strict();
 
-// Public tracking IDs are sequential. A dedicated per-IP limiter reduces bulk guessing
-// while keeping the customer-facing tracking endpoint available.
+// Random 256-bit tokens are resistant to guessing; keep a normal per-IP limit
+// to protect the public token lookup from accidental or abusive request floods.
 const publicTrackingLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 20,
@@ -28,6 +28,21 @@ const publicTrackingLimiter = rateLimit({
   message: {
     success: false,
     message: "बहुत अधिक Tracking अनुरोध हुए हैं। कृपया 15 मिनट बाद फिर प्रयास करें।",
+  },
+});
+
+// NRK tracking IDs are sequential and must not be treated as secrets. Until the
+// documented customer migration and sunset are complete, retain compatibility but
+// sharply restrict this legacy public lookup. Authenticated operational NRK routes
+// are unaffected by this limiter.
+const legacyPublicTrackingLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: "पुराना Tracking तरीका सीमित है। कृपया सुरक्षित Tracking QR या लिंक का उपयोग करें।",
   },
 });
 
@@ -272,7 +287,7 @@ router.get("/track/token/:token", publicTrackingLimiter, (req, res) => {
   return res.status(HTTP_STATUS.OK).json({ success: true, parcel, events });
 });
 
-router.get("/track/:trackingId", publicTrackingLimiter, (req, res) => {
+router.get("/track/:trackingId", legacyPublicTrackingLimiter, (req, res) => {
   const parsed = trackingSchema.safeParse(req.params.trackingId);
   if (!parsed.success) {
     return res.status(HTTP_STATUS.BAD_REQUEST).json({
