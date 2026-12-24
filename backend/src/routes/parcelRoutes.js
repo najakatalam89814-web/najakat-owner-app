@@ -591,84 +591,81 @@ router.get(
   },
 );
 
+function getPartnerEarnings(req, res, entryType, emptyMessage, successMessage) {
+  const parsed = z.object({
+    status: z.enum(["PENDING", "APPROVED", "PAID"]).optional(),
+    limit: z.coerce.number().int().min(1).max(100).default(50),
+    offset: z.coerce.number().int().min(0).max(1000000).default(0),
+  }).strict().safeParse(req.query);
+  if (!parsed.success) {
+    return res.status(HTTP_STATUS.BAD_REQUEST).json({
+      success: false,
+      message: "Invalid earnings filters. Use PENDING, APPROVED or PAID and a limit from 1 to 100.",
+    });
+  }
+
+  const { status, limit, offset } = parsed.data;
+  const totals = db.prepare(`
+    SELECT
+      COALESCE(SUM(CASE WHEN status = 'PENDING' THEN amount_paise ELSE 0 END), 0) AS pending_paise,
+      COALESCE(SUM(CASE WHEN status = 'APPROVED' THEN amount_paise ELSE 0 END), 0) AS approved_paise,
+      COALESCE(SUM(CASE WHEN status = 'PAID' THEN amount_paise ELSE 0 END), 0) AS paid_paise
+    FROM payout_ledger
+    WHERE user_id = ? AND entry_type = ?
+  `).get(req.auth.userId, entryType);
+
+  const statusClause = status ? "AND l.status = ?" : "";
+  const values = status
+    ? [req.auth.userId, entryType, status]
+    : [req.auth.userId, entryType];
+  const entries = db.prepare(`
+    SELECT l.id, l.parcel_id, p.tracking_id, l.entry_type, l.amount_paise,
+      l.status, l.reference_note, l.created_at, l.settled_at
+    FROM payout_ledger l
+    LEFT JOIN parcels p ON p.id = l.parcel_id
+    WHERE l.user_id = ? AND l.entry_type = ? ${statusClause}
+    ORDER BY l.id DESC
+    LIMIT ? OFFSET ?
+  `).all(...values, limit, offset);
+  const total = db.prepare(`
+    SELECT COUNT(*) AS count FROM payout_ledger l
+    WHERE l.user_id = ? AND l.entry_type = ? ${statusClause}
+  `).get(...values).count;
+
+  return res.status(HTTP_STATUS.OK).json({
+    success: true,
+    currency: "INR",
+    totals: {
+      pendingPaise: Number(totals.pending_paise || 0),
+      approvedPaise: Number(totals.approved_paise || 0),
+      paidPaise: Number(totals.paid_paise || 0),
+    },
+    entries,
+    pagination: { limit, offset, total, hasMore: offset + entries.length < total },
+    message: entries.length ? successMessage : emptyMessage,
+  });
+}
+
 router.get(
   "/delivery-earnings",
   requireAuth,
   allowRoles(USER_ROLES.DELIVERY),
-  (req, res) => {
-    const totals = db.prepare(`
-      SELECT
-        COALESCE(SUM(CASE WHEN status = 'PENDING' THEN amount_paise ELSE 0 END), 0) AS pending_paise,
-        COALESCE(SUM(CASE WHEN status = 'APPROVED' THEN amount_paise ELSE 0 END), 0) AS approved_paise,
-        COALESCE(SUM(CASE WHEN status = 'PAID' THEN amount_paise ELSE 0 END), 0) AS paid_paise
-      FROM payout_ledger
-      WHERE user_id = ? AND entry_type = 'DELIVERY_EARNING'
-    `).get(req.auth.userId);
-
-    const entries = db.prepare(`
-      SELECT l.id, l.parcel_id, p.tracking_id, l.entry_type, l.amount_paise,
-        l.status, l.reference_note, l.created_at, l.settled_at
-      FROM payout_ledger l
-      LEFT JOIN parcels p ON p.id = l.parcel_id
-      WHERE l.user_id = ? AND l.entry_type = 'DELIVERY_EARNING'
-      ORDER BY l.id DESC
-      LIMIT 100
-    `).all(req.auth.userId);
-
-    return res.status(HTTP_STATUS.OK).json({
-      success: true,
-      currency: "INR",
-      totals: {
-        pendingPaise: Number(totals.pending_paise || 0),
-        approvedPaise: Number(totals.approved_paise || 0),
-        paidPaise: Number(totals.paid_paise || 0),
-      },
-      entries,
-      message: entries.length
-        ? "Delivery Partner ledger entries recorded in NAJAKAT EXPRESS."
-        : "अभी Delivery Partner की कोई सत्यापित ledger entry दर्ज नहीं है।",
-    });
-  },
+  (req, res) => getPartnerEarnings(
+    req, res, "DELIVERY_EARNING",
+    "अभी Delivery Partner की कोई सत्यापित ledger entry दर्ज नहीं है।",
+    "Delivery Partner ledger entries recorded in NAJAKAT EXPRESS.",
+  ),
 );
 
 router.get(
   "/seller-payments",
   requireAuth,
   allowRoles(USER_ROLES.SELLER),
-  (req, res) => {
-    const totals = db.prepare(`
-      SELECT
-        COALESCE(SUM(CASE WHEN status = 'PENDING' THEN amount_paise ELSE 0 END), 0) AS pending_paise,
-        COALESCE(SUM(CASE WHEN status = 'APPROVED' THEN amount_paise ELSE 0 END), 0) AS approved_paise,
-        COALESCE(SUM(CASE WHEN status = 'PAID' THEN amount_paise ELSE 0 END), 0) AS paid_paise
-      FROM payout_ledger
-      WHERE user_id = ? AND entry_type = 'SELLER_EARNING'
-    `).get(req.auth.userId);
-
-    const entries = db.prepare(`
-      SELECT l.id, l.parcel_id, p.tracking_id, l.entry_type, l.amount_paise,
-        l.status, l.reference_note, l.created_at, l.settled_at
-      FROM payout_ledger l
-      LEFT JOIN parcels p ON p.id = l.parcel_id
-      WHERE l.user_id = ? AND l.entry_type = 'SELLER_EARNING'
-      ORDER BY l.id DESC
-      LIMIT 100
-    `).all(req.auth.userId);
-
-    return res.status(HTTP_STATUS.OK).json({
-      success: true,
-      currency: "INR",
-      totals: {
-        pendingPaise: Number(totals.pending_paise || 0),
-        approvedPaise: Number(totals.approved_paise || 0),
-        paidPaise: Number(totals.paid_paise || 0),
-      },
-      entries,
-      message: entries.length
-        ? "Seller ledger entries recorded in NAJAKAT EXPRESS."
-        : "अभी Seller कमाई की कोई सत्यापित ledger entry दर्ज नहीं है।",
-    });
-  },
+  (req, res) => getPartnerEarnings(
+    req, res, "SELLER_EARNING",
+    "अभी Seller कमाई की कोई सत्यापित ledger entry दर्ज नहीं है।",
+    "Seller ledger entries recorded in NAJAKAT EXPRESS.",
+  ),
 );
 
 router.get(
