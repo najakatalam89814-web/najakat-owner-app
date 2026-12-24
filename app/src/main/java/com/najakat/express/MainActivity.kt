@@ -1894,6 +1894,85 @@ class MainActivity : Activity() {
                                 }
                             }
                             card.addView(track)
+                            val paymentDetails = Button(this).apply {
+                                text = "भुगतान / रसीद / रिफंड विवरण"
+                                setOnClickListener {
+                                    ApiClient.request("payments/parcel/$tracking", accessToken = accessToken) { paymentResult ->
+                                        paymentResult.fold(
+                                            onSuccess = { payment ->
+                                                fun rupees(paise: Long): String = String.format("₹%.2f", paise / 100.0)
+                                                fun state(value: String): String = when (value) {
+                                                    "PAID", "SUCCEEDED" -> "सफल / सत्यापित"
+                                                    "PENDING", "CREATED", "PROCESSING" -> "लंबित"
+                                                    "FAILED" -> "असफल"
+                                                    "REFUNDED" -> "रिफंड पूरा"
+                                                    "PARTIALLY_REFUNDED" -> "आंशिक रिफंड"
+                                                    "REQUESTED" -> "रिफंड अनुरोध दर्ज"
+                                                    "APPROVED" -> "रिफंड मंजूर"
+                                                    "REJECTED" -> "रिफंड अस्वीकार"
+                                                    "CANCELLED" -> "रद्द"
+                                                    "EXPIRED" -> "समय समाप्त"
+                                                    else -> value.ifBlank { "—" }
+                                                }
+                                                val details = StringBuilder()
+                                                details.append("ट्रैकिंग ID: $tracking\n")
+                                                details.append("भुगतान स्थिति: ${state(payment.optString("paymentStatus"))}\n")
+                                                details.append("तरीका: ${payment.optString("paymentMethod", "—")}\n")
+                                                details.append("कुल राशि: ${rupees(payment.optLong("amountPaise"))}\n\n")
+                                                val payments = payment.optJSONArray("payments")
+                                                details.append("भुगतान रिकॉर्ड\n")
+                                                if (payments == null || payments.length() == 0) {
+                                                    details.append("अभी कोई सत्यापित भुगतान रसीद उपलब्ध नहीं है।\n")
+                                                } else {
+                                                    for (index in 0 until payments.length()) {
+                                                        val item = payments.optJSONObject(index) ?: continue
+                                                        details.append("• ${rupees(item.optLong("amountPaise"))} — ${state(item.optString("status"))}\n")
+                                                        details.append("  तरीका: ${item.optString("method", "—")}\n")
+                                                        details.append("  रसीद: ${item.optString("receiptNumber").ifBlank { "अभी जारी नहीं" }}\n")
+                                                        details.append("  संदर्भ: ${item.optString("transactionReference").ifBlank { "—" }}\n")
+                                                    }
+                                                }
+                                                details.append("\nभुगतान की कोशिशें\n")
+                                                val attempts = payment.optJSONArray("attempts")
+                                                if (attempts == null || attempts.length() == 0) {
+                                                    details.append("कोई ऑनलाइन भुगतान कोशिश दर्ज नहीं है।\n")
+                                                } else {
+                                                    for (index in 0 until attempts.length()) {
+                                                        val item = attempts.optJSONObject(index) ?: continue
+                                                        details.append("• ${item.optString("method")} — ${state(item.optString("status"))}\n")
+                                                        val failure = item.optString("failureMessage")
+                                                        if (failure.isNotBlank()) details.append("  कारण: $failure\n")
+                                                    }
+                                                }
+                                                details.append("\nरिफंड रिकॉर्ड\n")
+                                                val refunds = payment.optJSONArray("refunds")
+                                                if (refunds == null || refunds.length() == 0) {
+                                                    details.append("अभी कोई रिफंड अनुरोध दर्ज नहीं है।")
+                                                } else {
+                                                    for (index in 0 until refunds.length()) {
+                                                        val item = refunds.optJSONObject(index) ?: continue
+                                                        details.append("• ${rupees(item.optLong("amountPaise"))} — ${state(item.optString("status"))}\n")
+                                                        details.append("  कारण: ${item.optString("reason", "—")}\n")
+                                                    }
+                                                }
+                                                android.app.AlertDialog.Builder(this@MainActivity)
+                                                    .setTitle("भुगतान विवरण")
+                                                    .setMessage(details.toString())
+                                                    .setPositiveButton("ठीक है", null)
+                                                    .show()
+                                            },
+                                            onFailure = { error ->
+                                                android.app.AlertDialog.Builder(this@MainActivity)
+                                                    .setTitle("भुगतान विवरण")
+                                                    .setMessage(error.message ?: "भुगतान विवरण अभी नहीं मिल सका।")
+                                                    .setPositiveButton("ठीक है", null)
+                                                    .show()
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                            card.addView(paymentDetails)
                             page.addView(card, itemParams())
                         }
                     }
