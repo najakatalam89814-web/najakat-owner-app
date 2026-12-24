@@ -29,20 +29,21 @@ internal class CustomerCatalogScreen(
 
     fun show() = loadCatalog()
 
-    private fun loadCatalog(query: String = "", offset: Int = 0) {
+    private fun loadCatalog(query: String = "", offset: Int = 0, category: String = "") {
         val path = buildString {
             append("catalog/products?limit=20&offset=").append(offset)
             if (query.isNotBlank()) append("&q=").append(java.net.URLEncoder.encode(query, "UTF-8"))
+            if (category.isNotBlank()) append("&category=").append(java.net.URLEncoder.encode(category, "UTF-8"))
         }
         ApiClient.request(path, accessToken = null) { result ->
             result.onSuccess { response ->
                 val products = response.optJSONArray("products")
-                renderCatalog(products, query, offset, response.optJSONObject("pagination"))
+                renderCatalog(products, query, offset, category, response.optJSONObject("pagination"))
             }.onFailure { showError("कैटलॉग लोड नहीं हुआ", it.message ?: "सर्वर से संपर्क नहीं हो सका।") }
         }
     }
 
-    private fun renderCatalog(products: org.json.JSONArray?, query: String, offset: Int, pagination: JSONObject?) {
+    private fun renderCatalog(products: org.json.JSONArray?, query: String, offset: Int, category: String, pagination: JSONObject?) {
         val page = page("Product Catalog")
         val search = EditText(activity).apply {
             hint = "उत्पाद खोजें"
@@ -52,8 +53,15 @@ internal class CustomerCatalogScreen(
             background = rounded(Color.WHITE, 10)
         }
         page.addView(search, itemParams())
-        val searchButton = button("खोजें") { loadCatalog(search.text.toString().trim()) }
+        val searchButton = button("खोजें") { loadCatalog(search.text.toString().trim(), 0, category) }
         page.addView(searchButton, itemParams())
+        val categories = linkedMapOf("" to "सभी श्रेणियाँ", "GROCERY_PACKAGED" to "पैकेट वाला किराना", "SPICES" to "मसाले", "PERSONAL_CARE" to "पर्सनल केयर", "HOME_CLEANING" to "घर की सफाई", "STATIONERY" to "स्टेशनरी", "MOBILE_ACCESSORIES" to "मोबाइल एक्सेसरीज़", "ELECTRONICS_ACCESSORIES" to "इलेक्ट्रॉनिक्स एक्सेसरीज़", "HARDWARE" to "हार्डवेयर", "KITCHEN_UTENSILS" to "रसोई के बर्तन", "CLOTHING" to "कपड़े", "FOOTWEAR" to "जूते-चप्पल", "HOME_LIVING" to "होम लिविंग", "BOOKS" to "किताबें", "TOYS" to "खिलौने", "OTHER" to "अन्य")
+        page.addView(button("श्रेणी: " + (categories[category] ?: "सभी श्रेणियाँ")) {
+            val keys = categories.keys.toList()
+            AlertDialog.Builder(activity).setTitle("उत्पाद की श्रेणी चुनें")
+                .setItems(categories.values.toTypedArray()) { _, which -> loadCatalog(search.text.toString().trim(), 0, keys[which]) }
+                .show()
+        }, itemParams())
         page.addView(button("मेरा Cart देखें") { loadCart() }, itemParams())
         val total = pagination?.optInt("total", products?.length() ?: 0) ?: (products?.length() ?: 0)
         val shown = products?.length() ?: 0
@@ -88,10 +96,10 @@ internal class CustomerCatalogScreen(
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
-        val previous = button("पिछला पेज") { loadCatalog(query, (offset - 20).coerceAtLeast(0)) }
+        val previous = button("पिछला पेज") { loadCatalog(query, (offset - 20).coerceAtLeast(0), category) }
         previous.isEnabled = offset > 0
         navigation.addView(previous, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        val next = button("अगला पेज") { loadCatalog(query, offset + 20) }
+        val next = button("अगला पेज") { loadCatalog(query, offset + 20, category) }
         next.isEnabled = hasMore
         navigation.addView(next, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         page.addView(navigation, itemParams())
