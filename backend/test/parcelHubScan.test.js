@@ -283,6 +283,34 @@ test("parcel list pagination totals stay scoped to each authenticated role", asy
   assert.equal((await ownerPage.json()).pagination.total, expectedOwnerTotal);
 });
 
+
+test("simultaneous hub receipt scans create exactly one scan, event, and audit record", async () => {
+  const concurrentTrackingId = "NRK-2026-000095";
+  const concurrentParcelId = Number(db.prepare(`
+    INSERT INTO parcels (
+      tracking_id, customer_id, delivery_partner_id, sender_name, sender_phone,
+      pickup_address, receiver_name, receiver_phone, delivery_address,
+      item_category, item_description, weight_kg, quoted_amount_paise,
+      final_amount_paise, payment_method, payment_status, status
+    ) VALUES (
+      ?, ?, ?, 'Sender', '9111111120', 'Kasba, Purnia',
+      'Receiver', '9222222230', 'Amour, Purnia', 'STATIONERY',
+      'Concurrent hub scan test', 2.0, 5000, 5000, 'CASH', 'PAID', 'PICKED_UP'
+    )
+  `).run(concurrentTrackingId, customerId, assignedDeliveryId).lastInsertRowid);
+
+  const responses = await Promise.all([
+    scan(assignedDeliveryId, "HUB_RECEIVED", "GOOD", "DELIVERY", concurrentTrackingId),
+    scan(assignedDeliveryId, "HUB_RECEIVED", "GOOD", "DELIVERY", concurrentTrackingId),
+  ]);
+
+  assert.deepEqual(responses.map((response) => response.status).sort(), [200, 409]);
+  assert.equal(db.prepare("SELECT status FROM parcels WHERE id = ?").get(concurrentParcelId).status, "HUB_RECEIVED");
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM hub_scans WHERE parcel_id = ?").get(concurrentParcelId).count, 1);
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM parcel_events WHERE parcel_id = ? AND event_type = 'HUB_RECEIVED'").get(concurrentParcelId).count, 1);
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM audit_logs WHERE entity_type = 'PARCEL' AND entity_id = ? AND action = 'HUB_RECEIVED'").get(String(concurrentParcelId)).count, 1);
+});
+
 test.after(async () => {
   await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   closeDatabase();
