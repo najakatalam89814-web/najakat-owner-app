@@ -1963,10 +1963,42 @@ class MainActivity : Activity() {
                                 "स्थिति: ${parcel.optString("status")}\nप्राप्तकर्ता: ${parcel.optString("receiver_name")}\nवजन: ${parcel.optDouble("weight_kg", 0.0)} kg\nभुगतान: ${parcel.optString("payment_status", "—")} (${parcel.optString("payment_method", "—")})\nकुल राशि: ₹${String.format("%.2f", parcel.optLong("final_amount_paise") / 100.0)}",
                                 14, muted, false
                             ).apply { setPadding(0, dp(7), 0, dp(8)) })
-                            val track = Button(this).apply {
-                                text = "इस पार्सल को Track करें"
+                            val secureShare = Button(this).apply {
+                                text = "सुरक्षित Tracking लिंक बनाएँ / साझा करें"
                                 setOnClickListener {
-                                    showTrackingPage(tracking)
+                                    isEnabled = false
+                                    ApiClient.request(
+                                        "parcels/$tracking/tracking-token",
+                                        method = "POST",
+                                        accessToken = accessToken
+                                    ) { tokenResult ->
+                                        isEnabled = true
+                                        tokenResult.fold(
+                                            onSuccess = { tokenResponse ->
+                                                val secureToken = tokenResponse.optString("publicTrackingToken")
+                                                if (!secureToken.matches(Regex("^[A-Za-z0-9_-]{43}$"))) {
+                                                    android.widget.Toast.makeText(this@MainActivity, "सुरक्षित Tracking Token नहीं मिला।", android.widget.Toast.LENGTH_LONG).show()
+                                                } else {
+                                                    val shareText = "NAJAKAT EXPRESS सुरक्षित पार्सल Tracking\\nTracking ID: $tracking\\nसुरक्षित Tracking Token: $secureToken\\n\\nइस जानकारी को केवल सही प्राप्तकर्ता के साथ साझा करें। Token किसी और को मिलने पर वह पार्सल की सीमित Tracking स्थिति देख सकता है।"
+                                                    val sendIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                                        type = "text/plain"
+                                                        putExtra(android.content.Intent.EXTRA_TEXT, shareText)
+                                                    }
+                                                    startActivity(android.content.Intent.createChooser(sendIntent, "सुरक्षित Tracking साझा करें"))
+                                                }
+                                            },
+                                            onFailure = { error ->
+                                                android.widget.Toast.makeText(this@MainActivity, error.message ?: "सुरक्षित Tracking लिंक नहीं बन सका।", android.widget.Toast.LENGTH_LONG).show()
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                            card.addView(secureShare)
+                            val track = Button(this).apply {
+                                text = "सुरक्षित Tracking Token दर्ज करें"
+                                setOnClickListener {
+                                    showTrackingPage()
                                 }
                             }
                             card.addView(track)
@@ -4328,11 +4360,15 @@ class MainActivity : Activity() {
         }
         scroll.addView(page)
         addHeader(page, "Parcel Tracking")
-        page.addView(makeText("NRK Tracking ID या सुरक्षित Public Tracking Token दर्ज करें", 17, navy, true).apply {
+        val customerOnlyTracking = BuildConfig.APP_ROLE == "customer"
+        page.addView(makeText(
+            if (customerOnlyTracking) "अपनी बुकिंग से बनाया गया सुरक्षित 43-character Tracking Token दर्ज करें।" else "NRK Tracking ID या सुरक्षित Public Tracking Token दर्ज करें",
+            17, navy, true
+        ).apply {
             setPadding(0, dp(22), 0, dp(10))
         })
         val trackingInput = EditText(this).apply {
-            hint = "NRK-2026-000001 या 43-character token"
+            hint = if (customerOnlyTracking) "सुरक्षित Tracking Token (43 अक्षर)" else "NRK-2026-000001 या 43-character token"
             isSingleLine = true
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             filters = arrayOf(InputFilter.LengthFilter(43))
@@ -4365,8 +4401,12 @@ class MainActivity : Activity() {
             val enteredTrackingValue = trackingInput.text.toString().trim()
             val isLegacyTrackingId = enteredTrackingValue.uppercase().matches(Regex("^NRK-\\d{4}-\\d{6}$"))
             val isSecureToken = enteredTrackingValue.matches(Regex("^[A-Za-z0-9_-]{43}$"))
-            if (!isLegacyTrackingId && !isSecureToken) {
-                resultText.text = "कृपया सही NRK Tracking ID या पूरा 43-character Public Tracking Token दर्ज करें।"
+            if ((customerOnlyTracking && !isSecureToken) || (!customerOnlyTracking && !isLegacyTrackingId && !isSecureToken)) {
+                resultText.text = if (customerOnlyTracking) {
+                    "Customer सुरक्षा के लिए केवल 43-character सुरक्षित Tracking Token स्वीकार है। Booking History में सुरक्षित Tracking लिंक बनाएँ / साझा करें।"
+                } else {
+                    "कृपया सही NRK Tracking ID या पूरा 43-character Public Tracking Token दर्ज करें।"
+                }
                 return@setOnClickListener
             }
             val trackingPath = if (isSecureToken) {
