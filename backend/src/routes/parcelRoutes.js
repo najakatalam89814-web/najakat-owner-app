@@ -475,6 +475,12 @@ router.post(
     }
 
     if (scanType === "HUB_DISPATCHED") {
+      if (!parcel.delivery_partner_id) {
+        return res.status(HTTP_STATUS.CONFLICT).json({
+          success: false,
+          message: "Assign a Delivery Partner before dispatching this parcel from the hub.",
+        });
+      }
       if (parcel.status !== PARCEL_STATUSES.HUB_RECEIVED || !latestScan || latestScan.scan_type !== "HUB_RECEIVED") {
         return res.status(HTTP_STATUS.CONFLICT).json({
           success: false,
