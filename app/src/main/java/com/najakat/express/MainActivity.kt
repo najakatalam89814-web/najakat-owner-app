@@ -2243,6 +2243,44 @@ class MainActivity : Activity() {
                                     "स्थिति: ${parcel.optString("status")}\nप्राप्तकर्ता: ${parcel.optString("receiver_name")}\nवजन: ${parcel.optDouble("weight_kg", 0.0)} kg",
                                     14, muted, false
                                 ).apply { setPadding(0, dp(7), 0, dp(4)) })
+                                val trackingId = parcel.optString("tracking_id")
+                                val secureShare = Button(this).apply {
+                                    text = "सुरक्षित Tracking Token बनाएँ / साझा करें"
+                                    setOnClickListener {
+                                        isEnabled = false
+                                        ApiClient.request(
+                                            "parcels/$trackingId/tracking-token",
+                                            method = "POST",
+                                            accessToken = accessToken
+                                        ) { tokenResult ->
+                                            isEnabled = true
+                                            tokenResult.fold(
+                                                onSuccess = { tokenResponse ->
+                                                    val secureToken = tokenResponse.optString("publicTrackingToken")
+                                                    if (!secureToken.matches(Regex("^[A-Za-z0-9_-]{43}$"))) {
+                                                        android.widget.Toast.makeText(this@MainActivity, "सुरक्षित Tracking Token नहीं मिला।", android.widget.Toast.LENGTH_LONG).show()
+                                                    } else {
+                                                        val shareText = "NAJAKAT EXPRESS सुरक्षित पार्सल Tracking\nTracking ID: $trackingId\nसुरक्षित Tracking Token: $secureToken\n\nइस जानकारी को केवल सही प्राप्तकर्ता के साथ साझा करें। Token किसी और को मिलने पर वह पार्सल की सीमित Tracking स्थिति देख सकता है।"
+                                                        val sendIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                                            type = "text/plain"
+                                                            putExtra(android.content.Intent.EXTRA_TEXT, shareText)
+                                                        }
+                                                        startActivity(android.content.Intent.createChooser(sendIntent, "सुरक्षित Tracking साझा करें"))
+                                                    }
+                                                },
+                                                onFailure = { error ->
+                                                    android.widget.Toast.makeText(this@MainActivity, error.message ?: "सुरक्षित Tracking Token नहीं बन सका।", android.widget.Toast.LENGTH_LONG).show()
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+                                card.addView(secureShare, itemParams())
+                                val secureTrack = Button(this).apply {
+                                    text = "Tracking Token दर्ज करें"
+                                    setOnClickListener { showTrackingPage() }
+                                }
+                                card.addView(secureTrack, itemParams())
                                 parcelList.addView(card, itemParams())
                             }
                         }
