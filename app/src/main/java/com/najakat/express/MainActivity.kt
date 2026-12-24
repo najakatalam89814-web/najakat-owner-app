@@ -2156,9 +2156,7 @@ class MainActivity : Activity() {
 
         var selectedStatus = "ALL"
         var selectedOffset = 0
-        lateinit var loadLedger: (String, Int) -> Unit
-
-        fun render(response: JSONObject) {
+        fun render(response: JSONObject, loadPage: (String, Int) -> Unit) {
             val totals = response.optJSONObject("totals") ?: JSONObject()
             val entries = response.optJSONArray("entries")
             val pagination = response.optJSONObject("pagination")
@@ -2211,19 +2209,19 @@ class MainActivity : Activity() {
             if (selectedOffset > 0) {
                 pageControls.addView(Button(this).apply {
                     text = "पिछले रिकॉर्ड"
-                    setOnClickListener { loadLedger(selectedStatus, (selectedOffset - 50).coerceAtLeast(0)) }
+                    setOnClickListener { loadPage(selectedStatus, (selectedOffset - 50).coerceAtLeast(0)) }
                 }, LinearLayout.LayoutParams(0, dp(48), 1f))
             }
             if (hasMore) {
                 pageControls.addView(Button(this).apply {
                     text = "अगले रिकॉर्ड"
-                    setOnClickListener { loadLedger(selectedStatus, selectedOffset + 50) }
+                    setOnClickListener { loadPage(selectedStatus, selectedOffset + 50) }
                 }, LinearLayout.LayoutParams(0, dp(48), 1f))
             }
             if (pageControls.childCount > 0) page.addView(pageControls, itemParams())
         }
 
-        loadLedger = { filter, offset ->
+        fun loadLedger(filter: String = selectedStatus, offset: Int = 0) {
             selectedStatus = filter
             selectedOffset = offset
             val query = "?limit=50&offset=$offset" + if (filter == "ALL") "" else "&status=$filter"
@@ -2238,7 +2236,7 @@ class MainActivity : Activity() {
                 result.fold(
                     onSuccess = { response ->
                         status.text = "आपके Seller खाते का रिकॉर्ड"
-                        render(response)
+                        render(response) { filter, offset -> loadLedger(filter, offset) }
                     },
                     onFailure = { error ->
                         status.text = error.message ?: "भुगतान हिसाब लोड नहीं हुआ।"
@@ -2253,7 +2251,7 @@ class MainActivity : Activity() {
                 val values = arrayOf("ALL", "PENDING", "APPROVED", "PAID")
                 android.app.AlertDialog.Builder(this@MainActivity)
                     .setTitle("कमाई की स्थिति चुनें")
-                    .setItems(labels) { _, which -> loadLedger(values[which], 0) }
+                    .setItems(labels) { _, which -> loadLedger(values[which]) }
                     .setNegativeButton("बंद करें", null)
                     .show()
             }
@@ -2270,7 +2268,7 @@ class MainActivity : Activity() {
         if (accessToken.isNullOrBlank()) {
             status.text = "पहले Owner-approved Seller लॉगिन करें।"
         } else {
-            loadLedger("ALL", 0)
+            loadLedger()
         }
     }
 
@@ -2308,9 +2306,7 @@ class MainActivity : Activity() {
 
         var selectedStatus = "ALL"
         var selectedOffset = 0
-        lateinit var loadLedger: (String, Int) -> Unit
-
-        fun render(response: JSONObject) {
+        fun render(response: JSONObject, loadPage: (String, Int) -> Unit) {
             val totals = response.optJSONObject("totals") ?: JSONObject()
             val entries = response.optJSONArray("entries")
             val pagination = response.optJSONObject("pagination")
@@ -2363,19 +2359,19 @@ class MainActivity : Activity() {
             if (selectedOffset > 0) {
                 pageControls.addView(Button(this).apply {
                     text = "पिछले रिकॉर्ड"
-                    setOnClickListener { loadLedger(selectedStatus, (selectedOffset - 50).coerceAtLeast(0)) }
+                    setOnClickListener { loadPage(selectedStatus, (selectedOffset - 50).coerceAtLeast(0)) }
                 }, LinearLayout.LayoutParams(0, dp(48), 1f))
             }
             if (hasMore) {
                 pageControls.addView(Button(this).apply {
                     text = "अगले रिकॉर्ड"
-                    setOnClickListener { loadLedger(selectedStatus, selectedOffset + 50) }
+                    setOnClickListener { loadPage(selectedStatus, selectedOffset + 50) }
                 }, LinearLayout.LayoutParams(0, dp(48), 1f))
             }
             if (pageControls.childCount > 0) page.addView(pageControls, itemParams())
         }
 
-        loadLedger = { filter, offset ->
+        fun loadLedger(filter: String = selectedStatus, offset: Int = 0) {
             selectedStatus = filter
             selectedOffset = offset
             val query = "?limit=50&offset=$offset" + if (filter == "ALL") "" else "&status=$filter"
@@ -2390,7 +2386,7 @@ class MainActivity : Activity() {
                 result.fold(
                     onSuccess = { response ->
                         status.text = "आपके Delivery Partner खाते का रिकॉर्ड"
-                        render(response)
+                        render(response) { filter, offset -> loadLedger(filter, offset) }
                     },
                     onFailure = { error ->
                         status.text = error.message ?: "भुगतान हिसाब लोड नहीं हुआ।"
@@ -2405,7 +2401,7 @@ class MainActivity : Activity() {
                 val values = arrayOf("ALL", "PENDING", "APPROVED", "PAID")
                 android.app.AlertDialog.Builder(this@MainActivity)
                     .setTitle("कमाई की स्थिति चुनें")
-                    .setItems(labels) { _, which -> loadLedger(values[which], 0) }
+                    .setItems(labels) { _, which -> loadLedger(values[which]) }
                     .setNegativeButton("बंद करें", null)
                     .show()
             }
@@ -2422,7 +2418,7 @@ class MainActivity : Activity() {
         if (accessToken.isNullOrBlank()) {
             status.text = "पहले Owner-approved Delivery Partner लॉगिन करें।"
         } else {
-            loadLedger("ALL", 0)
+            loadLedger()
         }
     }
 
