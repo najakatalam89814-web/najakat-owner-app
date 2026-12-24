@@ -38,10 +38,14 @@ test("Owner dashboard summarizes parcels, payments, payouts and pending approval
   const paidParcel = insertParcel.run("NRK-2026-000001", customerId, 15000, 15000, "PAID", "DELIVERED").lastInsertRowid;
   insertParcel.run("NRK-2026-000002", customerId, 0, null, "PENDING", "QUOTE_PENDING");
 
-  db.prepare("INSERT INTO payments (parcel_id, amount_paise, method, status) VALUES (?, ?, 'CASH', 'PAID')")
-    .run(paidParcel, 15000);
+  const cashPaymentId = db.prepare("INSERT INTO payments (parcel_id, amount_paise, method, status) VALUES (?, ?, 'CASH', 'PAID')")
+    .run(paidParcel, 15000).lastInsertRowid;
   db.prepare("INSERT INTO payments (parcel_id, amount_paise, method, status) VALUES (?, ?, 'CASH', 'PENDING')")
     .run(paidParcel, 2500);
+  db.prepare(`INSERT INTO payment_refunds (
+    payment_id, amount_paise, reason, status, requested_by, reviewed_by, reviewed_at, completed_at
+  ) VALUES (?, 1200, 'Partial refund test', 'SUCCEEDED', ?, ?, datetime('now'), datetime('now'))`)
+    .run(cashPaymentId, customerId, customerId);
   db.prepare("INSERT INTO payments (parcel_id, amount_paise, method, status) VALUES (?, ?, 'UPI', 'PAID')")
     .run(paidParcel, 5000);
   db.prepare("INSERT INTO payout_ledger (user_id, parcel_id, entry_type, amount_paise, status) VALUES (?, ?, 'SELLER_EARNING', 3000, 'PENDING')")
@@ -77,6 +81,8 @@ test("Owner dashboard summarizes parcels, payments, payouts and pending approval
   assert.equal(daily.parcels.booked, 2);
   assert.equal(daily.payments.receivedPaise, 20000);
   assert.equal(daily.payments.pendingPaise, 2500);
+  assert.equal(daily.payments.refundedPaise, 1200);
+  assert.equal(daily.payments.byMethod.find((row) => row.method === "CASH").refundedPaise, 1200);
   assert.equal(daily.companyCommission.totalPaise, 1200);
   assert.equal(daily.payouts.pendingPaise, 3000);
   assert.equal(daily.expenses.trackingAvailable, false);
