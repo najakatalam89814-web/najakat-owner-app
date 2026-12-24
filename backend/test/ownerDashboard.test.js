@@ -8,7 +8,7 @@ const testDirectory = mkdtempSync(join(tmpdir(), "najakat-dashboard-test-"));
 process.env.DATABASE_PATH = join(testDirectory, "dashboard.sqlite");
 
 const { db, initializeDatabase, closeDatabase } = await import("../src/config/database.js");
-const { getOwnerDashboard } = await import("../src/services/ownerDashboardService.js");
+const { getOwnerDashboard, getOwnerDailyReport } = await import("../src/services/ownerDashboardService.js");
 
 test("Owner dashboard summarizes parcels, payments, payouts and pending approvals", () => {
   initializeDatabase();
@@ -71,6 +71,18 @@ test("Owner dashboard summarizes parcels, payments, payouts and pending approval
   assert.equal(dashboard.pendingApprovals.sellers, 1);
   assert.equal(dashboard.pendingApprovals.deliveryPartners, 1);
   assert.equal(dashboard.recentParcels.length, 2);
+
+  const daily = getOwnerDailyReport(db, new Date().toISOString().slice(0, 10));
+  assert.equal(daily.parcels.booked, 2);
+  assert.equal(daily.payments.receivedPaise, 20000);
+  assert.equal(daily.payments.pendingPaise, 2500);
+  assert.equal(daily.companyCommission.totalPaise, 1200);
+  assert.equal(daily.payouts.pendingPaise, 3000);
+  assert.equal(daily.expenses.trackingAvailable, false);
+  assert.equal(daily.expenses.amountPaise, null);
+  const emptyDay = getOwnerDailyReport(db, "2020-01-01");
+  assert.equal(emptyDay.parcels.booked, 0);
+  assert.equal(emptyDay.payments.receivedPaise, 0);
 });
 
 test.after(() => {
