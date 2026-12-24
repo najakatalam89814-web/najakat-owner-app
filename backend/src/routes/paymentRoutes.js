@@ -16,6 +16,7 @@ const paymentView = (row) => ({
   status: row.status,
   transactionReference: row.transaction_reference || null,
   verifiedAt: row.verified_at || null,
+  receiptNumber: row.receipt_number || null,
   createdAt: row.created_at,
 });
 
@@ -51,7 +52,21 @@ router.get(
       return res.status(HTTP_STATUS.NOT_FOUND).json({ success: false, message: "Parcel not found." });
     }
     const payments = db.prepare(
-      "SELECT id, amount_paise, method, status, transaction_reference, verified_at, created_at FROM payments WHERE parcel_id = ? ORDER BY id DESC",
+      `SELECT py.id, py.amount_paise, py.method, py.status, py.transaction_reference,
+        py.verified_at, py.created_at, pr.receipt_number
+       FROM payments py LEFT JOIN payment_receipts pr ON pr.payment_id = py.id
+       WHERE py.parcel_id = ? ORDER BY py.id DESC`,
+    ).all(parcel.id);
+    const attempts = db.prepare(
+      `SELECT id, amount_paise, method, provider, status, failure_code, failure_message,
+        created_at, updated_at, completed_at
+       FROM payment_attempts WHERE parcel_id = ? ORDER BY id DESC`,
+    ).all(parcel.id);
+    const refunds = db.prepare(
+      `SELECT r.id, r.amount_paise, r.reason, r.status, r.failure_code, r.created_at,
+        r.updated_at, r.completed_at, py.transaction_reference
+       FROM payment_refunds r JOIN payments py ON py.id = r.payment_id
+       WHERE py.parcel_id = ? ORDER BY r.id DESC`,
     ).all(parcel.id);
     return res.status(HTTP_STATUS.OK).json({
       success: true,
@@ -60,6 +75,17 @@ router.get(
       paymentStatus: parcel.payment_status,
       amountPaise: parcel.final_amount_paise,
       payments: payments.map((row) => paymentView({ ...row, tracking_id: parcel.tracking_id })),
+      attempts: attempts.map((row) => ({
+        id: row.id, amountPaise: row.amount_paise, method: row.method, provider: row.provider || null,
+        status: row.status, failureCode: row.failure_code || null,
+        failureMessage: row.failure_message || null, createdAt: row.created_at,
+        updatedAt: row.updated_at, completedAt: row.completed_at || null,
+      })),
+      refunds: refunds.map((row) => ({
+        id: row.id, amountPaise: row.amount_paise, reason: row.reason, status: row.status,
+        failureCode: row.failure_code || null, transactionReference: row.transaction_reference || null,
+        createdAt: row.created_at, updatedAt: row.updated_at, completedAt: row.completed_at || null,
+      })),
       message: parcel.payment_status === "PAID"
         ? "Payment is recorded as paid."
         : "Payment is not yet confirmed. Do not treat a screenshot or customer claim as proof of payment.",
