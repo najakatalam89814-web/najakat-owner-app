@@ -129,9 +129,9 @@ export function getOwnerDailyReport(database, date) {
   const parcels = database.prepare(`
     SELECT
       COUNT(*) AS booked_count,
-      SUM(CASE WHEN status = 'DELIVERED' AND date(delivered_at) = ? THEN 1 ELSE 0 END) AS delivered_count
+      SUM(CASE WHEN status = 'DELIVERED' AND date(delivered_at, '+5 hours', '+30 minutes') = ? THEN 1 ELSE 0 END) AS delivered_count
     FROM parcels
-    WHERE date(created_at) = ? OR date(delivered_at) = ?
+    WHERE date(created_at, '+5 hours', '+30 minutes') = ? OR date(delivered_at, '+5 hours', '+30 minutes') = ?
   `).get(date, date, date);
 
   const payments = database.prepare(`
@@ -141,7 +141,7 @@ export function getOwnerDailyReport(database, date) {
       COALESCE(SUM(CASE WHEN status IN ('REFUNDED', 'PARTIALLY_REFUNDED') THEN amount_paise ELSE 0 END), 0) AS refunded_paise,
       COUNT(*) AS entry_count
     FROM payments
-    WHERE date(created_at) = ?
+    WHERE date(created_at, '+5 hours', '+30 minutes') = ?
     GROUP BY method
     ORDER BY method
   `).all(date);
@@ -152,7 +152,7 @@ export function getOwnerDailyReport(database, date) {
       COALESCE(SUM(CASE WHEN status != 'PAID' THEN amount_paise ELSE 0 END), 0) AS unsettled_paise,
       COUNT(*) AS entry_count
     FROM payout_ledger
-    WHERE entry_type = 'COMPANY_COMMISSION' AND date(created_at) = ?
+    WHERE entry_type = 'COMPANY_COMMISSION' AND date(created_at, '+5 hours', '+30 minutes') = ?
   `).get(date);
 
   const payouts = database.prepare(`
@@ -162,7 +162,7 @@ export function getOwnerDailyReport(database, date) {
       COALESCE(SUM(CASE WHEN status = 'PAID' THEN amount_paise ELSE 0 END), 0) AS paid_paise,
       COUNT(*) AS entry_count
     FROM payout_ledger
-    WHERE entry_type IN ('SELLER_EARNING', 'DELIVERY_EARNING') AND date(created_at) = ?
+    WHERE entry_type IN ('SELLER_EARNING', 'DELIVERY_EARNING') AND date(created_at, '+5 hours', '+30 minutes') = ?
   `).get(date);
 
   const toNumber = (value) => Number(value || 0);
