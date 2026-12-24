@@ -860,7 +860,17 @@ router.patch(
         ip: req.ip,
       });
     });
-    update();
+    try {
+      update();
+    } catch (error) {
+      if (error.code === "PARCEL_ASSIGNMENT_CONFLICT") {
+        return res.status(HTTP_STATUS.CONFLICT).json({
+          success: false,
+          message: "Parcel was already assigned or its payment/status changed. Refresh and try again.",
+        });
+      }
+      throw error;
+    }
 
     return res.status(HTTP_STATUS.OK).json({
       success: true,
@@ -922,9 +932,14 @@ router.patch(
     }
 
     const update = db.transaction(() => {
-      db.prepare(
-        "UPDATE parcels SET delivery_partner_id = ?, status = ?, updated_at = datetime('now') WHERE id = ?",
-      ).run(partner.id, PARCEL_STATUSES.PICKUP_ASSIGNED, parcel.id);
+      const assigned = db.prepare(
+        "UPDATE parcels SET delivery_partner_id = ?, status = ?, updated_at = datetime('now') WHERE id = ? AND status = ? AND delivery_partner_id IS NULL AND payment_status = 'PAID' AND final_amount_paise IS NOT NULL",
+      ).run(partner.id, PARCEL_STATUSES.PICKUP_ASSIGNED, parcel.id, PARCEL_STATUSES.BOOKED);
+      if (assigned.changes !== 1) {
+        const conflict = new Error("Parcel assignment state changed before pickup could be assigned.");
+        conflict.code = "PARCEL_ASSIGNMENT_CONFLICT";
+        throw conflict;
+      }
 
       db.prepare(
         "INSERT INTO parcel_events (parcel_id, event_type, description, location, actor_user_id) VALUES (?, ?, ?, ?, ?)",
