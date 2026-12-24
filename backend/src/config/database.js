@@ -180,6 +180,48 @@ export function initializeDatabase() {
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
+    CREATE TABLE IF NOT EXISTS payment_attempts (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      parcel_id INTEGER NOT NULL REFERENCES parcels(id) ON DELETE RESTRICT,
+      amount_paise INTEGER NOT NULL CHECK (amount_paise > 0),
+      method TEXT NOT NULL CHECK (method IN ('UPI', 'CARD', 'NET_BANKING', 'WALLET')),
+      provider TEXT,
+      provider_order_id TEXT UNIQUE,
+      provider_payment_id TEXT UNIQUE,
+      idempotency_key TEXT NOT NULL UNIQUE,
+      status TEXT NOT NULL DEFAULT 'CREATED'
+        CHECK (status IN ('CREATED', 'PENDING', 'SUCCEEDED', 'FAILED', 'CANCELLED', 'EXPIRED')),
+      failure_code TEXT,
+      failure_message TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      completed_at TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS payment_refunds (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      payment_id INTEGER NOT NULL REFERENCES payments(id) ON DELETE RESTRICT,
+      amount_paise INTEGER NOT NULL CHECK (amount_paise > 0),
+      reason TEXT NOT NULL CHECK (length(reason) BETWEEN 4 AND 500),
+      status TEXT NOT NULL DEFAULT 'REQUESTED'
+        CHECK (status IN ('REQUESTED', 'APPROVED', 'PROCESSING', 'SUCCEEDED', 'FAILED', 'REJECTED')),
+      provider_refund_id TEXT UNIQUE,
+      requested_by INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+      reviewed_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      reviewed_at TEXT,
+      failure_code TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      completed_at TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS payment_receipts (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      payment_id INTEGER NOT NULL UNIQUE REFERENCES payments(id) ON DELETE RESTRICT,
+      receipt_number TEXT NOT NULL UNIQUE,
+      issued_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
     CREATE TABLE IF NOT EXISTS payout_ledger (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
