@@ -367,3 +367,12 @@ test.after(async () => {
   closeDatabase();
   rmSync(testDirectory, { recursive: true, force: true });
 });
+
+test("quote confirmation endpoint remains owner-only", async () => {
+  const denied = await fetch(`${baseUrl}/api/v1/owner/parcels/NRK-2026-000001/quote`, {
+    method: "PATCH",
+    headers: { ...auth(customerId, "CUSTOMER"), "Content-Type": "application/json" },
+    body: JSON.stringify({ amountPaise: 15000 }),
+  });
+  assert.equal(denied.status, 403);
+});
