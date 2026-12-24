@@ -1955,11 +1955,75 @@ class MainActivity : Activity() {
                                                         details.append("  कारण: ${item.optString("reason", "—")}\n")
                                                     }
                                                 }
-                                                android.app.AlertDialog.Builder(this@MainActivity)
+                                                val paidPayment = (0 until (payments?.length() ?: 0))
+                                                    .mapNotNull { payments?.optJSONObject(it) }
+                                                    .firstOrNull { it.optString("status") == "PAID" || it.optString("status") == "PARTIALLY_REFUNDED" }
+                                                val paymentDialog = android.app.AlertDialog.Builder(this@MainActivity)
                                                     .setTitle("भुगतान विवरण")
                                                     .setMessage(details.toString())
                                                     .setPositiveButton("ठीक है", null)
-                                                    .show()
+                                                if (paidPayment != null) {
+                                                    paymentDialog.setNegativeButton("रिफंड अनुरोध") { _, _ ->
+                                                        val form = LinearLayout(this@MainActivity).apply {
+                                                            orientation = LinearLayout.VERTICAL
+                                                            setPadding(dp(20), dp(8), dp(20), 0)
+                                                        }
+                                                        val amountInput = android.widget.EditText(this@MainActivity).apply {
+                                                            hint = "रिफंड राशि (₹)"
+                                                            inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
+                                                            setText(String.format("%.2f", paidPayment.optLong("amountPaise") / 100.0))
+                                                        }
+                                                        val reasonInput = android.widget.EditText(this@MainActivity).apply {
+                                                            hint = "रिफंड का कारण (कम से कम 4 अक्षर)"
+                                                            minLines = 2
+                                                            maxLines = 4
+                                                        }
+                                                        form.addView(amountInput)
+                                                        form.addView(reasonInput)
+                                                        android.app.AlertDialog.Builder(this@MainActivity)
+                                                            .setTitle("रिफंड अनुरोध भेजें")
+                                                            .setMessage("यह अनुरोध Owner की जाँच के लिए जाएगा। इससे अपने-आप पैसा वापस नहीं होगा।")
+                                                            .setView(form)
+                                                            .setNegativeButton("रद्द", null)
+                                                            .setPositiveButton("अनुरोध भेजें") { _, _ ->
+                                                                val rupeesValue = amountInput.text.toString().trim().toBigDecimalOrNull()
+                                                                val reason = reasonInput.text.toString().trim()
+                                                                val paiseValue = try {
+                                                                    rupeesValue?.movePointRight(2)?.longValueExact()
+                                                                } catch (_: Exception) { null }
+                                                                if (paiseValue == null || paiseValue <= 0L || reason.length !in 4..500) {
+                                                                    android.widget.Toast.makeText(this@MainActivity, "सही राशि और कम से कम 4 अक्षर का कारण लिखें।", android.widget.Toast.LENGTH_LONG).show()
+                                                                } else {
+                                                                    val requestBody = JSONObject().apply {
+                                                                        put("paymentId", paidPayment.optLong("id"))
+                                                                        put("amountPaise", paiseValue)
+                                                                        put("reason", reason)
+                                                                    }
+                                                                    ApiClient.request(
+                                                                        "payments/parcel/$tracking/refunds",
+                                                                        method = "POST",
+                                                                        accessToken = accessToken,
+                                                                        body = requestBody
+                                                                    ) { refundResult ->
+                                                                        refundResult.fold(
+                                                                            onSuccess = {
+                                                                                android.widget.Toast.makeText(this@MainActivity, "रिफंड अनुरोध Owner की जाँच के लिए भेज दिया गया।", android.widget.Toast.LENGTH_LONG).show()
+                                                                            },
+                                                                            onFailure = { error ->
+                                                                                android.app.AlertDialog.Builder(this@MainActivity)
+                                                                                    .setTitle("रिफंड अनुरोध")
+                                                                                    .setMessage(error.message ?: "अनुरोध भेजा नहीं जा सका।")
+                                                                                    .setPositiveButton("ठीक है", null)
+                                                                                    .show()
+                                                                            }
+                                                                        )
+                                                                    }
+                                                                }
+                                                            }
+                                                            .show()
+                                                    }
+                                                }
+                                                paymentDialog.show()
                                             },
                                             onFailure = { error ->
                                                 android.app.AlertDialog.Builder(this@MainActivity)
