@@ -222,6 +222,20 @@ export function initializeDatabase() {
       issued_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
+    CREATE TABLE IF NOT EXISTS owner_expenses (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      category TEXT NOT NULL CHECK (category IN ('FUEL', 'PACKAGING', 'RENT', 'SALARY', 'MAINTENANCE', 'COMMUNICATION', 'GENERAL', 'OTHER')),
+      amount_paise INTEGER NOT NULL CHECK (amount_paise > 0),
+      description TEXT NOT NULL CHECK (length(description) BETWEEN 3 AND 300),
+      payment_method TEXT NOT NULL CHECK (payment_method IN ('CASH', 'UPI', 'OTHER')),
+      expense_date TEXT NOT NULL CHECK (length(expense_date) = 10),
+      receipt_reference TEXT,
+      created_by INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_owner_expenses_date
+      ON owner_expenses(expense_date, id DESC);
+
     CREATE TABLE IF NOT EXISTS payout_ledger (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
