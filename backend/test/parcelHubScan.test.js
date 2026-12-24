@@ -122,6 +122,11 @@ test("Owner can record hub receipt and dispatch with audit history", async () =>
   assert.equal(received.status, 200);
   assert.equal((await received.json()).status, "HUB_RECEIVED");
 
+  const unassignedDispatch = await scan(ownerId, "HUB_DISPATCHED", "GOOD", "OWNER", "NRK-2026-000093");
+  assert.equal(unassignedDispatch.status, 409);
+  assert.match((await unassignedDispatch.json()).message, /Assign a Delivery Partner/);
+  db.prepare("UPDATE parcels SET delivery_partner_id = ? WHERE id = ?").run(assignedDeliveryId, ownerParcelId);
+
   const dispatched = await scan(ownerId, "HUB_DISPATCHED", "GOOD", "OWNER", "NRK-2026-000093");
   assert.equal(dispatched.status, 200);
   assert.equal((await dispatched.json()).status, "OUT_FOR_DELIVERY");
