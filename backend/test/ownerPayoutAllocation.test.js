@@ -192,6 +192,56 @@ test("Customer-originated parcel records Delivery earning without inventing Sell
   assert.equal(body.entries.find((entry) => entry.entryType === "COMPANY_COMMISSION").amountPaise, 8500);
 });
  
+
+test("Seller and Delivery earnings endpoints expose only the signed-in partner's own ledger", async () => {
+  const otherSellerId = Number(db.prepare(
+    "INSERT INTO users (full_name, phone, role) VALUES ('Other Seller', '9110000705', 'SELLER')",
+  ).run().lastInsertRowid);
+  const otherDeliveryId = Number(db.prepare(
+    "INSERT INTO users (full_name, phone, role) VALUES ('Other Delivery', '9110000706', 'DELIVERY')",
+  ).run().lastInsertRowid);
+
+  db.prepare(
+    "INSERT INTO payout_ledger (user_id, entry_type, amount_paise, status, reference_note) VALUES (?, 'SELLER_EARNING', 3200, 'PENDING', 'Seller own record')",
+  ).run(sellerId);
+  db.prepare(
+    "INSERT INTO payout_ledger (user_id, entry_type, amount_paise, status, reference_note) VALUES (?, 'SELLER_EARNING', 9900, 'PAID', 'Private other Seller record')",
+  ).run(otherSellerId);
+  db.prepare(
+    "INSERT INTO payout_ledger (user_id, entry_type, amount_paise, status, reference_note) VALUES (?, 'DELIVERY_EARNING', 1800, 'APPROVED', 'Delivery own record')",
+  ).run(deliveryId);
+  db.prepare(
+    "INSERT INTO payout_ledger (user_id, entry_type, amount_paise, status, reference_note) VALUES (?, 'DELIVERY_EARNING', 8800, 'PAID', 'Private other Delivery record')",
+  ).run(otherDeliveryId);
+
+  const sellerResponse = await fetch(`${baseUrl}/api/v1/parcels/seller-payments?limit=10&offset=0`, {
+    headers: { Authorization: `Bearer ${tokenFor(sellerId, "SELLER")}` },
+  });
+  const sellerBody = await sellerResponse.json();
+  assert.equal(sellerResponse.status, 200);
+  assert.deepEqual(sellerBody.entries.map((entry) => entry.reference_note), ["Seller own record"]);
+  assert.equal(sellerBody.totals.pendingPaise, 3200);
+  assert.equal(JSON.stringify(sellerBody).includes("Private other Seller record"), false);
+
+  const deliveryResponse = await fetch(`${baseUrl}/api/v1/parcels/delivery-earnings?limit=10&offset=0`, {
+    headers: { Authorization: `Bearer ${tokenFor(deliveryId, "DELIVERY")}` },
+  });
+  const deliveryBody = await deliveryResponse.json();
+  assert.equal(deliveryResponse.status, 200);
+  assert.deepEqual(deliveryBody.entries.map((entry) => entry.reference_note), ["Delivery own record"]);
+  assert.equal(deliveryBody.totals.approvedPaise, 1800);
+  assert.equal(JSON.stringify(deliveryBody).includes("Private other Delivery record"), false);
+
+  const ownerOnSellerEndpoint = await fetch(`${baseUrl}/api/v1/parcels/seller-payments`, {
+    headers: { Authorization: `Bearer ${tokenFor(ownerId, "OWNER")}` },
+  });
+  assert.equal(ownerOnSellerEndpoint.status, 403);
+  const customerOnDeliveryEndpoint = await fetch(`${baseUrl}/api/v1/parcels/delivery-earnings`, {
+    headers: { Authorization: `Bearer ${tokenFor(customerId, "CUSTOMER")}` },
+  });
+  assert.equal(customerOnDeliveryEndpoint.status, 403);
+});
+
 test.after(() => {
   server.close();
   closeDatabase();
