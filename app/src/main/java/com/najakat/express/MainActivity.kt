@@ -4455,6 +4455,10 @@ class MainActivity : Activity() {
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         page.addView(list, itemParams())
         page.addView(Button(this).apply {
+            text = "रिफंड सूची Refresh करें"
+            setOnClickListener { loadRefunds() }
+        }, itemParams())
+        page.addView(Button(this).apply {
             text = "मुख्य पेज पर वापस जाएँ"
             setTextColor(white)
             backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
@@ -4497,8 +4501,19 @@ class MainActivity : Activity() {
                             ).apply { setPadding(0, dp(7), 0, dp(8)) })
                             val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
                             val approve = Button(this).apply {
-                                text = "मंजूर करें"
-                                setOnClickListener { reviewRefund(id, "APPROVE", "") { loadRefunds() } }
+                                text = "मंजूरी की पुष्टि करें"
+                                setOnClickListener {
+                                    AlertDialog.Builder(this@MainActivity)
+                                        .setTitle("रिफंड मंजूरी की पुष्टि")
+                                        .setMessage(
+                                            "₹${String.format("%.2f", refund.optLong("amountPaise") / 100.0)} का रिफंड अनुरोध मंजूर करने का निर्णय रिकॉर्ड होगा। इससे अपने-आप ग्राहक को पैसा वापस नहीं जाएगा। क्या आप मंजूर करना चाहते हैं?"
+                                        )
+                                        .setNegativeButton("अभी नहीं", null)
+                                        .setPositiveButton("हाँ, निर्णय रिकॉर्ड करें") { _, _ ->
+                                            reviewRefund(id, "APPROVE", "") { loadRefunds() }
+                                        }
+                                        .show()
+                                }
                             }
                             val reject = Button(this).apply {
                                 text = "अस्वीकार करें"
