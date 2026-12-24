@@ -1358,6 +1358,24 @@ class MainActivity : Activity() {
         val status = makeText("", 14, muted, false).apply {
             setPadding(dp(8), dp(12), dp(8), dp(12))
         }
+        val shareTrackingButton = Button(this).apply {
+            text = "सुरक्षित Tracking जानकारी साझा करें"
+            visibility = View.GONE
+            setOnClickListener {
+                val token = tag as? String
+                if (token.isNullOrBlank() || !token.matches(Regex("^[A-Za-z0-9_-]{43}$"))) {
+                    status.text = "साझा करने के लिए सुरक्षित Tracking Token उपलब्ध नहीं है।"
+                } else {
+                    val trackingId = contentDescription?.toString().orEmpty()
+                    val shareText = "NAJAKAT EXPRESS पार्सल Tracking\nTracking ID: $trackingId\nसुरक्षित Tracking Token: $token\n\nइस Token को केवल पार्सल के सही प्राप्तकर्ता के साथ साझा करें।"
+                    val sendIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(android.content.Intent.EXTRA_TEXT, shareText)
+                    }
+                    startActivity(android.content.Intent.createChooser(sendIntent, "Tracking जानकारी साझा करें"))
+                }
+            }
+        }
         val submit = Button(this).apply {
             text = if (register) "रजिस्ट्रेशन जमा करें" else "लॉगिन करें"
             setTextColor(white)
@@ -1747,6 +1765,10 @@ class MainActivity : Activity() {
                 .put("paymentMethod", payment)
 
             submit.isEnabled = false
+            bookingQrImage.visibility = View.GONE
+            shareTrackingButton.visibility = View.GONE
+            shareTrackingButton.tag = null
+            shareTrackingButton.contentDescription = null
             status.text = "बुकिंग अनुरोध भेजा जा रहा है..."
             ApiClient.request("bookings", method = "POST", accessToken = accessToken, body = body) { result ->
                 submit.isEnabled = true
@@ -1761,10 +1783,16 @@ class MainActivity : Activity() {
                                 }
                                 .onFailure { bookingQrImage.visibility = View.GONE }
                         }
-                        val tokenLine = if (publicToken.isNotBlank()) {
-                            "\nसुरक्षित Public Tracking Token (इसे निजी रखें): $publicToken"
+                        val trackingId = response.optString("trackingId")
+                        if (publicToken.matches(Regex("^[A-Za-z0-9_-]{43}$"))) {
+                            shareTrackingButton.tag = publicToken
+                            shareTrackingButton.contentDescription = trackingId
+                            shareTrackingButton.visibility = View.VISIBLE
+                        }
+                        val tokenLine = if (publicToken.matches(Regex("^[A-Za-z0-9_-]{43}$"))) {
+                            "\\nसुरक्षित Tracking QR तैयार है। इसे या नीचे दिए साझा विकल्प का उपयोग करें।"
                         } else {
-                            ""
+                            "\\nसुरक्षित Tracking Token अभी उपलब्ध नहीं हुआ; Customer लॉगिन के बाद इसे फिर जारी किया जा सकता है।"
                         }
                         status.text = if (payment == "UPI") {
                             "बुकिंग अनुरोध प्राप्त हुआ।\nTracking ID: ${response.optString("trackingId")}$tokenLine\nस्थिति: Owner की कीमत की पुष्टि बाकी है।\nध्यान दें: UPI payment gateway अभी जुड़ा नहीं है। इस बुकिंग का UPI भुगतान pending रहेगा; भुगतान पूरा होने का दावा न करें।"
@@ -1779,6 +1807,7 @@ class MainActivity : Activity() {
         }
         page.addView(submit, itemParams())
         page.addView(status, itemParams())
+        page.addView(shareTrackingButton, itemParams())
         page.addView(bookingQrImage, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, dp(300)
         ))
