@@ -59,6 +59,26 @@ const approvalListSchema = z.object({
   offset: z.coerce.number().int().min(0).max(100000).default(0),
 }).strict();
 
+const ownerExpenseSchema = z.object({
+  category: z.enum(["FUEL", "PACKAGING", "RENT", "SALARY", "MAINTENANCE", "COMMUNICATION", "GENERAL", "OTHER"]),
+  amountPaise: z.number().int().positive().max(100000000),
+  description: z.string().trim().min(3).max(300),
+  paymentMethod: z.enum(["CASH", "UPI", "OTHER"]),
+  expenseDate: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/),
+  receiptReference: z.string().trim().max(100).optional(),
+}).strict();
+
+const expenseListSchema = z.object({
+  date: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  offset: z.coerce.number().int().min(0).max(100000).default(0),
+}).strict();
+
+function isValidCalendarDate(value) {
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}
+
 const assignmentSchema = z.object({
   deliveryPartnerId: z.number().int().positive(),
 }).strict();
@@ -93,6 +113,88 @@ router.get(
     return res.status(HTTP_STATUS.OK).json({
       success: true,
       report: getOwnerDailyReport(db, parsed.data.date),
+    });
+  },
+);
+
+router.post(
+  "/expenses",
+  requireAuth,
+  allowRoles(USER_ROLES.OWNER),
+  (req, res) => {
+    const parsed = ownerExpenseSchema.safeParse(req.body);
+    if (!parsed.success || !isValidCalendarDate(parsed.data?.expenseDate)) {
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({
+        success: false,
+        message: "खर्च की तारीख, श्रेणी, रकम और विवरण सही भरें।",
+      });
+    }
+    const expense = parsed.data;
+    const result = db.prepare(`
+      INSERT INTO owner_expenses
+        (category, amount_paise, description, payment_method, expense_date, receipt_reference, created_by)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      expense.category,
+      expense.amountPaise,
+      expense.description,
+      expense.paymentMethod,
+      expense.expenseDate,
+      expense.receiptReference || null,
+      req.auth.userId,
+    );
+    const id = Number(result.lastInsertRowid);
+    db.prepare(`
+      INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details_json, ip_address)
+      VALUES (?, 'OWNER_EXPENSE_RECORDED', 'OWNER_EXPENSE', ?, ?, ?)
+    `).run(req.auth.userId, String(id), JSON.stringify({
+      category: expense.category,
+      amountPaise: expense.amountPaise,
+      paymentMethod: expense.paymentMethod,
+      expenseDate: expense.expenseDate,
+    }), req.ip || null);
+    return res.status(HTTP_STATUS.CREATED).json({
+      success: true,
+      expense: { id, ...expense },
+      message: "खर्च दर्ज हुआ। कोई भुगतान अपने-आप नहीं किया गया।",
+    });
+  },
+);
+
+router.get(
+  "/expenses",
+  requireAuth,
+  allowRoles(USER_ROLES.OWNER),
+  (req, res) => {
+    const parsed = expenseListSchema.safeParse(req.query);
+    if (!parsed.success || (parsed.data.date && !isValidCalendarDate(parsed.data.date))) {
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({
+        success: false,
+        message: "खर्च रिपोर्ट के फ़िल्टर सही नहीं हैं।",
+      });
+    }
+    const { date, limit, offset } = parsed.data;
+    const rows = date
+      ? db.prepare(`
+          SELECT id, category, amount_paise, description, payment_method, expense_date,
+            receipt_reference, created_by, created_at
+          FROM owner_expenses WHERE expense_date = ?
+          ORDER BY id DESC LIMIT ? OFFSET ?
+        `).all(date, limit, offset)
+      : db.prepare(`
+          SELECT id, category, amount_paise, description, payment_method, expense_date,
+            receipt_reference, created_by, created_at
+          FROM owner_expenses
+          ORDER BY id DESC LIMIT ? OFFSET ?
+        `).all(limit, offset);
+    const totals = date
+      ? db.prepare("SELECT COALESCE(SUM(amount_paise), 0) AS amount, COUNT(*) AS count FROM owner_expenses WHERE expense_date = ?").get(date)
+      : db.prepare("SELECT COALESCE(SUM(amount_paise), 0) AS amount, COUNT(*) AS count FROM owner_expenses").get();
+    return res.status(HTTP_STATUS.OK).json({
+      success: true,
+      expenses: rows,
+      totals: { amountPaise: Number(totals.amount || 0), count: Number(totals.count || 0) },
+      pagination: { limit, offset, total: Number(totals.count || 0), hasMore: offset + rows.length < Number(totals.count || 0) },
     });
   },
 );
