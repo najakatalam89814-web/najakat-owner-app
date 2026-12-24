@@ -2620,12 +2620,20 @@ class MainActivity : Activity() {
             setOnClickListener { showHome() }
         }
         page.addView(back, itemParams())
+        val refresh = Button(this).apply {
+            text = "पार्सल की सूची Refresh करें"
+            setTextColor(navy)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(gold)
+        }
+        page.addView(refresh, itemParams())
         setContentView(scroll)
 
         fun loadTasks() {
+            refresh.isEnabled = false
             statusView.text = "आपके पार्सल लोड हो रहे हैं..."
             ApiClient.request("parcels?limit=100&page=1", accessToken = accessToken) { result ->
-                page.removeViews(3, (page.childCount - 3).coerceAtLeast(0))
+                refresh.isEnabled = true
+                page.removeViews(4, (page.childCount - 4).coerceAtLeast(0))
                 result.fold(
                     onSuccess = { response ->
                         val parcels = response.optJSONArray("parcels")
@@ -2760,9 +2768,16 @@ class MainActivity : Activity() {
                 )
             }
         }
-        if (accessToken.isNullOrBlank()) statusView.text = "Delivery Partner लॉगिन जरूरी है।"
-        else if (!ApiClient.isConfigured()) statusView.text = "Backend HTTPS सर्वर सेट होने के बाद Delivery Tasks चलेंगे।"
-        else loadTasks()
+        refresh.setOnClickListener {
+            if (!accessToken.isNullOrBlank() && ApiClient.isConfigured()) loadTasks()
+        }
+        if (accessToken.isNullOrBlank()) {
+            statusView.text = "Delivery Partner लॉगिन जरूरी है।"
+            refresh.isEnabled = false
+        } else if (!ApiClient.isConfigured()) {
+            statusView.text = "Backend HTTPS सर्वर सेट होने के बाद Delivery Tasks चलेंगे।"
+            refresh.isEnabled = false
+        } else loadTasks()
     }
 
 
