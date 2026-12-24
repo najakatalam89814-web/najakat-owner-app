@@ -5,7 +5,7 @@ import { db } from "../config/database.js";
 import { HTTP_STATUS, PARCEL, PARCEL_STATUSES, USER_ROLES } from "../config/constants.js";
 import { allowRoles, requireAuth } from "../middleware/auth.js";
 import { calculateParcelPriceSuggestion } from "../services/parcelPricingService.js";
-import { getOwnerDashboard } from "../services/ownerDashboardService.js";
+import { getOwnerDashboard, getOwnerDailyReport } from "../services/ownerDashboardService.js";
 
 const router = Router();
 const trackingSchema = z.string().regex(PARCEL.TRACKING_ID_PATTERN);
@@ -71,6 +71,27 @@ router.get(
     return res.status(HTTP_STATUS.OK).json({
       success: true,
       dashboard: getOwnerDashboard(db),
+    });
+  },
+);
+
+router.get(
+  "/daily-report",
+  requireAuth,
+  allowRoles(USER_ROLES.OWNER),
+  (req, res) => {
+    const parsed = z.object({
+      date: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/),
+    }).strict().safeParse(req.query);
+    if (!parsed.success || new Date(`${parsed.data?.date}T00:00:00.000Z`).toISOString?.().slice(0, 10) !== parsed.data?.date) {
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({
+        success: false,
+        message: "Date must be a valid calendar date in YYYY-MM-DD format.",
+      });
+    }
+    return res.status(HTTP_STATUS.OK).json({
+      success: true,
+      report: getOwnerDailyReport(db, parsed.data.date),
     });
   },
 );
