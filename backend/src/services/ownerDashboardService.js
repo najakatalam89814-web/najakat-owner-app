@@ -123,3 +123,85 @@ export function getOwnerDashboard(database) {
     generatedAt: new Date().toISOString(),
   };
 }
+
+
+export function getOwnerDailyReport(database, date) {
+  const parcels = database.prepare(`
+    SELECT
+      COUNT(*) AS booked_count,
+      SUM(CASE WHEN status = 'DELIVERED' AND date(delivered_at) = ? THEN 1 ELSE 0 END) AS delivered_count
+    FROM parcels
+    WHERE date(created_at) = ? OR date(delivered_at) = ?
+  `).get(date, date, date);
+
+  const payments = database.prepare(`
+    SELECT method,
+      COALESCE(SUM(CASE WHEN status = 'PAID' THEN amount_paise ELSE 0 END), 0) AS received_paise,
+      COALESCE(SUM(CASE WHEN status = 'PENDING' THEN amount_paise ELSE 0 END), 0) AS pending_paise,
+      COALESCE(SUM(CASE WHEN status IN ('REFUNDED', 'PARTIALLY_REFUNDED') THEN amount_paise ELSE 0 END), 0) AS refunded_paise,
+      COUNT(*) AS entry_count
+    FROM payments
+    WHERE date(created_at) = ?
+    GROUP BY method
+    ORDER BY method
+  `).all(date);
+
+  const commissions = database.prepare(`
+    SELECT COALESCE(SUM(amount_paise), 0) AS total_paise,
+      COALESCE(SUM(CASE WHEN status = 'PAID' THEN amount_paise ELSE 0 END), 0) AS settled_paise,
+      COALESCE(SUM(CASE WHEN status != 'PAID' THEN amount_paise ELSE 0 END), 0) AS unsettled_paise,
+      COUNT(*) AS entry_count
+    FROM payout_ledger
+    WHERE entry_type = 'COMPANY_COMMISSION' AND date(created_at) = ?
+  `).get(date);
+
+  const payouts = database.prepare(`
+    SELECT
+      COALESCE(SUM(CASE WHEN status = 'PENDING' THEN amount_paise ELSE 0 END), 0) AS pending_paise,
+      COALESCE(SUM(CASE WHEN status = 'APPROVED' THEN amount_paise ELSE 0 END), 0) AS approved_paise,
+      COALESCE(SUM(CASE WHEN status = 'PAID' THEN amount_paise ELSE 0 END), 0) AS paid_paise,
+      COUNT(*) AS entry_count
+    FROM payout_ledger
+    WHERE entry_type IN ('SELLER_EARNING', 'DELIVERY_EARNING') AND date(created_at) = ?
+  `).get(date);
+
+  const toNumber = (value) => Number(value || 0);
+  const methodTotals = payments.map((row) => ({
+    method: row.method,
+    receivedPaise: toNumber(row.received_paise),
+    pendingPaise: toNumber(row.pending_paise),
+    refundedPaise: toNumber(row.refunded_paise),
+    entryCount: toNumber(row.entry_count),
+  }));
+
+  return {
+    date,
+    parcels: {
+      booked: toNumber(parcels.booked_count),
+      delivered: toNumber(parcels.delivered_count),
+    },
+    payments: {
+      byMethod: methodTotals,
+      receivedPaise: methodTotals.reduce((sum, row) => sum + row.receivedPaise, 0),
+      pendingPaise: methodTotals.reduce((sum, row) => sum + row.pendingPaise, 0),
+      refundedPaise: methodTotals.reduce((sum, row) => sum + row.refundedPaise, 0),
+    },
+    companyCommission: {
+      totalPaise: toNumber(commissions.total_paise),
+      settledPaise: toNumber(commissions.settled_paise),
+      unsettledPaise: toNumber(commissions.unsettled_paise),
+      entryCount: toNumber(commissions.entry_count),
+    },
+    payouts: {
+      pendingPaise: toNumber(payouts.pending_paise),
+      approvedPaise: toNumber(payouts.approved_paise),
+      paidPaise: toNumber(payouts.paid_paise),
+      entryCount: toNumber(payouts.entry_count),
+    },
+    expenses: {
+      trackingAvailable: false,
+      amountPaise: null,
+    },
+    generatedAt: new Date().toISOString(),
+  };
+}
