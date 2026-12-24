@@ -93,3 +93,25 @@ Build #797 (push run `50979690170`) and Build #798 (PR validation run `509796999
 3. Define the sunset date and customer support process for public NRK lookup; retain authenticated NRK operational routes.
 4. Test token issuance, copy/share, tracking, old-label operations, and session access on physical Android devices.
 5. Do not claim the public tracking risk is fully resolved or disable legacy tracking until the migration and transition gates above are complete.
+
+## Follow-up audit — 2026-12-24
+
+The latest source review confirms the migration is still in a transition state, not a completed retirement:
+
+- The Customer/Owner/Seller tracking screen still accepts sequential NRK IDs and sends them to the legacy public route. Secure 43-character tokens use the token route.
+- The legacy public NRK route is now separately limited to **5 requests per IP per 15 minutes**. The secure-token route retains its own limiter. This is a mitigation only; NRK values remain sequential and must not be treated as secrets.
+- The authenticated token-issue endpoint checks parcel ownership for Customer and Seller roles (Owner can access all parcels). Issuing a replacement invalidates the previous token immediately; the new plaintext is returned once.
+- Booking success currently displays the secure token and a QR in the app. The tracking screen can scan the QR. The QR contains the raw token, so it is intended for scanning inside NAJAKAT EXPRESS, not a generic browser camera.
+- The current tracking screen's manual token rotation is a destructive action for the old link; keep the confirmation dialog and make the replacement QR available immediately.
+- No customer HTTPS deep-link host, shareable web tracking page, or physical-device QR acceptance has been verified.
+
+### Next implementation sequence
+
+1. Add secure-token copy/share and a customer-friendly recovery path without putting tokens in logs, analytics, notifications visible to unrelated users, or ordinary parcel-list responses.
+2. Verify authenticated Customer parcel history can recover a missing token by rotating it only for that customer's own parcel; explain clearly that previously shared tokens stop working.
+3. Introduce HTTPS deep links only after the production host is confirmed. Keep the QR payload and app scanner contract backward compatible during rollout.
+4. Measure remaining use of the legacy public NRK route using privacy-safe aggregate counters; do not log raw tracking IDs or tokens.
+5. Set a customer communication window and sunset date, then disable public NRK lookup while retaining authenticated NRK operational lookup for Owner, Seller, Delivery, and parcel support.
+6. Run migration/restore tests and physical Android acceptance before changing the production route.
+
+Build #1097 (push run `51622394601`, source commit `88a363339ee14fac276197f377143f0584a17576`) passed backend tests, production-container build, and all four Android Debug/Test APK builds. The artifact ZIP and all four APK checksums were independently verified. These are test builds, not production-signed releases, and do not establish physical-device acceptance.
