@@ -220,6 +220,49 @@ test("Owner hub action queue returns only hub-relevant parcels with safe paginat
   assert.equal(invalid.status, 400);
 });
 
+test("parcel list pagination totals stay scoped to each authenticated role", async () => {
+  const customerPage = await fetch(`${baseUrl}/api/v1/parcels?limit=1&page=1`, {
+    headers: auth(customerId, "CUSTOMER"),
+  });
+  assert.equal(customerPage.status, 200);
+  const customerPayload = await customerPage.json();
+  assert.equal(customerPayload.pagination.total, 2);
+  assert.equal(customerPayload.pagination.totalPages, 2);
+  assert.equal(customerPayload.pagination.hasMore, true);
+  assert.equal(customerPayload.parcels.length, 1);
+
+  const customerSecondPage = await fetch(`${baseUrl}/api/v1/parcels?limit=1&page=2`, {
+    headers: auth(customerId, "CUSTOMER"),
+  });
+  assert.equal(customerSecondPage.status, 200);
+  const secondPayload = await customerSecondPage.json();
+  assert.equal(secondPayload.pagination.hasMore, false);
+  assert.notEqual(secondPayload.parcels[0].tracking_id, customerPayload.parcels[0].tracking_id);
+
+  const deliveryPage = await fetch(`${baseUrl}/api/v1/parcels?limit=1&page=1`, {
+    headers: auth(assignedDeliveryId, "DELIVERY"),
+  });
+  assert.equal(deliveryPage.status, 200);
+  const deliveryPayload = await deliveryPage.json();
+  assert.equal(deliveryPayload.pagination.total, 1);
+  assert.equal(deliveryPayload.parcels.length, 1);
+
+  const otherDeliveryPage = await fetch(`${baseUrl}/api/v1/parcels?limit=1&page=1`, {
+    headers: auth(otherDeliveryId, "DELIVERY"),
+  });
+  assert.equal(otherDeliveryPage.status, 200);
+  const otherDeliveryPayload = await otherDeliveryPage.json();
+  assert.equal(otherDeliveryPayload.pagination.total, 0);
+  assert.equal(otherDeliveryPayload.pagination.totalPages, 0);
+  assert.equal(otherDeliveryPayload.pagination.hasMore, false);
+
+  const ownerPage = await fetch(`${baseUrl}/api/v1/parcels?limit=1&page=1`, {
+    headers: auth(ownerId, "OWNER"),
+  });
+  assert.equal(ownerPage.status, 200);
+  assert.equal((await ownerPage.json()).pagination.total, 2);
+});
+
 test.after(async () => {
   await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   closeDatabase();
