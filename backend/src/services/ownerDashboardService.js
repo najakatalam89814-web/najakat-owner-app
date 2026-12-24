@@ -177,13 +177,21 @@ export function getOwnerDailyReport(database, date) {
   `).get(date);
 
   const toNumber = (value) => Number(value || 0);
-  const methodTotals = payments.map((row) => ({
-    method: row.method,
-    receivedPaise: toNumber(row.received_paise),
-    pendingPaise: toNumber(row.pending_paise),
-    refundedPaise: refundedByMethod.get(row.method) || 0,
-    entryCount: toNumber(row.entry_count),
-  }));
+  // Include refund methods even when the original payment was made on an earlier day.
+  const methodNames = new Set([
+    ...payments.map((row) => row.method),
+    ...refunds.map((row) => row.method),
+  ]);
+  const methodTotals = [...methodNames].sort().map((method) => {
+    const row = payments.find((payment) => payment.method === method);
+    return {
+      method,
+      receivedPaise: toNumber(row?.received_paise),
+      pendingPaise: toNumber(row?.pending_paise),
+      refundedPaise: refundedByMethod.get(method) || 0,
+      entryCount: toNumber(row?.entry_count),
+    };
+  });
 
   return {
     date,
