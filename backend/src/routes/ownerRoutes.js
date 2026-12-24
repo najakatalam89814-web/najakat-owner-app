@@ -81,7 +81,7 @@ router.get(
   allowRoles(USER_ROLES.OWNER),
   (req, res) => {
     const parsed = z.object({
-      date: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/),
+      date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     }).strict().safeParse(req.query);
     const requestedDate = parsed.success ? new Date(`${parsed.data.date}T00:00:00.000Z`) : null;
     if (!parsed.success || Number.isNaN(requestedDate.getTime()) || requestedDate.toISOString().slice(0, 10) !== parsed.data.date) {
