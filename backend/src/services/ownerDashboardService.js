@@ -18,6 +18,27 @@ export function getOwnerDashboard(database) {
     FROM payments
   `).get();
 
+  const paymentMethods = database.prepare(`
+    SELECT method,
+      COALESCE(SUM(CASE WHEN status = 'PAID' THEN amount_paise ELSE 0 END), 0) AS received_paise,
+      COALESCE(SUM(CASE WHEN status = 'PENDING' THEN amount_paise ELSE 0 END), 0) AS pending_paise,
+      SUM(CASE WHEN status = 'PAID' THEN 1 ELSE 0 END) AS paid_count,
+      SUM(CASE WHEN status = 'PENDING' THEN 1 ELSE 0 END) AS pending_count
+    FROM payments
+    GROUP BY method
+    ORDER BY method
+  `).all();
+
+  const companyCommission = database.prepare(`
+    SELECT
+      COALESCE(SUM(amount_paise), 0) AS total_paise,
+      COUNT(*) AS entry_count,
+      COALESCE(SUM(CASE WHEN status = 'PAID' THEN amount_paise ELSE 0 END), 0) AS settled_paise,
+      COALESCE(SUM(CASE WHEN status != 'PAID' THEN amount_paise ELSE 0 END), 0) AS unsettled_paise
+    FROM payout_ledger
+    WHERE entry_type = 'COMPANY_COMMISSION'
+  `).get();
+
   const payoutTotals = database.prepare(`
     SELECT
       COALESCE(SUM(CASE WHEN status = 'PENDING' THEN amount_paise ELSE 0 END), 0) AS pending_paise,
@@ -70,6 +91,19 @@ export function getOwnerDashboard(database) {
       pendingPaise: toNumber(paymentTotals.pending_paise),
       paidCount: toNumber(paymentTotals.paid_count),
       pendingCount: toNumber(paymentTotals.pending_count),
+      byMethod: paymentMethods.map((row) => ({
+        method: row.method,
+        receivedPaise: toNumber(row.received_paise),
+        pendingPaise: toNumber(row.pending_paise),
+        paidCount: toNumber(row.paid_count),
+        pendingCount: toNumber(row.pending_count),
+      })),
+    },
+    companyCommission: {
+      totalPaise: toNumber(companyCommission.total_paise),
+      entryCount: toNumber(companyCommission.entry_count),
+      settledPaise: toNumber(companyCommission.settled_paise),
+      unsettledPaise: toNumber(companyCommission.unsettled_paise),
     },
     payouts: {
       pendingPaise: toNumber(payoutTotals.pending_paise),
