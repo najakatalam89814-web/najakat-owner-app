@@ -2110,9 +2110,26 @@ class MainActivity : Activity() {
         scroll.addView(page)
         addHeader(page, "My Parcel Bookings")
         val status = makeText("आपकी बुकिंग लोड हो रही हैं...", 14, muted, false).apply {
-            setPadding(0, dp(16), 0, dp(12))
+            setPadding(0, dp(16), 0, dp(8))
         }
         page.addView(status)
+        val parcelList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        page.addView(parcelList, itemParams())
+        val pageSize = 20
+        var currentPage = 1
+        var totalPages = 1
+        val pageInfo = makeText("", 13, muted, false)
+        val previous = Button(this).apply { text = "पिछला पेज"; isEnabled = false }
+        val next = Button(this).apply { text = "अगला पेज"; isEnabled = false }
+        val controls = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(previous, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(5) })
+            addView(next, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginStart = dp(5) })
+        }
+        page.addView(controls, itemParams())
+        page.addView(pageInfo, itemParams())
+        val refresh = Button(this).apply { text = "बुकिंग Refresh करें" }
+        page.addView(refresh, itemParams())
         val back = Button(this).apply {
             text = "मुख्य पेज पर वापस जाएँ"
             setTextColor(white)
@@ -2121,38 +2138,54 @@ class MainActivity : Activity() {
         }
         page.addView(back, itemParams())
         setContentView(scroll)
-        if (accessToken.isNullOrBlank()) {
-            status.text = "पहले Owner-approved Seller लॉगिन करें।"
-            return
-        }
-        ApiClient.request("parcels?limit=100&page=1", accessToken = accessToken) { result ->
-            result.fold(
-                onSuccess = { response ->
-                    val parcels = response.optJSONArray("parcels")
-                    if (parcels == null || parcels.length() == 0) {
-                        status.text = "अभी आपके Seller खाते से कोई पार्सल बुक नहीं हुआ है।"
-                    } else {
-                        status.text = "कुल बुकिंग: ${parcels.length()}"
-                        for (i in 0 until parcels.length()) {
-                            val parcel = parcels.optJSONObject(i) ?: continue
-                            val card = LinearLayout(this).apply {
-                                orientation = LinearLayout.VERTICAL
-                                setPadding(dp(14), dp(14), dp(14), dp(14))
-                                background = rounded(white, 12)
-                                elevation = dp(1).toFloat()
+
+        fun loadBookings() {
+            parcelList.removeAllViews()
+            status.text = "बुकिंग पेज $currentPage लोड हो रहा है..."
+            previous.isEnabled = false
+            next.isEnabled = false
+            pageInfo.text = ""
+            ApiClient.request("parcels?limit=$pageSize&page=$currentPage", accessToken = accessToken) { result ->
+                result.fold(
+                    onSuccess = { response ->
+                        val parcels = response.optJSONArray("parcels")
+                        val pagination = response.optJSONObject("pagination")
+                        val total = pagination?.optInt("total", parcels?.length() ?: 0) ?: (parcels?.length() ?: 0)
+                        totalPages = pagination?.optInt("totalPages", if (total == 0) 1 else ((total + pageSize - 1) / pageSize)) ?: if (total == 0) 1 else ((total + pageSize - 1) / pageSize)
+                        if (parcels == null || parcels.length() == 0) {
+                            status.text = if (currentPage == 1) "अभी आपके Seller खाते से कोई पार्सल बुक नहीं हुआ है।" else "इस पेज पर कोई बुकिंग नहीं मिली।"
+                        } else {
+                            val first = (currentPage - 1) * pageSize + 1
+                            val last = first + parcels.length() - 1
+                            status.text = "कुल बुकिंग: $total"
+                            pageInfo.text = "दिखाए जा रहे हैं: $first–$last / $total  |  पेज $currentPage / $totalPages"
+                            for (i in 0 until parcels.length()) {
+                                val parcel = parcels.optJSONObject(i) ?: continue
+                                val card = LinearLayout(this).apply {
+                                    orientation = LinearLayout.VERTICAL
+                                    setPadding(dp(14), dp(14), dp(14), dp(14))
+                                    background = rounded(white, 12)
+                                    elevation = dp(1).toFloat()
+                                }
+                                card.addView(makeText(parcel.optString("tracking_id"), 16, navy, true))
+                                card.addView(makeText(
+                                    "स्थिति: ${parcel.optString("status")}\nप्राप्तकर्ता: ${parcel.optString("receiver_name")}\nवजन: ${parcel.optDouble("weight_kg", 0.0)} kg",
+                                    14, muted, false
+                                ).apply { setPadding(0, dp(7), 0, dp(4)) })
+                                parcelList.addView(card, itemParams())
                             }
-                            card.addView(makeText(parcel.optString("tracking_id"), 16, navy, true))
-                            card.addView(makeText(
-                                "स्थिति: ${parcel.optString("status")}\nप्राप्तकर्ता: ${parcel.optString("receiver_name")}\nवजन: ${parcel.optDouble("weight_kg", 0.0)} kg",
-                                14, muted, false
-                            ).apply { setPadding(0, dp(7), 0, dp(4)) })
-                            page.addView(card, itemParams())
                         }
-                    }
-                },
-                onFailure = { error -> status.text = error.message ?: "बुकिंग लोड नहीं हो सकीं।" }
-            )
+                        previous.isEnabled = currentPage > 1
+                        next.isEnabled = currentPage < totalPages && parcels != null && parcels.length() > 0
+                    },
+                    onFailure = { error -> status.text = error.message ?: "बुकिंग लोड नहीं हो सकीं।" }
+                )
+            }
         }
+        previous.setOnClickListener { if (currentPage > 1) { currentPage--; loadBookings() } }
+        next.setOnClickListener { if (currentPage < totalPages) { currentPage++; loadBookings() } }
+        refresh.setOnClickListener { currentPage = 1; loadBookings() }
+        if (accessToken.isNullOrBlank()) status.text = "पहले Owner-approved Seller लॉगिन करें।" else loadBookings()
     }
 
 
