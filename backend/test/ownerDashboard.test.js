@@ -82,6 +82,15 @@ test("Owner dashboard summarizes parcels, payments, payouts and pending approval
   assert.equal(dashboard.recentParcels.length, 2);
 
   const todayIndia = db.prepare("SELECT date('now', '+5 hours', '+30 minutes') AS today").get().today;
+  const ownerId = insertUser.run("Dashboard Owner", "9000000006", "OWNER").lastInsertRowid;
+  db.prepare(`
+    INSERT INTO owner_expenses (category, amount_paise, description, payment_method, expense_date, created_by)
+    VALUES ('FUEL', 6500, 'Delivery vehicle fuel', 'CASH', ?, ?)
+  `).run(todayIndia, ownerId);
+  db.prepare(`
+    INSERT INTO owner_expenses (category, amount_paise, description, payment_method, expense_date, created_by)
+    VALUES ('PACKAGING', 2500, 'Parcel packing material', 'UPI', ?, ?)
+  `).run(todayIndia, ownerId);
   const daily = getOwnerDailyReport(db, todayIndia);
   assert.equal(daily.parcels.booked, 2);
   assert.equal(daily.payments.receivedPaise, 15000);
@@ -92,8 +101,17 @@ test("Owner dashboard summarizes parcels, payments, payouts and pending approval
   assert.equal(daily.payments.byMethod.find((row) => row.method === "UPI").refundedPaise, 400);
   assert.equal(daily.companyCommission.totalPaise, 1200);
   assert.equal(daily.payouts.pendingPaise, 3000);
-  assert.equal(daily.expenses.trackingAvailable, false);
-  assert.equal(daily.expenses.amountPaise, null);
+  assert.equal(daily.expenses.trackingAvailable, true);
+  assert.equal(daily.expenses.amountPaise, 9000);
+  assert.equal(daily.expenses.entryCount, 2);
+  assert.deepEqual(daily.expenses.byMethod, [
+    { method: "CASH", amountPaise: 6500 },
+    { method: "UPI", amountPaise: 2500 },
+  ]);
+  assert.deepEqual(daily.expenses.byCategory, [
+    { category: "FUEL", amountPaise: 6500, entryCount: 1 },
+    { category: "PACKAGING", amountPaise: 2500, entryCount: 1 },
+  ]);
   const emptyDay = getOwnerDailyReport(db, "2020-01-01");
   assert.equal(emptyDay.parcels.booked, 0);
   assert.equal(emptyDay.payments.receivedPaise, 0);
