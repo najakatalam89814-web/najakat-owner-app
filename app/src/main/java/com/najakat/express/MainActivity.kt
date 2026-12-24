@@ -2154,6 +2154,10 @@ class MainActivity : Activity() {
             page.addView(card, itemParams())
         }
 
+        var selectedStatus = "ALL"
+        var selectedOffset = 0
+        lateinit var loadLedger: (String, Int) -> Unit
+
         fun render(response: JSONObject) {
             val totals = response.optJSONObject("totals") ?: JSONObject()
             val entries = response.optJSONArray("entries")
@@ -2219,9 +2223,7 @@ class MainActivity : Activity() {
             if (pageControls.childCount > 0) page.addView(pageControls, itemParams())
         }
 
-        var selectedStatus = "ALL"
-        var selectedOffset = 0
-        fun loadLedger(filter: String = selectedStatus, offset: Int = 0) {
+        loadLedger = { filter, offset ->
             selectedStatus = filter
             selectedOffset = offset
             val query = "?limit=50&offset=$offset" + if (filter == "ALL") "" else "&status=$filter"
@@ -2251,7 +2253,7 @@ class MainActivity : Activity() {
                 val values = arrayOf("ALL", "PENDING", "APPROVED", "PAID")
                 android.app.AlertDialog.Builder(this@MainActivity)
                     .setTitle("कमाई की स्थिति चुनें")
-                    .setItems(labels) { _, which -> loadLedger(values[which]) }
+                    .setItems(labels) { _, which -> loadLedger(values[which], 0) }
                     .setNegativeButton("बंद करें", null)
                     .show()
             }
@@ -2268,7 +2270,7 @@ class MainActivity : Activity() {
         if (accessToken.isNullOrBlank()) {
             status.text = "पहले Owner-approved Seller लॉगिन करें।"
         } else {
-            loadLedger()
+            loadLedger("ALL", 0)
         }
     }
 
@@ -2303,6 +2305,10 @@ class MainActivity : Activity() {
             })
             page.addView(card, itemParams())
         }
+
+        var selectedStatus = "ALL"
+        var selectedOffset = 0
+        lateinit var loadLedger: (String, Int) -> Unit
 
         fun render(response: JSONObject) {
             val totals = response.optJSONObject("totals") ?: JSONObject()
@@ -2369,9 +2375,7 @@ class MainActivity : Activity() {
             if (pageControls.childCount > 0) page.addView(pageControls, itemParams())
         }
 
-        var selectedStatus = "ALL"
-        var selectedOffset = 0
-        fun loadLedger(filter: String = selectedStatus, offset: Int = 0) {
+        loadLedger = { filter, offset ->
             selectedStatus = filter
             selectedOffset = offset
             val query = "?limit=50&offset=$offset" + if (filter == "ALL") "" else "&status=$filter"
@@ -2401,7 +2405,7 @@ class MainActivity : Activity() {
                 val values = arrayOf("ALL", "PENDING", "APPROVED", "PAID")
                 android.app.AlertDialog.Builder(this@MainActivity)
                     .setTitle("कमाई की स्थिति चुनें")
-                    .setItems(labels) { _, which -> loadLedger(values[which]) }
+                    .setItems(labels) { _, which -> loadLedger(values[which], 0) }
                     .setNegativeButton("बंद करें", null)
                     .show()
             }
@@ -2418,7 +2422,7 @@ class MainActivity : Activity() {
         if (accessToken.isNullOrBlank()) {
             status.text = "पहले Owner-approved Delivery Partner लॉगिन करें।"
         } else {
-            loadLedger()
+            loadLedger("ALL", 0)
         }
     }
 
