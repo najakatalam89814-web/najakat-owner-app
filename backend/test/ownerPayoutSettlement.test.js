@@ -163,6 +163,26 @@ test("settlement update rolls back when the audit record cannot be written", asy
   }
 });
 
+test("simultaneous Owner approval requests approve a pending payout only once", async () => {
+  const id = createEntry({ status: "PENDING" });
+  const approve = () => fetch(`${baseUrl}/api/v1/owner/payout-ledger/${id}/approval`, {
+    method: "PATCH",
+    headers: auth(ownerId, "OWNER"),
+  });
+  const responses = await Promise.all([approve(), approve()]);
+  const statuses = responses.map((response) => response.status).sort((a, b) => a - b);
+  assert.deepEqual(statuses, [200, 409]);
+
+  const row = db.prepare(
+    "SELECT status FROM payout_ledger WHERE id = ?",
+  ).get(id);
+  assert.equal(row.status, "APPROVED");
+  const auditCount = db.prepare(
+    "SELECT COUNT(*) AS count FROM audit_logs WHERE action = 'PAYOUT_LEDGER_APPROVED' AND entity_id = ?",
+  ).get(String(id)).count;
+  assert.equal(auditCount, 1);
+});
+
 test.after(async () => {
   await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   closeDatabase();
