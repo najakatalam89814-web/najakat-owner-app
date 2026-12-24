@@ -83,6 +83,12 @@ test("only assigned Delivery Partner can receive and dispatch parcel at hub", as
   assert.equal(received.status, 200);
   assert.equal((await received.json()).status, "HUB_RECEIVED");
 
+  // Repeating a receipt must not create a second scan or advance the parcel.
+  const duplicateReceipt = await scan(assignedDeliveryId, "HUB_RECEIVED");
+  assert.equal(duplicateReceipt.status, 409);
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM hub_scans WHERE parcel_id = ?").get(parcelId).count, 1);
+  assert.equal(db.prepare("SELECT status FROM parcels WHERE id = ?").get(parcelId).status, "HUB_RECEIVED");
+
   // Ownership must be checked again for dispatch, not only for hub receipt.
   const otherPartnerDispatch = await scan(otherDeliveryId, "HUB_DISPATCHED");
   assert.equal(otherPartnerDispatch.status, 404);
