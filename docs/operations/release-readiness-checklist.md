@@ -1,3 +1,9 @@
+## Latest evidence — Build #1090 (2026-12-24)
+
+- GitHub Actions run #1090 (run ID `51621251715`) completed successfully on branch commit `e3f7ea9846d20625c54193692d16dc7b96922bee`. Both `backend-test` and Android `build` jobs completed with success. Backend syntax checks, the complete backend test suite, and production-container build passed; Android built all four Owner, Customer, Seller, and Delivery Debug/Test APKs.
+- Artifact `Najakat-Express-Test-APKs` (ID `17783225191`, ZIP size 10,403,511 bytes; GitHub SHA-256 `30a4ec18ed70ad4cc54a47ee802c6f09bce9b15858919ee26539723a4d328b61`) uploaded successfully. The artifact is available until 2027-03-24. The archive and individual APK checksums have not yet been independently downloaded and verified.
+- The source includes the Owner expense-date validation fix and clearer selected-date report labels. These are Debug/Test APKs, not production-signed releases; physical-device acceptance and production release gates remain outstanding. PR #14 remains Draft, open, and unmerged.
+
 # Latest evidence — Build #899: company helpline dialer (2026-12-23)
 
 - Build #899 (push run ID `51368003995`) completed successfully on source commit `42e78842bc69631d2cf4f70fdd2fbaaa255a9529`. Both `backend-test` and Android `build` jobs completed with success. Backend dependency install, JavaScript syntax checks, complete backend tests, and production-container build passed; Android built all four Owner, Customer, Seller, and Delivery Debug/Test APKs.
