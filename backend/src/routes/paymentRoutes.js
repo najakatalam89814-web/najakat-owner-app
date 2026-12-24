@@ -6,7 +6,7 @@ import { HTTP_STATUS, USER_ROLES } from "../config/constants.js";
 import { allowRoles, requireAuth } from "../middleware/auth.js";
 
 const router = Router();
-const trackingSchema = z.string().regex(/^NRK-\\d{4}-\\d{6}$/);
+const trackingSchema = z.string().regex(/^NRK-\d{4}-\d{6}$/);
 
 const paymentView = (row) => ({
   id: row.id,
