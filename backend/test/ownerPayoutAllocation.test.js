@@ -156,6 +156,11 @@ test("simultaneous Owner payout allocation requests create only one ledger alloc
   assert.equal(rows.find((row) => row.entry_type === "SELLER_EARNING").amount_paise, 2500);
   assert.equal(rows.find((row) => row.entry_type === "DELIVERY_EARNING").amount_paise, 1500);
   assert.equal(rows.find((row) => row.entry_type === "COMPANY_COMMISSION").amount_paise, 6000);
+
+  const auditCount = db.prepare(
+    "SELECT COUNT(*) AS count FROM audit_logs WHERE action = 'PARCEL_PAYOUT_ALLOCATION_CREATED' AND entity_id = (SELECT CAST(id AS TEXT) FROM parcels WHERE tracking_id = ?)",
+  ).get(trackingId).count;
+  assert.equal(auditCount, 1);
 });
 
 test("Owner cannot allocate payouts for unpaid or undelivered parcels", async () => {
