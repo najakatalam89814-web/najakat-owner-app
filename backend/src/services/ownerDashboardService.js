@@ -176,6 +176,21 @@ export function getOwnerDailyReport(database, date) {
     WHERE entry_type IN ('SELLER_EARNING', 'DELIVERY_EARNING') AND date(created_at, '+5 hours', '+30 minutes') = ?
   `).get(date);
 
+  const expenses = database.prepare(`
+    SELECT COALESCE(SUM(amount_paise), 0) AS total_paise, COUNT(*) AS entry_count
+    FROM owner_expenses WHERE expense_date = ?
+  `).get(date);
+  const expenseMethods = database.prepare(`
+    SELECT payment_method, COALESCE(SUM(amount_paise), 0) AS total_paise
+    FROM owner_expenses WHERE expense_date = ?
+    GROUP BY payment_method ORDER BY payment_method
+  `).all(date);
+  const expenseCategories = database.prepare(`
+    SELECT category, COALESCE(SUM(amount_paise), 0) AS total_paise, COUNT(*) AS entry_count
+    FROM owner_expenses WHERE expense_date = ?
+    GROUP BY category ORDER BY category
+  `).all(date);
+
   const toNumber = (value) => Number(value || 0);
   // Include refund methods even when the original payment was made on an earlier day.
   const methodNames = new Set([
@@ -218,8 +233,18 @@ export function getOwnerDailyReport(database, date) {
       entryCount: toNumber(payouts.entry_count),
     },
     expenses: {
-      trackingAvailable: false,
-      amountPaise: null,
+      trackingAvailable: true,
+      amountPaise: toNumber(expenses.total_paise),
+      entryCount: toNumber(expenses.entry_count),
+      byMethod: expenseMethods.map((row) => ({
+        method: row.payment_method,
+        amountPaise: toNumber(row.total_paise),
+      })),
+      byCategory: expenseCategories.map((row) => ({
+        category: row.category,
+        amountPaise: toNumber(row.total_paise),
+        entryCount: toNumber(row.entry_count),
+      })),
     },
     generatedAt: new Date().toISOString(),
   };
