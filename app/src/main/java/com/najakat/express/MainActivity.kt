@@ -1979,7 +1979,7 @@ class MainActivity : Activity() {
                                                 if (!secureToken.matches(Regex("^[A-Za-z0-9_-]{43}$"))) {
                                                     android.widget.Toast.makeText(this@MainActivity, "सुरक्षित Tracking Token नहीं मिला।", android.widget.Toast.LENGTH_LONG).show()
                                                 } else {
-                                                    val shareText = "NAJAKAT EXPRESS सुरक्षित पार्सल Tracking\\nTracking ID: $tracking\\nसुरक्षित Tracking Token: $secureToken\\n\\nइस जानकारी को केवल सही प्राप्तकर्ता के साथ साझा करें। Token किसी और को मिलने पर वह पार्सल की सीमित Tracking स्थिति देख सकता है।"
+                                                    val shareText = "NAJAKAT EXPRESS सुरक्षित पार्सल Tracking\nTracking ID: $tracking\nसुरक्षित Tracking Token: $secureToken\n\nइस जानकारी को केवल सही प्राप्तकर्ता के साथ साझा करें। Token किसी और को मिलने पर वह पार्सल की सीमित Tracking स्थिति देख सकता है।"
                                                     val sendIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
                                                         type = "text/plain"
                                                         putExtra(android.content.Intent.EXTRA_TEXT, shareText)
