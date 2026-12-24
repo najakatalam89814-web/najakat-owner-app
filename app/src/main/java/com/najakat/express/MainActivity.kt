@@ -2236,7 +2236,7 @@ class MainActivity : Activity() {
             val totals = response.optJSONObject("totals") ?: JSONObject()
             val entries = response.optJSONArray("entries")
             val pagination = response.optJSONObject("pagination")
-            page.removeViews(4, (page.childCount - 4).coerceAtLeast(0))
+            page.removeViews(5, (page.childCount - 5).coerceAtLeast(0))
             addMetric("लंबित Seller कमाई", money(totals.optLong("pendingPaise")))
             addMetric("मंजूर भुगतान", money(totals.optLong("approvedPaise")))
             addMetric("भुगतान हो चुका", money(totals.optLong("paidPaise")))
