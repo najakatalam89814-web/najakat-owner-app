@@ -242,13 +242,14 @@ test("parcel list pagination totals stay scoped to each authenticated role", asy
   assert.equal(secondPayload.pagination.hasMore, expectedCustomerTotal > 2);
   assert.notEqual(secondPayload.parcels[0].tracking_id, customerPayload.parcels[0].tracking_id);
 
+  const expectedDeliveryTotal = db.prepare("SELECT COUNT(*) AS total FROM parcels WHERE delivery_partner_id = ?").get(assignedDeliveryId).total;
   const deliveryPage = await fetch(`${baseUrl}/api/v1/parcels?limit=1&page=1`, {
     headers: auth(assignedDeliveryId, "DELIVERY"),
   });
   assert.equal(deliveryPage.status, 200);
   const deliveryPayload = await deliveryPage.json();
-  assert.equal(deliveryPayload.pagination.total, 1);
-  assert.equal(deliveryPayload.parcels.length, 1);
+  assert.equal(deliveryPayload.pagination.total, expectedDeliveryTotal);
+  assert.equal(deliveryPayload.parcels.length, Math.min(1, expectedDeliveryTotal));
 
   const otherDeliveryPage = await fetch(`${baseUrl}/api/v1/parcels?limit=1&page=1`, {
     headers: auth(otherDeliveryId, "DELIVERY"),
