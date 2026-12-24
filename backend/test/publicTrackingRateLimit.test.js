@@ -36,9 +36,9 @@ test("public tracking exposes progress but hides free-text event descriptions an
     "INSERT INTO parcel_events (parcel_id, event_type, description, location) VALUES (?, ?, ?, ?)",
   ).run(parcel.lastInsertRowid, "BOOKED", "PRIVATE EVENT DESCRIPTION", "PRIVATE HUB LOCATION");
 
-  for (let attempt = 1; attempt <= 20; attempt += 1) {
+  for (let attempt = 1; attempt <= 5; attempt += 1) {
     const response = await fetch(`${baseUrl}/api/v1/parcels/track/NRK-2026-000001`);
-    assert.equal(response.status, 200, `request ${attempt} should reach tracking lookup`);
+    assert.equal(response.status, 200, `legacy request ${attempt} should remain compatible during migration`);
     if (attempt === 1) {
       const body = await response.json();
       assert.equal(body.success, true);
@@ -55,7 +55,7 @@ test("public tracking exposes progress but hides free-text event descriptions an
   assert.equal(limited.status, 429);
   const body = await limited.json();
   assert.equal(body.success, false);
-  assert.match(body.message, /Tracking/);
+  assert.match(body.message, /सुरक्षित Tracking QR/);
 });
 
 test.after(async () => {
