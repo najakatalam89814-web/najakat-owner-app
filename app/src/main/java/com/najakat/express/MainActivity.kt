@@ -3649,6 +3649,21 @@ class MainActivity : Activity() {
             addMetric("डिलीवर पार्सल", parcels.optInt("delivered").toString())
             addMetric("कंपनी को प्राप्त भुगतान", money(payments.optLong("receivedPaise")))
             addMetric("बाकी / लंबित भुगतान", money(payments.optLong("pendingPaise")))
+            val paymentMethods = payments.optJSONArray("byMethod")
+            fun methodTotal(method: String, field: String): Long {
+                if (paymentMethods == null) return 0L
+                for (index in 0 until paymentMethods.length()) {
+                    val item = paymentMethods.optJSONObject(index) ?: continue
+                    if (item.optString("method") == method) return item.optLong(field)
+                }
+                return 0L
+            }
+            addMetric("Cash से प्राप्त भुगतान", money(methodTotal("CASH", "receivedPaise")))
+            addMetric("UPI से प्राप्त भुगतान", money(methodTotal("UPI", "receivedPaise")))
+            val commission = dashboard.optJSONObject("companyCommission") ?: JSONObject()
+            addMetric("कंपनी कमीशन कुल", money(commission.optLong("totalPaise")))
+            addMetric("कंपनी कमीशन प्राप्त / सेटल", money(commission.optLong("settledPaise")))
+            addMetric("कंपनी कमीशन बाकी", money(commission.optLong("unsettledPaise")))
             addMetric("Seller/Delivery को लंबित भुगतान", money(payouts.optLong("pendingPaise")))
             addMetric("मंजूरी के लिए Seller", approvals.optInt("sellers").toString())
             addMetric("मंजूरी के लिए Delivery Partner", approvals.optInt("deliveryPartners").toString())
