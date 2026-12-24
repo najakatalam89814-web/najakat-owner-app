@@ -111,6 +111,11 @@ class MainActivity : Activity() {
         return when (role.lowercase()) {
             "owner" -> listOf(
                 MenuItem(
+                    "Owner Control Center",
+                    "कंपनी के जरूरी काम एक ही जगह से खोलें।",
+                    "Owner के लिए सभी संचालन, भुगतान, मंजूरी और सुरक्षा स्क्रीन के सीधे रास्ते।"
+                ),
+                MenuItem(
                     "Parcel Management",
                     "कंपनी के सभी पार्सल का प्रबंधन।",
                     "यहाँ पार्सल की सूची, NRK Tracking ID, बुकिंग स्थिति, रद्दीकरण और शिकायतों का प्रबंधन होगा।"
@@ -495,6 +500,10 @@ class MainActivity : Activity() {
     }
 
     private fun showDetail(item: MenuItem) {
+        if (BuildConfig.APP_ROLE == "owner" && item.title == "Owner Control Center") {
+            showOwnerControlCenterScreen()
+            return
+        }
         if (BuildConfig.APP_ROLE == "owner" && item.title == "Refund Review") {
             showOwnerRefundReviewScreen()
             return
@@ -3506,6 +3515,70 @@ class MainActivity : Activity() {
                 }
             )
         }
+    }
+
+    /**
+     * Owner-only navigation hub. Every shortcut opens an existing authenticated screen;
+     * this page performs no financial or operational action by itself.
+     */
+    private fun showOwnerControlCenterScreen() {
+        if (BuildConfig.APP_ROLE != "owner") {
+            showHome()
+            return
+        }
+
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(backgroundColor)
+            isFillViewport = true
+        }
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(22), dp(20), dp(30))
+        }
+        scroll.addView(page)
+        addHeader(page, "Owner Control Center")
+        page.addView(
+            makeText(
+                "कंपनी के संचालन, भुगतान और मंजूरी के लिए एक जगह। नीचे किसी सुविधा को खोलें। इस स्क्रीन से अपने-आप कोई भुगतान, रिफंड या पार्सल कार्रवाई नहीं होगी।",
+                14, muted, false
+            ).apply { setPadding(0, dp(12), 0, dp(16)) }
+        )
+
+        val shortcuts = listOf(
+            "आज का Dashboard" to { showOwnerDashboardScreen() },
+            "सभी Parcels" to { showOwnerParcelsScreen() },
+            "Hub Scanning और Dispatch" to { showOwnerHubManagementScreen() },
+            "Seller मंजूरी" to { showApprovalScreen(true) },
+            "Delivery Partner मंजूरी" to { showApprovalScreen(false) },
+            "Payments और Payout Review" to { showOwnerPayoutReviewScreen() },
+            "Payment Register" to { showOwnerPaymentRegisterScreen() },
+            "Refund Review" to { showOwnerRefundReviewScreen() },
+            "Delivery OTP" to { showOwnerOtpScreen() },
+            "Owner Activity Log" to { showOwnerActivityLogScreen() },
+            "Customer और Staff Support" to { showSupportScreen() },
+            "Pricing और Commission" to { showOwnerPricingScreen() }
+        )
+
+        shortcuts.forEach { (label, action) ->
+            val button = Button(this).apply {
+                text = label
+                isAllCaps = false
+                setTextColor(navy)
+                backgroundTintList = android.content.res.ColorStateList.valueOf(white)
+                setOnClickListener { action() }
+            }
+            page.addView(button, itemParams())
+        }
+
+        val back = Button(this).apply {
+            text = "मुख्य पेज पर वापस जाएँ"
+            isAllCaps = false
+            setTextColor(white)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
+            setOnClickListener { showHome() }
+        }
+        page.addView(back, itemParams())
+        setContentView(scroll)
     }
 
     private fun showOwnerDashboardScreen() {
