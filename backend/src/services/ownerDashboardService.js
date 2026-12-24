@@ -155,7 +155,7 @@ export function getOwnerDailyReport(database, date) {
       AND date(r.completed_at, '+5 hours', '+30 minutes') = ?
     GROUP BY p.method
   `).all(date);
-  const refundedByMethod = new Map(refunds.map((row) => [row.method, toNumber(row.refunded_paise)]));
+  const refundedByMethod = new Map(refunds.map((row) => [row.method, Number(row.refunded_paise || 0)]));
 
   const commissions = database.prepare(`
     SELECT COALESCE(SUM(amount_paise), 0) AS total_paise,
