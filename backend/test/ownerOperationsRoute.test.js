@@ -276,6 +276,56 @@ test("Owner activity log supports action filtering and bounded pagination", asyn
   assert.equal(unknownFilter.status, 400);
 });
 
+test("Owner company revenue is private, paginated, and keeps totals independent of page", async () => {
+  db.prepare(
+    "INSERT INTO payout_ledger (user_id, parcel_id, entry_type, amount_paise, status) VALUES (?, ?, 'COMPANY_COMMISSION', 3000, 'PENDING')",
+  ).run(ownerId, parcelId);
+
+  const first = await fetch(
+    `${baseUrl}/api/v1/owner/company-revenue?limit=1&offset=0`,
+    { headers: auth() },
+  );
+  const firstBody = await first.json();
+  assert.equal(first.status, 200);
+  assert.equal(firstBody.success, true);
+  assert.equal(firstBody.entries.length, 1);
+  assert.equal(firstBody.totals.totalCommissionPaise, 5000);
+  assert.equal(firstBody.totals.entryCount, 2);
+  assert.equal(firstBody.pagination.limit, 1);
+  assert.equal(firstBody.pagination.offset, 0);
+  assert.equal(firstBody.pagination.total, 2);
+  assert.equal(firstBody.pagination.hasMore, true);
+
+  const second = await fetch(
+    `${baseUrl}/api/v1/owner/company-revenue?limit=1&offset=1`,
+    { headers: auth() },
+  );
+  const secondBody = await second.json();
+  assert.equal(second.status, 200);
+  assert.equal(secondBody.entries.length, 1);
+  assert.equal(secondBody.pagination.offset, 1);
+  assert.equal(secondBody.pagination.total, 2);
+  assert.equal(secondBody.pagination.hasMore, false);
+  assert.notEqual(firstBody.entries[0].id, secondBody.entries[0].id);
+
+  const denied = await fetch(`${baseUrl}/api/v1/owner/company-revenue`, {
+    headers: auth(customerId, "CUSTOMER"),
+  });
+  assert.equal(denied.status, 403);
+
+  const invalid = await fetch(
+    `${baseUrl}/api/v1/owner/company-revenue?limit=101`,
+    { headers: auth() },
+  );
+  assert.equal(invalid.status, 400);
+
+  const unknownFilter = await fetch(
+    `${baseUrl}/api/v1/owner/company-revenue?unexpected=value`,
+    { headers: auth() },
+  );
+  assert.equal(unknownFilter.status, 400);
+});
+
 test.after(async () => {
   await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   closeDatabase();
