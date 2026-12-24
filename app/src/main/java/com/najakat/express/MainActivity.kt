@@ -2196,9 +2196,18 @@ class MainActivity : Activity() {
             }
         }
 
-        fun loadLedger() {
-            status.text = "आपका भुगतान हिसाब लोड हो रहा है..."
-            ApiClient.request("parcels/seller-payments", accessToken = accessToken) { result ->
+        var selectedStatus = "ALL"
+        fun loadLedger(filter: String = selectedStatus) {
+            selectedStatus = filter
+            val query = if (filter == "ALL") "" else "?status=$filter"
+            val filterLabel = when (filter) {
+                "PENDING" -> "लंबित"
+                "APPROVED" -> "मंजूर"
+                "PAID" -> "भुगतान हो चुका"
+                else -> "सभी"
+            }
+            status.text = "$filterLabel कमाई का हिसाब लोड हो रहा है..."
+            ApiClient.request("parcels/seller-payments$query", accessToken = accessToken) { result ->
                 result.fold(
                     onSuccess = { response ->
                         status.text = "आपके Seller खाते का रिकॉर्ड"
@@ -2211,8 +2220,16 @@ class MainActivity : Activity() {
             }
         }
         val refresh = Button(this).apply {
-            text = "हिसाब Refresh करें"
-            setOnClickListener { loadLedger() }
+            text = "कमाई फ़िल्टर / Refresh"
+            setOnClickListener {
+                val labels = arrayOf("सभी रिकॉर्ड", "लंबित", "मंजूर", "भुगतान हो चुका")
+                val values = arrayOf("ALL", "PENDING", "APPROVED", "PAID")
+                android.app.AlertDialog.Builder(this@MainActivity)
+                    .setTitle("कमाई की स्थिति चुनें")
+                    .setItems(labels) { _, which -> loadLedger(values[which]) }
+                    .setNegativeButton("बंद करें", null)
+                    .show()
+            }
         }
         page.addView(refresh, itemParams())
         val back = Button(this).apply {
@@ -2304,9 +2321,18 @@ class MainActivity : Activity() {
             }
         }
 
-        fun loadLedger() {
-            status.text = "आपका भुगतान हिसाब लोड हो रहा है..."
-            ApiClient.request("parcels/delivery-earnings", accessToken = accessToken) { result ->
+        var selectedStatus = "ALL"
+        fun loadLedger(filter: String = selectedStatus) {
+            selectedStatus = filter
+            val query = if (filter == "ALL") "" else "?status=$filter"
+            val filterLabel = when (filter) {
+                "PENDING" -> "लंबित"
+                "APPROVED" -> "मंजूर"
+                "PAID" -> "भुगतान हो चुका"
+                else -> "सभी"
+            }
+            status.text = "$filterLabel कमाई का हिसाब लोड हो रहा है..."
+            ApiClient.request("parcels/delivery-earnings$query", accessToken = accessToken) { result ->
                 result.fold(
                     onSuccess = { response ->
                         status.text = "आपके Delivery Partner खाते का रिकॉर्ड"
@@ -2319,8 +2345,16 @@ class MainActivity : Activity() {
             }
         }
         val refresh = Button(this).apply {
-            text = "हिसाब Refresh करें"
-            setOnClickListener { loadLedger() }
+            text = "कमाई फ़िल्टर / Refresh"
+            setOnClickListener {
+                val labels = arrayOf("सभी रिकॉर्ड", "लंबित", "मंजूर", "भुगतान हो चुका")
+                val values = arrayOf("ALL", "PENDING", "APPROVED", "PAID")
+                android.app.AlertDialog.Builder(this@MainActivity)
+                    .setTitle("कमाई की स्थिति चुनें")
+                    .setItems(labels) { _, which -> loadLedger(values[which]) }
+                    .setNegativeButton("बंद करें", null)
+                    .show()
+            }
         }
         page.addView(refresh, itemParams())
         val back = Button(this).apply {
