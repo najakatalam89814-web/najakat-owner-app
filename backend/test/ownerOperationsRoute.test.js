@@ -326,6 +326,42 @@ test("Owner company revenue is private, paginated, and keeps totals independent 
   assert.equal(unknownFilter.status, 400);
 });
 
+test("Owner cannot assign the same parcel twice or replace its assigned partner", async () => {
+  const assignableTrackingId = "NRK-2026-000002";
+  const assignableParcelId = Number(db.prepare(`
+    INSERT INTO parcels (
+      tracking_id, customer_id, sender_name, sender_phone, pickup_address,
+      receiver_name, receiver_phone, delivery_address, item_category,
+      item_description, weight_kg, quoted_amount_paise, final_amount_paise,
+      payment_method, payment_status, status
+    ) VALUES (?, ?, 'Sender', '9100000011', 'Kasba',
+      'Receiver', '9100000012', 'Amour', 'STATIONERY',
+      'Notebook parcel', 1.5, 15000, 15000, 'CASH', 'PAID', 'BOOKED')
+  `).run(assignableTrackingId, customerId).lastInsertRowid);
+
+  const first = await fetch(`${baseUrl}/api/v1/owner/parcels/${assignableTrackingId}/assign-delivery`, {
+    method: "PATCH",
+    headers: { ...auth(), "Content-Type": "application/json" },
+    body: JSON.stringify({ deliveryPartnerId: approvedPartnerId }),
+  });
+  const firstBody = await first.json();
+  assert.equal(first.status, 200);
+  assert.equal(firstBody.status, "PICKUP_ASSIGNED");
+
+  const second = await fetch(`${baseUrl}/api/v1/owner/parcels/${assignableTrackingId}/assign-delivery`, {
+    method: "PATCH",
+    headers: { ...auth(), "Content-Type": "application/json" },
+    body: JSON.stringify({ deliveryPartnerId: secondApprovedPartnerId }),
+  });
+  assert.equal(second.status, 409);
+
+  const saved = db.prepare("SELECT delivery_partner_id, status FROM parcels WHERE id = ?").get(assignableParcelId);
+  assert.equal(saved.delivery_partner_id, approvedPartnerId);
+  assert.equal(saved.status, "PICKUP_ASSIGNED");
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM parcel_events WHERE parcel_id = ? AND event_type = 'PICKUP_ASSIGNED'").get(assignableParcelId).count, 1);
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM audit_logs WHERE entity_type = 'PARCEL' AND entity_id = ? AND action = 'PARCEL_PICKUP_ASSIGNED'").get(String(assignableParcelId)).count, 1);
+});
+
 test.after(async () => {
   await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   closeDatabase();
