@@ -67,6 +67,25 @@ test("Seller ledger shows only that Seller's recorded earnings and totals", asyn
   assert.equal(body.entries.some((entry) => entry.amount_paise === 99000), false);
 });
 
+test("Seller earnings filters paginate entries without changing lifetime totals", async () => {
+  const response = await fetch(`${baseUrl}/api/v1/parcels/seller-payments?status=PAID&limit=1&offset=0`, {
+    headers: { Authorization: `Bearer ${tokenFor(sellerId, "SELLER")}` },
+  });
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.entries.length, 1);
+  assert.ok(body.entries.every((entry) => entry.status === "PAID"));
+  assert.equal(body.totals.pendingPaise, 12500);
+  assert.equal(body.totals.paidPaise, 5000);
+  assert.equal(body.pagination.total, 1);
+  assert.equal(body.pagination.hasMore, false);
+
+  const invalid = await fetch(`${baseUrl}/api/v1/parcels/seller-payments?status=FAILED`, {
+    headers: { Authorization: `Bearer ${tokenFor(sellerId, "SELLER")}` },
+  });
+  assert.equal(invalid.status, 400);
+});
+
 test("Customer parcel history includes payment method and final amount for its own bookings", async () => {
   db.prepare(`
     INSERT INTO parcels (
@@ -129,6 +148,25 @@ test("Delivery Partner earnings endpoint shows only recorded delivery ledger ent
   assert.equal(body.totals.paidPaise, 3200);
   assert.equal(body.entries.length, 2);
   assert.ok(body.entries.every((entry) => entry.entry_type === "DELIVERY_EARNING"));
+});
+
+test("Delivery earnings filters paginate entries without changing lifetime totals", async () => {
+  const response = await fetch(`${baseUrl}/api/v1/parcels/delivery-earnings?status=PAID&limit=1&offset=0`, {
+    headers: { Authorization: `Bearer ${tokenFor(deliveryId, "DELIVERY")}` },
+  });
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.entries.length, 1);
+  assert.ok(body.entries.every((entry) => entry.status === "PAID"));
+  assert.equal(body.totals.pendingPaise, 8400);
+  assert.equal(body.totals.paidPaise, 3200);
+  assert.equal(body.pagination.total, 1);
+  assert.equal(body.pagination.hasMore, false);
+
+  const invalid = await fetch(`${baseUrl}/api/v1/parcels/delivery-earnings?limit=101`, {
+    headers: { Authorization: `Bearer ${tokenFor(deliveryId, "DELIVERY")}` },
+  });
+  assert.equal(invalid.status, 400);
 });
 
 test("Delivery earnings endpoint denies other roles and anonymous requests", async () => {
