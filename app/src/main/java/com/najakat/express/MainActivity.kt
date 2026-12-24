@@ -2170,7 +2170,6 @@ class MainActivity : Activity() {
                     "अभी आपके खाते में कोई सत्यापित Seller कमाई दर्ज नहीं है। कमाई की रकम अपने-आप अनुमान से नहीं जोड़ी जाएगी।",
                     14, muted, false
                 ))
-                return
             }
             for (index in 0 until entries.length()) {
                 val entry = entries.optJSONObject(index) ?: continue
@@ -2321,7 +2320,6 @@ class MainActivity : Activity() {
                     "अभी आपके खाते में कोई सत्यापित Delivery Partner कमाई दर्ज नहीं है। कमाई की रकम अपने-आप अनुमान से नहीं जोड़ी जाएगी।",
                     14, muted, false
                 ))
-                return
             }
             for (index in 0 until entries.length()) {
                 val entry = entries.optJSONObject(index) ?: continue
