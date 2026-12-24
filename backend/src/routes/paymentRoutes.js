@@ -285,4 +285,84 @@ router.get(
   },
 );
 
+
+// Owner review is a recorded decision only. It never contacts a payment provider.
+router.post(
+  "/refunds/:refundId/review",
+  requireAuth,
+  allowRoles(USER_ROLES.OWNER),
+  (req, res) => {
+    const params = z.object({ refundId: z.coerce.number().int().positive() }).safeParse(req.params);
+    const body = z.object({
+      decision: z.enum(["APPROVE", "REJECT"]),
+      note: z.string().trim().max(500).optional().default(""),
+    }).strict().safeParse(req.body);
+    if (!params.success || !body.success || (body.data.decision === "REJECT" && body.data.note.length < 4)) {
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({
+        success: false,
+        message: "Valid refund ID and decision are required. Rejection needs a reason of at least 4 characters.",
+      });
+    }
+    try {
+      const outcome = db.transaction(() => {
+        const refund = db.prepare(
+          `SELECT r.id, r.status, r.amount_paise, r.payment_id, py.amount_paise AS payment_amount_paise
+           FROM payment_refunds r JOIN payments py ON py.id = r.payment_id
+           WHERE r.id = ?`,
+        ).get(params.data.refundId);
+        if (!refund) return { missing: true };
+        if (refund.status !== "REQUESTED") return { conflict: true, status: refund.status };
+        if (body.data.decision === "APPROVE") {
+          const otherReserved = db.prepare(
+            `SELECT COALESCE(SUM(amount_paise), 0) AS amount FROM payment_refunds
+             WHERE payment_id = ? AND id <> ?
+               AND status IN ('APPROVED', 'PROCESSING', 'SUCCEEDED')`,
+          ).get(refund.payment_id, refund.id).amount;
+          if (otherReserved + refund.amount_paise > refund.payment_amount_paise) {
+            return { conflict: true, status: "REFUND_LIMIT_EXCEEDED" };
+          }
+        }
+        const nextStatus = body.data.decision === "APPROVE" ? "APPROVED" : "REJECTED";
+        const updated = db.prepare(
+          `UPDATE payment_refunds SET status = ?, reviewed_by = ?, reviewed_at = CURRENT_TIMESTAMP,
+             updated_at = CURRENT_TIMESTAMP, failure_code = ?
+           WHERE id = ? AND status = 'REQUESTED'`,
+        ).run(nextStatus, req.auth.userId,
+          body.data.decision === "REJECT" ? "OWNER_REJECTED" : null, refund.id);
+        if (updated.changes !== 1) return { conflict: true, status: "ALREADY_REVIEWED" };
+        db.prepare(
+          `INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details_json, ip_address)
+           VALUES (?, ?, 'PAYMENT_REFUND', ?, ?, ?)`,
+        ).run(
+          req.auth.userId,
+          body.data.decision === "APPROVE" ? "REFUND_APPROVED" : "REFUND_REJECTED",
+          String(refund.id),
+          JSON.stringify({ amountPaise: refund.amount_paise, note: body.data.note, moneyTransferred: false }),
+          req.ip || null,
+        );
+        return { status: nextStatus };
+      })();
+      if (outcome.missing) {
+        return res.status(HTTP_STATUS.NOT_FOUND).json({ success: false, message: "Refund request not found." });
+      }
+      if (outcome.conflict) {
+        return res.status(HTTP_STATUS.CONFLICT).json({
+          success: false, status: outcome.status,
+          message: "This refund cannot be reviewed in its current state.",
+        });
+      }
+      return res.status(HTTP_STATUS.OK).json({
+        success: true, status: outcome.status,
+        message: outcome.status === "APPROVED"
+          ? "Refund approved for later processing. No money has been transferred."
+          : "Refund request rejected and recorded. No money has been transferred.",
+      });
+    } catch {
+      return res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({
+        success: false, message: "Refund review could not be saved. Please try again.",
+      });
+    }
+  },
+);
+
 export default router;
