@@ -1,3 +1,12 @@
+## Security hardening and verified Build #1097 (2026-12-24)
+
+- Tightened the legacy public sequential tracking-ID lookup to 5 requests per IP per 15 minutes while retaining temporary compatibility for existing customer links. The separate random-token public lookup remains at 20 requests per IP per 15 minutes. Authenticated operational routes are not affected.
+- Updated the legacy tracking rate-limit regression test to assert five successful compatibility requests followed by HTTP 429 and a safe message directing customers to the secure Tracking QR/link.
+- GitHub Actions push run #1097 (ID `51622394601`) completed successfully on commit `88a363339ee14fac276197f377143f0584a17576`. Backend syntax checks, complete backend tests, production-container build, and all four Android Owner, Customer, Seller, and Delivery Debug/Test APK builds passed.
+- Artifact `Najakat-Express-Test-APKs` (ID `17783017144`, ZIP size 10,403,522 bytes; GitHub SHA-256 `9a5befa3f9ca5299a48e1775c45414ae42820cbab2aaa4d956b537cbef2707ec`) was downloaded. ZIP integrity passed and the downloaded SHA-256 exactly matched GitHub's digest.
+- Artifact manifest identifies commit `88a363339ee14fac276197f377143f0584a17576` and all four APKs as Debug/Test, not production-signed. APK sizes: Customer 2,759,629 bytes; Delivery 2,758,569 bytes; Owner 2,762,753 bytes; Seller 2,758,696 bytes. All four APK checksum entries matched `SHA256SUMS.txt`.
+- This is a transitional mitigation, not the final migration: the legacy public tracking-ID route still returns limited parcel status for up to five requests per IP per 15 minutes. Complete customer-app secure-token migration and eventual retirement of public sequential-ID lookup remain required before public production launch. Physical-device acceptance and production no-go gates remain outstanding. PR #14 remains Draft, open, and unmerged.
+
 ## Latest evidence — Build #1090 (2026-12-24)
 
 - GitHub Actions run #1090 (run ID `51621251715`) completed successfully. Both `backend-test` and Android `build` jobs passed; backend syntax checks, the complete backend test suite, production-container build, and all four Owner, Customer, Seller, and Delivery Debug/Test APK builds succeeded.
