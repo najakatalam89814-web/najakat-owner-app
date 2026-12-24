@@ -137,13 +137,25 @@ export function getOwnerDailyReport(database, date) {
     SELECT method,
       COALESCE(SUM(CASE WHEN status = 'PAID' THEN amount_paise ELSE 0 END), 0) AS received_paise,
       COALESCE(SUM(CASE WHEN status = 'PENDING' THEN amount_paise ELSE 0 END), 0) AS pending_paise,
-      COALESCE(SUM(CASE WHEN status IN ('REFUNDED', 'PARTIALLY_REFUNDED') THEN amount_paise ELSE 0 END), 0) AS refunded_paise,
       COUNT(*) AS entry_count
     FROM payments
     WHERE date(created_at, '+5 hours', '+30 minutes') = ?
     GROUP BY method
     ORDER BY method
   `).all(date);
+
+  // Count only refunds actually completed on this IST date, using the refund
+  // ledger's exact amount (important for partial refunds).
+  const refunds = database.prepare(`
+    SELECT p.method,
+      COALESCE(SUM(r.amount_paise), 0) AS refunded_paise
+    FROM payment_refunds r
+    JOIN payments p ON p.id = r.payment_id
+    WHERE r.status = 'SUCCEEDED'
+      AND date(r.completed_at, '+5 hours', '+30 minutes') = ?
+    GROUP BY p.method
+  `).all(date);
+  const refundedByMethod = new Map(refunds.map((row) => [row.method, toNumber(row.refunded_paise)]));
 
   const commissions = database.prepare(`
     SELECT COALESCE(SUM(amount_paise), 0) AS total_paise,
@@ -169,7 +181,7 @@ export function getOwnerDailyReport(database, date) {
     method: row.method,
     receivedPaise: toNumber(row.received_paise),
     pendingPaise: toNumber(row.pending_paise),
-    refundedPaise: toNumber(row.refunded_paise),
+    refundedPaise: refundedByMethod.get(row.method) || 0,
     entryCount: toNumber(row.entry_count),
   }));
 
