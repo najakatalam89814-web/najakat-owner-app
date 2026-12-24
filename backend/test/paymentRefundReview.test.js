@@ -54,10 +54,10 @@ function auth(userId, role) {
   return { Authorization: `Bearer ${token}` };
 }
 
-function createRefund(amountPaise = 3000, reason = "Parcel cancellation") {
+function createRefund(amountPaise = 3000, reason = "Parcel cancellation", forPaymentId = paymentId) {
   return Number(db.prepare(
     "INSERT INTO payment_refunds (payment_id, amount_paise, reason, requested_by) VALUES (?, ?, ?, ?)",
-  ).run(paymentId, amountPaise, reason, customerId).lastInsertRowid);
+  ).run(forPaymentId, amountPaise, reason, customerId).lastInsertRowid);
 }
 
 async function review(id, decision, note = "", userId = ownerId, role = "OWNER") {
@@ -127,10 +127,13 @@ test("refund review rejects invalid IDs and decisions", async () => {
 });
 
 test("approval is recorded only and does not mark payment refunded or transfer money", async () => {
-  const id = createRefund(2000, "Approved for provider processing");
+  const isolatedPaymentId = Number(db.prepare(
+    "INSERT INTO payments (parcel_id, amount_paise, method, status, transaction_reference) VALUES (?, 10000, 'UPI', 'PAID', 'PAY-REFUND-ISOLATED')",
+  ).run(parcelId).lastInsertRowid);
+  const id = createRefund(2000, "Approved for provider processing", isolatedPaymentId);
   const response = await review(id, "APPROVE");
   assert.equal(response.status, 200);
-  const payment = db.prepare("SELECT status FROM payments WHERE id = ?").get(paymentId);
+  const payment = db.prepare("SELECT status FROM payments WHERE id = ?").get(isolatedPaymentId);
   assert.equal(payment.status, "PAID");
   const refund = db.prepare(
     "SELECT status, provider_refund_id, completed_at FROM payment_refunds WHERE id = ?",
