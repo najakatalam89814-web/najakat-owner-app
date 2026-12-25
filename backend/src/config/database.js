@@ -292,6 +292,7 @@ export function initializeDatabase() {
       description TEXT NOT NULL CHECK (length(description) BETWEEN 10 AND 2000),
       status TEXT NOT NULL DEFAULT 'OPEN' CHECK (status IN ('OPEN', 'IN_REVIEW', 'RESOLVED', 'CLOSED')),
       owner_note TEXT,
+      customer_message TEXT,
       reviewed_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
       reviewed_at TEXT,
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
@@ -365,6 +366,13 @@ export function initializeDatabase() {
     CREATE INDEX IF NOT EXISTS idx_audit_logs_actor_created
       ON audit_logs(actor_user_id, created_at DESC);
   `);
+
+  const supportColumns = new Set(
+    db.prepare("PRAGMA table_info(support_cases)").all().map((column) => column.name),
+  );
+  if (!supportColumns.has("customer_message")) {
+    db.exec("ALTER TABLE support_cases ADD COLUMN customer_message TEXT");
+  }
 
   const packingColumns = new Set(
     db.prepare("PRAGMA table_info(seller_packing_records)").all().map((column) => column.name),
