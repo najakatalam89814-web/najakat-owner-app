@@ -362,6 +362,74 @@ test("Owner cannot assign the same parcel twice or replace its assigned partner"
   assert.equal(db.prepare("SELECT COUNT(*) AS count FROM audit_logs WHERE entity_type = 'PARCEL' AND entity_id = ? AND action = 'PARCEL_PICKUP_ASSIGNED'").get(String(assignableParcelId)).count, 1);
 });
 
+test("Owner manages serviceable localities with verification and audit safeguards", async () => {
+  const denied = await fetch(`${baseUrl}/api/v1/owner-operations/serviceable-localities`, {
+    headers: auth(customerId, "CUSTOMER"),
+  });
+  assert.equal(denied.status, 403);
+
+  const createdResponse = await fetch(`${baseUrl}/api/v1/owner-operations/serviceable-localities`, {
+    method: "POST",
+    headers: { ...auth(), "Content-Type": "application/json" },
+    body: JSON.stringify({
+      localityName: "Test Ward 7",
+      blockName: "Kasba",
+      postOfficeName: "Kasba S.O.",
+      pincode: "854330",
+    }),
+  });
+  const created = await createdResponse.json();
+  assert.equal(createdResponse.status, 201);
+  assert.equal(created.status, "PENDING_VERIFICATION");
+
+  const duplicate = await fetch(`${baseUrl}/api/v1/owner-operations/serviceable-localities`, {
+    method: "POST",
+    headers: { ...auth(), "Content-Type": "application/json" },
+    body: JSON.stringify({
+      localityName: "Test Ward 7",
+      blockName: "Kasba",
+      postOfficeName: "Kasba S.O.",
+      pincode: "854330",
+    }),
+  });
+  assert.equal(duplicate.status, 409);
+
+  const prematureActivation = await fetch(`${baseUrl}/api/v1/owner-operations/serviceable-localities/${created.localityId}/status`, {
+    method: "PATCH",
+    headers: { ...auth(), "Content-Type": "application/json" },
+    body: JSON.stringify({ status: "ACTIVE" }),
+  });
+  assert.equal(prematureActivation.status, 400);
+
+  const activated = await fetch(`${baseUrl}/api/v1/owner-operations/serviceable-localities/${created.localityId}/status`, {
+    method: "PATCH",
+    headers: { ...auth(), "Content-Type": "application/json" },
+    body: JSON.stringify({
+      status: "ACTIVE",
+      verificationSource: "Official postal directory checked for test",
+      verifiedAt: "2026-12-25T10:00:00.000Z",
+    }),
+  });
+  assert.equal(activated.status, 200);
+
+  const stored = db.prepare("SELECT status, approved_by, verification_source FROM serviceable_localities WHERE id = ?").get(created.localityId);
+  assert.equal(stored.status, "ACTIVE");
+  assert.equal(stored.approved_by, ownerId);
+  assert.equal(stored.verification_source, "Official postal directory checked for test");
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM audit_logs WHERE entity_type = 'SERVICEABLE_LOCALITY' AND entity_id = ? AND action = 'SERVICEABILITY_STATUS_CHANGED'").get(String(created.localityId)).count, 1);
+
+  const paused = await fetch(`${baseUrl}/api/v1/owner-operations/serviceable-localities/${created.localityId}/status`, {
+    method: "PATCH",
+    headers: { ...auth(), "Content-Type": "application/json" },
+    body: JSON.stringify({ status: "PAUSED", note: "Test pause" }),
+  });
+  assert.equal(paused.status, 200);
+  const pausedRecord = db.prepare("SELECT status, approved_by, approved_at FROM serviceable_localities WHERE id = ?").get(created.localityId);
+  assert.equal(pausedRecord.status, "PAUSED");
+  assert.equal(pausedRecord.approved_by, null);
+  assert.equal(pausedRecord.approved_at, null);
+});
+
 test.after(async () => {
   await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   closeDatabase();
