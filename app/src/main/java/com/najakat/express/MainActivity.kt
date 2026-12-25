@@ -1644,9 +1644,9 @@ class MainActivity : Activity() {
         field("pickupLocality", "Pickup गाँव / मोहल्ला का नाम")
         field("pickupPostOffice", "Pickup पोस्ट ऑफिस का नाम")
         val serviceAreaCodes = listOf(
-            "", "PURNIA EAST", "KASBA", "AMOUR", "BAISA", "BAISI", "BANMANKHI",
-            "BARHARA KOTHI", "BHAWANIPUR", "DAGARUA", "DHAMDAHA", "JALALGARH",
-            "KRITYANAND NAGAR", "RUPAULI", "SRINAGAR"
+            "", "PURNIA_EAST", "KASBA", "AMOUR", "BAISA", "BAISI", "BANMANKHI",
+            "BARHARA_KOTHI", "BHAWANIPUR", "DAGARUA", "DHAMDAHA", "JALALGARH",
+            "KRITYANAND_NAGAR", "RUPAULI", "SRINAGAR"
         )
         val serviceAreaLabels = listOf(
             "प्रखंड चुनें", "पूर्णिया पूर्व", "कसबा", "अमौर", "बैसा", "बैसी",
