@@ -2655,9 +2655,7 @@ class MainActivity : Activity() {
                             showMessage("स्कैन में मान्य NAJAKAT EXPRESS Tracking ID नहीं मिली।")
                             return@addOnSuccessListener
                         }
-                        scanParcelButton.isEnabled = false
                         ApiClient.request("parcels/$trackingId", accessToken = accessToken) { result ->
-                            scanParcelButton.isEnabled = true
                             result.fold(
                                 onSuccess = { response ->
                                     val parcel = response.optJSONObject("parcel")
@@ -2668,7 +2666,7 @@ class MainActivity : Activity() {
                                         AlertDialog.Builder(this@MainActivity)
                                             .setTitle("पार्सल स्कैन सफल")
                                             .setMessage("Tracking ID: $trackingId\\nमौजूदा स्थिति: $current\\n\\nअगली कार्रवाई इसी पार्सल की स्थिति के अनुसार नीचे सूची में उपलब्ध होगी।")
-                                            .setPositiveButton("सूची Refresh करें") { _, _ -> loadTasks() }
+                                            .setPositiveButton("सूची Refresh करें") { _, _ -> refresh.performClick() }
                                             .setNegativeButton("बंद करें", null)
                                             .show()
                                     }
