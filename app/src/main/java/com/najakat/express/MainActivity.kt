@@ -790,6 +790,10 @@ class MainActivity : Activity() {
                                 card.addView(makeText(item.optString("title"), 15, navy, true).apply { setPadding(0, dp(6), 0, 0) })
                                 card.addView(makeText(item.optString("description"), 13, muted, false).apply { setPadding(0, dp(4), 0, 0) })
                                 card.addView(makeText("स्थिति: " + item.optString("status") + " | Tracking: " + item.optString("trackingId", "नहीं दिया गया"), 13, muted, true).apply { setPadding(0, dp(8), 0, 0) })
+                                val customerMessage = item.optString("customerMessage")
+                                if (customerMessage.isNotBlank() && customerMessage != "null") {
+                                    card.addView(makeText("कंपनी का जवाब: $customerMessage", 13, navy, true).apply { setPadding(0, dp(6), 0, 0) })
+                                }
                                 if (isOwner) {
                                     val note = item.optString("ownerNote")
                                     if (note.isNotBlank() && note != "null") {
@@ -804,7 +808,28 @@ class MainActivity : Activity() {
                                     val resolve = Button(this).apply {
                                         text = "हल हो गया"
                                         isEnabled = item.optString("status") != "RESOLVED" && item.optString("status") != "CLOSED"
-                                        setOnClickListener { updateSupportCase(item.optInt("id"), "RESOLVED", "Owner द्वारा समाधान दर्ज") { refreshCases() } }
+                                        setOnClickListener {
+                                            val messageInput = EditText(this@MainActivity).apply {
+                                                hint = "ग्राहक को भेजा जाने वाला समाधान लिखें"
+                                                minLines = 2
+                                                maxLines = 5
+                                                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                                            }
+                                            AlertDialog.Builder(this@MainActivity)
+                                                .setTitle("ग्राहक के लिए जवाब")
+                                                .setMessage("यह संदेश ग्राहक को उसकी सहायता रिक्वेस्ट में दिखाई देगा। निजी Owner नोट इसमें न लिखें।")
+                                                .setView(messageInput)
+                                                .setNegativeButton("रद्द करें", null)
+                                                .setPositiveButton("समाधान भेजें") { _, _ ->
+                                                    val customerMessage = messageInput.text.toString().trim()
+                                                    if (customerMessage.length < 4) {
+                                                        Toast.makeText(this@MainActivity, "ग्राहक के लिए कम से कम 4 अक्षरों का जवाब लिखें।", Toast.LENGTH_LONG).show()
+                                                    } else {
+                                                        updateSupportCase(item.optInt("id"), "RESOLVED", "Owner द्वारा समाधान दर्ज", customerMessage) { refreshCases() }
+                                                    }
+                                                }
+                                                .show()
+                                        }
                                     }
                                     actions.addView(review, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
                                     actions.addView(resolve, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
@@ -895,9 +920,10 @@ class MainActivity : Activity() {
         refreshCases()
     }
 
-    private fun updateSupportCase(caseId: Int, newStatus: String, note: String, onComplete: () -> Unit) {
+    private fun updateSupportCase(caseId: Int, newStatus: String, note: String, customerMessage: String? = null, onComplete: () -> Unit) {
         val token = accessToken ?: return
         val body = JSONObject().put("status", newStatus).put("ownerNote", note)
+        if (!customerMessage.isNullOrBlank()) body.put("customerMessage", customerMessage)
         ApiClient.request("support/$caseId", "PATCH", token, body) { result ->
             result.fold(
                 onSuccess = { onComplete() },
