@@ -18,6 +18,7 @@ import android.text.InputFilter
 import android.text.InputType
 import android.widget.EditText
 import android.widget.ArrayAdapter
+import android.widget.AutoCompleteTextView
 import android.widget.Spinner
 import android.widget.Button
 import android.widget.LinearLayout
@@ -1646,12 +1647,24 @@ class MainActivity : Activity() {
             fields[key] = input
             page.addView(input, itemParams())
         }
+        fun suggestionField(key: String, hint: String): AutoCompleteTextView {
+            val input = AutoCompleteTextView(this).apply {
+                this.hint = hint
+                threshold = 1
+                setPadding(dp(12), dp(12), dp(12), dp(12))
+                background = rounded(white, 10)
+                setAdapter(ArrayAdapter(this@MainActivity, android.R.layout.simple_dropdown_item_1line, mutableListOf<String>()))
+            }
+            fields[key] = input
+            page.addView(input, itemParams())
+            return input
+        }
 
         field("senderName", "भेजने वाले का नाम")
         field("senderPhone", "भेजने वाले का मोबाइल नंबर", true)
         field("pickupAddress", "Pickup का पूरा पता / वार्ड / मोहल्ला")
-        field("pickupLocality", "Pickup गाँव / मोहल्ला का नाम")
-        field("pickupPostOffice", "Pickup पोस्ट ऑफिस का नाम")
+        val pickupLocalityInput = suggestionField("pickupLocality", "Pickup गाँव / मोहल्ला चुनें या लिखें")
+        val pickupPostOfficeInput = suggestionField("pickupPostOffice", "Pickup पोस्ट ऑफिस चुनें")
         val serviceAreaCodes = listOf(
             "", "PURNIA_EAST", "KASBA", "AMOUR", "BAISA", "BAISI", "BANMANKHI",
             "BARHARA_KOTHI", "BHAWANIPUR", "DAGARUA", "DHAMDAHA", "JALALGARH",
@@ -1679,10 +1692,84 @@ class MainActivity : Activity() {
         field("receiverName", "पाने वाले का नाम")
         field("receiverPhone", "पाने वाले का मोबाइल नंबर", true)
         field("deliveryAddress", "Delivery का पूरा पता / वार्ड / मोहल्ला")
-        field("deliveryLocality", "Delivery गाँव / मोहल्ला का नाम")
-        field("deliveryPostOffice", "Delivery पोस्ट ऑफिस का नाम")
+        val deliveryLocalityInput = suggestionField("deliveryLocality", "Delivery गाँव / मोहल्ला चुनें या लिखें")
+        val deliveryPostOfficeInput = suggestionField("deliveryPostOffice", "Delivery पोस्ट ऑफिस चुनें")
         val deliveryAreaPicker = addAreaPicker("Delivery प्रखंड चुनें")
         field("deliveryPincode", "Delivery का 6 अंकों वाला PIN Code", true)
+
+        fun loadVerifiedLocalities(blockPicker: Spinner, localityInput: AutoCompleteTextView,
+                                   postOfficeInput: AutoCompleteTextView, pinInput: EditText) {
+            val blockCode = serviceAreaCodes.getOrNull(blockPicker.selectedItemPosition).orEmpty()
+            if (blockCode.isBlank()) return
+            localityInput.setText("")
+            postOfficeInput.setText("")
+            pinInput.setText("")
+            localityInput.setAdapter(ArrayAdapter(this, android.R.layout.simple_dropdown_item_1line, mutableListOf<String>()))
+            postOfficeInput.setAdapter(ArrayAdapter(this, android.R.layout.simple_dropdown_item_1line, mutableListOf<String>()))
+            ApiClient.request("bookings/serviceable-localities?block=$blockCode", accessToken = accessToken) { result ->
+                result.onSuccess { response ->
+                    val rows = response.optJSONArray("localities")
+                    val names = mutableListOf<String>()
+                    if (rows != null) for (index in 0 until rows.length()) {
+                        val name = rows.optJSONObject(index)?.optString("localityName").orEmpty()
+                        if (name.isNotBlank() && name !in names) names.add(name)
+                    }
+                    localityInput.setAdapter(ArrayAdapter(this, android.R.layout.simple_dropdown_item_1line, names))
+                    if (names.isEmpty()) status.text = "इस प्रखंड में अभी कोई सत्यापित इलाका सक्रिय नहीं है।"
+                }.onFailure { error ->
+                    status.text = error.message ?: "सत्यापित इलाके लोड नहीं हुए।"
+                }
+            }
+        }
+        fun loadVerifiedPostOffices(blockPicker: Spinner, localityInput: AutoCompleteTextView,
+                                    postOfficeInput: AutoCompleteTextView, pinInput: EditText) {
+            val blockCode = serviceAreaCodes.getOrNull(blockPicker.selectedItemPosition).orEmpty()
+            val localityName = localityInput.text.toString().trim()
+            if (blockCode.isBlank() || localityName.length < 2) return
+            postOfficeInput.setText("")
+            pinInput.setText("")
+            ApiClient.request(
+                "bookings/serviceable-localities?block=$blockCode&locality=${android.net.Uri.encode(localityName)}",
+                accessToken = accessToken
+            ) { result ->
+                result.onSuccess { response ->
+                    val rows = response.optJSONArray("localities")
+                    val offices = mutableListOf<String>()
+                    val pinByOffice = mutableMapOf<String, String>()
+                    if (rows != null) for (index in 0 until rows.length()) {
+                        val item = rows.optJSONObject(index) ?: continue
+                        val office = item.optString("postOfficeName")
+                        if (office.isNotBlank() && office !in offices) offices.add(office)
+                        pinByOffice[office] = item.optString("pincode")
+                    }
+                    postOfficeInput.setAdapter(ArrayAdapter(this, android.R.layout.simple_dropdown_item_1line, offices))
+                    postOfficeInput.setOnItemClickListener { _, _, position, _ ->
+                        pinInput.setText(pinByOffice[offices.getOrNull(position)].orEmpty())
+                    }
+                    if (offices.isEmpty()) status.text = "इस गाँव/मोहल्ले का सत्यापित पोस्ट ऑफिस उपलब्ध नहीं है।"
+                }.onFailure { error ->
+                    status.text = error.message ?: "पोस्ट ऑफिस लोड नहीं हुआ।"
+                }
+            }
+        }
+        pickupAreaPicker.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) = Unit
+            override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
+                loadVerifiedLocalities(pickupAreaPicker, pickupLocalityInput, pickupPostOfficeInput, fields["pickupPincode"]!!)
+            }
+        }
+        deliveryAreaPicker.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) = Unit
+            override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
+                loadVerifiedLocalities(deliveryAreaPicker, deliveryLocalityInput, deliveryPostOfficeInput, fields["deliveryPincode"]!!)
+            }
+        }
+        pickupLocalityInput.setOnItemClickListener { _, _, _, _ ->
+            loadVerifiedPostOffices(pickupAreaPicker, pickupLocalityInput, pickupPostOfficeInput, fields["pickupPincode"]!!)
+        }
+        deliveryLocalityInput.setOnItemClickListener { _, _, _, _ ->
+            loadVerifiedPostOffices(deliveryAreaPicker, deliveryLocalityInput, deliveryPostOfficeInput, fields["deliveryPincode"]!!)
+        }
 
         val categoryCodes = listOf(
             "", "PACKAGED_FOOD", "GRAINS_PULSES", "SPICES_MASALA", "PERSONAL_CARE",
