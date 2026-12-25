@@ -278,6 +278,39 @@ test("partner earnings endpoints validate filters and keep totals independent of
   );
   assert.equal(excessiveLimit.status, 400);
 
+  const secondPage = await fetch(
+    `${baseUrl}/api/v1/parcels/seller-payments?status=PENDING&limit=1&offset=1`,
+    { headers },
+  );
+  const secondPageBody = await secondPage.json();
+  assert.equal(secondPage.status, 200);
+  assert.equal(secondPageBody.pagination.offset, 1);
+  assert.equal(secondPageBody.pagination.hasMore, false);
+
+  const deliveryHeaders = { Authorization: `Bearer ${tokenFor(deliveryId, "DELIVERY")}` };
+  db.prepare(
+    "INSERT INTO payout_ledger (user_id, entry_type, amount_paise, status, reference_note) VALUES (?, 'DELIVERY_EARNING', 7300, 'PENDING', 'Delivery pagination pending')",
+  ).run(deliveryId);
+  db.prepare(
+    "INSERT INTO payout_ledger (user_id, entry_type, amount_paise, status, reference_note) VALUES (?, 'DELIVERY_EARNING', 8400, 'PAID', 'Delivery pagination paid')",
+  ).run(deliveryId);
+  const deliveryFiltered = await fetch(
+    `${baseUrl}/api/v1/parcels/delivery-earnings?status=PENDING&limit=1&offset=0`,
+    { headers: deliveryHeaders },
+  );
+  const deliveryFilteredBody = await deliveryFiltered.json();
+  assert.equal(deliveryFiltered.status, 200);
+  assert.ok(deliveryFilteredBody.entries.every((entry) => entry.status === "PENDING"));
+  assert.equal(deliveryFilteredBody.pagination.hasMore, true);
+  assert.ok(deliveryFilteredBody.totals.paidPaise >= 8400);
+  assert.ok(deliveryFilteredBody.totals.pendingPaise >= 7300);
+
+  const invalidStatus = await fetch(
+    `${baseUrl}/api/v1/parcels/delivery-earnings?status=UNKNOWN`,
+    { headers: deliveryHeaders },
+  );
+  assert.equal(invalidStatus.status, 400);
+
   const unknownFilter = await fetch(
     `${baseUrl}/api/v1/parcels/seller-payments?status=PENDING&unexpected=true`,
     { headers },
