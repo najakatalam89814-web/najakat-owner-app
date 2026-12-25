@@ -78,21 +78,39 @@ router.post("/customer/cart/items", requireAuth, allowRoles(USER_ROLES.CUSTOMER)
     return res.status(HTTP_STATUS.BAD_REQUEST).json({ success: false, message: "Enter a valid product and quantity (1–99)." });
   }
   const { productId, quantity } = parsed.data;
-  const product = findPurchasableProduct(productId);
-  if (!product) return res.status(HTTP_STATUS.NOT_FOUND).json({ success: false, message: "Product is unavailable." });
-  if (quantity > product.stock_quantity) {
-    return res.status(HTTP_STATUS.CONFLICT).json({ success: false, message: "Requested quantity is greater than available stock.", availableStock: product.stock_quantity });
-  }
-  db.transaction(() => {
+  // POST means add this quantity to the existing cart line. The immediate
+  // transaction keeps the stock check and quantity update atomic.
+  const outcome = db.transaction(() => {
+    const product = findPurchasableProduct(productId);
+    if (!product) return { type: "unavailable" };
+    const existing = db.prepare(
+      "SELECT quantity FROM customer_cart_items WHERE customer_id = ? AND product_id = ?",
+    ).get(req.auth.userId, productId);
+    const nextQuantity = (existing?.quantity ?? 0) + quantity;
+    if (nextQuantity > product.stock_quantity || nextQuantity > 99) {
+      return { type: "stock", availableStock: product.stock_quantity, currentQuantity: existing?.quantity ?? 0 };
+    }
     db.prepare(`
       INSERT INTO customer_cart_items (customer_id, product_id, quantity)
       VALUES (?, ?, ?)
       ON CONFLICT(customer_id, product_id) DO UPDATE SET
         quantity = excluded.quantity, updated_at = datetime('now')
-    `).run(req.auth.userId, productId, quantity);
-    auditCartAction(req.auth.userId, "CUSTOMER_CART_ITEM_SET", productId, quantity, req.ip);
-  })();
-  return res.status(HTTP_STATUS.OK).json({ success: true, cart: readCart(req.auth.userId), message: "Cart updated." });
+    `).run(req.auth.userId, productId, nextQuantity);
+    auditCartAction(req.auth.userId, "CUSTOMER_CART_ITEM_ADDED", productId, nextQuantity, req.ip);
+    return { type: "ok" };
+  }).immediate()();
+  if (outcome.type === "unavailable") {
+    return res.status(HTTP_STATUS.NOT_FOUND).json({ success: false, message: "Product is unavailable." });
+  }
+  if (outcome.type === "stock") {
+    return res.status(HTTP_STATUS.CONFLICT).json({
+      success: false,
+      message: "Adding this quantity would exceed available stock or the cart limit.",
+      availableStock: outcome.availableStock,
+      currentQuantity: outcome.currentQuantity,
+    });
+  }
+  return res.status(HTTP_STATUS.OK).json({ success: true, cart: readCart(req.auth.userId), message: "Quantity added to cart." });
 });
 
 router.patch("/customer/cart/items/:productId", requireAuth, allowRoles(USER_ROLES.CUSTOMER), (req, res) => {
