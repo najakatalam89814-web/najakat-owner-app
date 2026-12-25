@@ -100,7 +100,8 @@ test("Seller pickup address changes require Owner re-approval and are audited", 
   const purniaEastSession = await purniaEastLogin.json();
 
   const launchBlocks = [
-    "Purnia East, Purnia", "Kasba, Purnia", "Amour, Purnia", "Baisa, Purnia",
+    // Purnia East was already changed and re-approved immediately above.
+    "Kasba, Purnia", "Amour, Purnia", "Baisa, Purnia",
     "Baisi, Purnia", "Banmankhi, Purnia", "Barhara Kothi, Purnia",
     "Bhawanipur, Purnia", "Dagarua, Purnia", "Dhamdaha, Purnia",
     "Jalalgarh, Purnia", "Krityanand Nagar, Purnia", "Rupauli, Purnia", "Srinagar, Purnia",
