@@ -91,13 +91,21 @@ test("Seller pickup address changes require Owner re-approval and are audited", 
   assert.equal((await purniaArea.json()).approvalStatus, "PENDING");
   assert.equal((await login("9110000201", "SellerAddress123")).status, 401);
 
+  // The Purnia East change above deliberately disables the old Seller token.
+  // Re-approve and obtain a fresh token before iterating through the 14 blocks.
+  const purniaEastReapproval = await patch(`/api/v1/owner/sellers/${registered.userId}/approval`, ownerToken, { status: "APPROVED" });
+  assert.equal(purniaEastReapproval.status, 200);
+  const purniaEastLogin = await login("9110000201", "SellerAddress123");
+  assert.equal(purniaEastLogin.status, 200);
+  const purniaEastSession = await purniaEastLogin.json();
+
   const launchBlocks = [
     "Purnia East, Purnia", "Kasba, Purnia", "Amour, Purnia", "Baisa, Purnia",
     "Baisi, Purnia", "Banmankhi, Purnia", "Barhara Kothi, Purnia",
     "Bhawanipur, Purnia", "Dagarua, Purnia", "Dhamdaha, Purnia",
     "Jalalgarh, Purnia", "Krityanand Nagar, Purnia", "Rupauli, Purnia", "Srinagar, Purnia",
   ];
-  let activeSellerToken = reactivatedSeller.accessToken;
+  let activeSellerToken = purniaEastSession.accessToken;
   for (const serviceArea of launchBlocks) {
     const response = await patch("/api/v1/seller/profile/pickup-address", activeSellerToken, {
       pickupAddress: "Shop 4, Purnia East Market, Bihar", serviceArea,
