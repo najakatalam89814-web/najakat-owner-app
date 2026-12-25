@@ -11,10 +11,10 @@ const LAUNCH_BLOCKS = new Map([
   "purnia east", "kasba", "amour", "baisa", "baisi", "banmankhi",
   "barhara kothi", "bhawanipur", "dagarua", "dhamdaha", "jalalgarh",
   "krityanand nagar", "rupauli", "srinagar",
-].map((name) => [name, name.replace(/\\b\\w/g, (letter) => letter.toUpperCase())]));
+].map((name) => [name, name.replace(/\b\w/g, (letter) => letter.toUpperCase())]));
 
 function normalizeBlockName(value) {
-  return value.trim().toLowerCase().replace(/[_-]+/g, " ").replace(/\\s+/g, " ");
+  return value.trim().toLowerCase().replace(/[_-]+/g, " ").replace(/\s+/g, " ");
 }
 
 const partnerFilters = z.object({
