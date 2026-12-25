@@ -368,6 +368,18 @@ test("Owner manages serviceable localities with verification and audit safeguard
   });
   assert.equal(denied.status, 403);
 
+  const outsideLaunchArea = await fetch(`${baseUrl}/api/v1/owner-operations/serviceable-localities`, {
+    method: "POST",
+    headers: { ...auth(), "Content-Type": "application/json" },
+    body: JSON.stringify({
+      localityName: "Test Ward Outside",
+      blockName: "Araria",
+      postOfficeName: "Araria S.O.",
+      pincode: "854311",
+    }),
+  });
+  assert.equal(outsideLaunchArea.status, 400);
+
   const createdResponse = await fetch(`${baseUrl}/api/v1/owner-operations/serviceable-localities`, {
     method: "POST",
     headers: { ...auth(), "Content-Type": "application/json" },
