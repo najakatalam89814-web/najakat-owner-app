@@ -28,6 +28,18 @@ db.prepare(
 const deliveryId = createUser("Role Test Delivery", "9120000103", "DELIVERY");
 const ownerId = createUser("Role Test Owner", "9120000104", "OWNER");
 
+for (const [block, pin, locality] of [
+  ["KASBA", "854330", "Kasba"],
+  ["AMOUR", "854315", "Amour"],
+]) {
+  db.prepare(`INSERT INTO serviceable_localities
+    (locality_name, block_name, post_office_name, pincode, verification_source, verified_at,
+     status, approved_by, approved_at, created_by)
+    VALUES (?, ?, ?, ?, 'Official test fixture', datetime('now'), 'ACTIVE', ?, datetime('now'), ?)`)
+    .run(locality, block, locality + " S.O", pin, ownerId, ownerId);
+}
+
+
 const server = app.listen(0);
 await new Promise((resolve) => server.once("listening", resolve));
 const baseUrl = `http://127.0.0.1:${server.address().port}`;
