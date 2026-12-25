@@ -144,7 +144,7 @@ test("Seller and Delivery registrations stay inactive until Owner approval", asy
     body: JSON.stringify({
       senderName: "Home Seller", senderPhone: "9110000101",
       pickupAddress: "Ward 4, Kasba, Purnia, Bihar",
-      pickupArea: "KASBA", pickupPincode: "854304",
+      pickupArea: "KASBA", pickupPincode: "854330",
       receiverName: "Parcel Receiver", receiverPhone: "9110000103",
       deliveryAddress: "Main Road, Amour, Purnia, Bihar",
       deliveryArea: "AMOUR", deliveryPincode: "854315",
@@ -163,7 +163,7 @@ test("Seller and Delivery registrations stay inactive until Owner approval", asy
     "SELECT pickup_area, pickup_pincode, delivery_area, delivery_pincode FROM parcels WHERE tracking_id = ?",
   ).get(sellerBookingBody.trackingId);
   assert.deepEqual(storedAreaDetails, {
-    pickup_area: "KASBA", pickup_pincode: "854304",
+    pickup_area: "KASBA", pickup_pincode: "854330",
     delivery_area: "AMOUR", delivery_pincode: "854315",
   });
 
