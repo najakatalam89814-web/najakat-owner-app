@@ -63,7 +63,7 @@ router.get(
     const values = [];
     if (filters.data.block) {
       conditions.push("block_name = ?");
-      values.push(filters.data.block.replace(/_/g, " ").replace(/\\b\\w/g, (letter) => letter.toUpperCase()));
+      values.push(filters.data.block.replace(/_/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase()));
     }
     if (filters.data.locality) {
       conditions.push("locality_name = ? COLLATE NOCASE");
