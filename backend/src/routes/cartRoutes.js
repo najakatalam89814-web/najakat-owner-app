@@ -98,7 +98,7 @@ router.post("/customer/cart/items", requireAuth, allowRoles(USER_ROLES.CUSTOMER)
     `).run(req.auth.userId, productId, nextQuantity);
     auditCartAction(req.auth.userId, "CUSTOMER_CART_ITEM_ADDED", productId, nextQuantity, req.ip);
     return { type: "ok" };
-  }).immediate()();
+  }).immediate();
   if (outcome.type === "unavailable") {
     return res.status(HTTP_STATUS.NOT_FOUND).json({ success: false, message: "Product is unavailable." });
   }
