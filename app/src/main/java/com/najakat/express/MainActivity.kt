@@ -1715,9 +1715,9 @@ class MainActivity : Activity() {
                         if (name.isNotBlank() && name !in names) names.add(name)
                     }
                     localityInput.setAdapter(ArrayAdapter(this, android.R.layout.simple_dropdown_item_1line, names))
-                    if (names.isEmpty()) status.text = "इस प्रखंड में अभी कोई सत्यापित इलाका सक्रिय नहीं है।"
+                    if (names.isEmpty()) Toast.makeText(this, "इस प्रखंड में अभी कोई सत्यापित इलाका सक्रिय नहीं है।", Toast.LENGTH_LONG).show()
                 }.onFailure { error ->
-                    status.text = error.message ?: "सत्यापित इलाके लोड नहीं हुए।"
+                    Toast.makeText(this, error.message ?: "सत्यापित इलाके लोड नहीं हुए।", Toast.LENGTH_LONG).show()
                 }
             }
         }
@@ -1746,9 +1746,9 @@ class MainActivity : Activity() {
                     postOfficeInput.setOnItemClickListener { _, _, position, _ ->
                         pinInput.setText(pinByOffice[offices.getOrNull(position)].orEmpty())
                     }
-                    if (offices.isEmpty()) status.text = "इस गाँव/मोहल्ले का सत्यापित पोस्ट ऑफिस उपलब्ध नहीं है।"
+                    if (offices.isEmpty()) Toast.makeText(this, "इस गाँव/मोहल्ले का सत्यापित पोस्ट ऑफिस उपलब्ध नहीं है।", Toast.LENGTH_LONG).show()
                 }.onFailure { error ->
-                    status.text = error.message ?: "पोस्ट ऑफिस लोड नहीं हुआ।"
+                    Toast.makeText(this, error.message ?: "पोस्ट ऑफिस लोड नहीं हुआ।", Toast.LENGTH_LONG).show()
                 }
             }
         }
