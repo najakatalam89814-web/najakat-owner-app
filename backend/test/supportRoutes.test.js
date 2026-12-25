@@ -251,6 +251,16 @@ test("closed support cases cannot be reopened or moved to another status", async
 
   const stillClosed = db.prepare("SELECT status FROM support_cases WHERE id = ?").get(created.supportCase.id);
   assert.equal(stillClosed.status, "CLOSED");
+
+  const repeatClose = await fetch(`${baseUrl}/api/v1/support/${created.supportCase.id}`, {
+    method: "PATCH",
+    headers: { ...auth(ownerId, "OWNER"), "Content-Type": "application/json" },
+    body: JSON.stringify({ status: "CLOSED", customerMessage: "यह सहायता अनुरोध बंद कर दिया गया है।" }),
+  });
+  assert.equal(repeatClose.status, 200);
+  const ownerView = (await repeatClose.json()).supportCase;
+  assert.equal(ownerView.status, "CLOSED");
+  assert.equal(ownerView.customerMessage, "यह सहायता अनुरोध बंद कर दिया गया है।");
 });
 
 test("support case creation rolls back when its audit record cannot be written", async () => {
