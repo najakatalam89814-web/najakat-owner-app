@@ -35,7 +35,7 @@ test("Seller pickup address changes require Owner re-approval and are audited", 
   const ownerHash = "unused";
   const owner = db.prepare("INSERT INTO users (full_name, phone, password_hash, role) VALUES (?, ?, ?, ?)").run("Address Owner", "9110000202", ownerHash, "OWNER");
   const jwt = await import("jsonwebtoken");
-  const ownerToken = jwt.default.sign({ role: "OWNER" }, process.env.JWT_SECRET, { subject: String(owner.lastInsertRowid), issuer: "najakat-express", audience: "najakat-express-apps", expiresIn: "5m", algorithm: "HS256" });
+  const ownerToken = jwt.default.sign({ role: "OWNER" }, process.env.JWT_SECRET, { subject: String(owner.lastInsertRowid), issuer: "najakat-express", audience: "najakat-express-apps", expiresIn: "1h", algorithm: "HS256" });
   const ownerApproval = await patch(`/api/v1/owner/sellers/${registered.userId}/approval`, ownerToken, { status: "APPROVED" });
   assert.equal(ownerApproval.status, 200);
   const sellerLogin = await login("9110000201", "SellerAddress123");
