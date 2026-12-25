@@ -173,6 +173,13 @@ router.patch(
       });
     }
 
+    if (existing.status === "CLOSED" && parsed.data.status !== "CLOSED") {
+      return res.status(HTTP_STATUS.CONFLICT).json({
+        success: false,
+        message: "Closed support cases cannot be reopened. Create a new request if further help is needed.",
+      });
+    }
+
     const updateCase = db.transaction(() => {
       db.prepare(`
         UPDATE support_cases
@@ -198,7 +205,7 @@ router.patch(
       `).run(
         req.auth.userId,
         existing.case_number,
-        JSON.stringify({ status: parsed.data.status, ownerNoteProvided: parsed.data.ownerNote !== undefined }),
+        JSON.stringify({ status: parsed.data.status, ownerNoteProvided: parsed.data.ownerNote !== undefined, customerMessageProvided: parsed.data.customerMessage !== undefined }),
         req.ip || null,
       );
     });
