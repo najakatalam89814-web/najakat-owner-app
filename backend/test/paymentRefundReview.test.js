@@ -167,3 +167,45 @@ test.after(async () => {
   closeDatabase();
   rmSync(testDirectory, { recursive: true, force: true });
 });
+
+
+test("Owner payment register validates filters and paginates without changing all-status totals", async () => {
+  db.prepare(
+    "INSERT INTO payments (parcel_id, amount_paise, method, status, transaction_reference) VALUES (?, 3200, 'CASH', 'PENDING', 'PAY-REGISTER-CASH-PENDING')",
+  ).run(parcelId);
+  db.prepare(
+    "INSERT INTO payments (parcel_id, amount_paise, method, status, transaction_reference) VALUES (?, 4700, 'UPI', 'FAILED', 'PAY-REGISTER-UPI-FAILED')",
+  ).run(parcelId);
+
+  const firstPage = await fetch(baseUrl + "/api/v1/payments/?method=UPI&limit=1&offset=0", {
+    headers: auth(ownerId, "OWNER"),
+  });
+  assert.equal(firstPage.status, 200);
+  const firstBody = await firstPage.json();
+  assert.equal(firstBody.payments.length, 1);
+  assert.ok(firstBody.payments.every((payment) => payment.method === "UPI"));
+  assert.equal(firstBody.pagination.limit, 1);
+  assert.equal(firstBody.pagination.offset, 0);
+  assert.ok(firstBody.pagination.total >= 3);
+  assert.equal(firstBody.pagination.hasMore, true);
+  assert.ok(firstBody.totals.pendingAmountPaise >= 5700);
+  assert.ok(firstBody.totals.paidAmountPaise >= 20000);
+
+  const secondPage = await fetch(baseUrl + "/api/v1/payments/?method=UPI&limit=1&offset=1", {
+    headers: auth(ownerId, "OWNER"),
+  });
+  assert.equal(secondPage.status, 200);
+  const secondBody = await secondPage.json();
+  assert.equal(secondBody.payments.length, 1);
+  assert.notEqual(secondBody.payments[0].id, firstBody.payments[0].id);
+
+  const invalid = await fetch(baseUrl + "/api/v1/payments/?method=WALLET", {
+    headers: auth(ownerId, "OWNER"),
+  });
+  assert.equal(invalid.status, 400);
+
+  const unknown = await fetch(baseUrl + "/api/v1/payments/?status=PAID&unexpected=true", {
+    headers: auth(ownerId, "OWNER"),
+  });
+  assert.equal(unknown.status, 400);
+});
