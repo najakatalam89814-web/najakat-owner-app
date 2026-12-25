@@ -222,6 +222,26 @@ export function initializeDatabase() {
       issued_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
+    CREATE TABLE IF NOT EXISTS serviceable_localities (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      locality_name TEXT NOT NULL COLLATE NOCASE,
+      block_name TEXT NOT NULL,
+      post_office_name TEXT NOT NULL,
+      pincode TEXT NOT NULL CHECK (length(pincode) = 6 AND pincode NOT GLOB '*[^0-9]*'),
+      verification_source TEXT,
+      verified_at TEXT,
+      status TEXT NOT NULL DEFAULT 'PENDING_VERIFICATION' CHECK (status IN ('PENDING_VERIFICATION','ACTIVE','PAUSED')),
+      approved_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      approved_at TEXT,
+      created_by INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE(locality_name, block_name, post_office_name, pincode),
+      CHECK (status <> 'ACTIVE' OR (verification_source IS NOT NULL AND verified_at IS NOT NULL AND approved_by IS NOT NULL AND approved_at IS NOT NULL))
+    );
+    CREATE INDEX IF NOT EXISTS idx_serviceable_localities_lookup
+      ON serviceable_localities(locality_name COLLATE NOCASE, pincode, status);
+
     CREATE TABLE IF NOT EXISTS owner_expenses (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       category TEXT NOT NULL CHECK (category IN ('FUEL', 'PACKAGING', 'RENT', 'SALARY', 'MAINTENANCE', 'COMMUNICATION', 'GENERAL', 'OTHER')),
