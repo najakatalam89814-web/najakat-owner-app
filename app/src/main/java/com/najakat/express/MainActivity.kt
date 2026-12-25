@@ -1640,9 +1640,19 @@ class MainActivity : Activity() {
 
         field("senderName", "भेजने वाले का नाम")
         field("senderPhone", "भेजने वाले का मोबाइल नंबर", true)
-        field("pickupAddress", "Pickup का पूरा पता")
-        val serviceAreaCodes = listOf("", "KASBA", "AMOUR", "JALALGARH", "PURNIA")
-        val serviceAreaLabels = listOf("क्षेत्र चुनें", "कसबा", "अमौर", "जलालगढ़", "पूर्णिया")
+        field("pickupAddress", "Pickup का पूरा पता / वार्ड / मोहल्ला")
+        field("pickupLocality", "Pickup गाँव / मोहल्ला का नाम")
+        field("pickupPostOffice", "Pickup पोस्ट ऑफिस का नाम")
+        val serviceAreaCodes = listOf(
+            "", "PURNIA EAST", "KASBA", "AMOUR", "BAISA", "BAISI", "BANMANKHI",
+            "BARHARA KOTHI", "BHAWANIPUR", "DAGARUA", "DHAMDAHA", "JALALGARH",
+            "KRITYANAND NAGAR", "RUPAULI", "SRINAGAR"
+        )
+        val serviceAreaLabels = listOf(
+            "प्रखंड चुनें", "पूर्णिया पूर्व", "कसबा", "अमौर", "बैसा", "बैसी",
+            "बनमनखी", "बरहरा कोठी", "भवानीपुर", "डगरुआ", "धमदाहा", "जलालगढ़",
+            "कृत्यानंद नगर", "रूपौली", "श्रीनगर"
+        )
         fun addAreaPicker(label: String): Spinner {
             page.addView(makeText(label, 14, navy, true).apply {
                 setPadding(0, dp(10), 0, dp(5))
@@ -1659,8 +1669,10 @@ class MainActivity : Activity() {
         field("pickupPincode", "Pickup का 6 अंकों वाला PIN Code", true)
         field("receiverName", "पाने वाले का नाम")
         field("receiverPhone", "पाने वाले का मोबाइल नंबर", true)
-        field("deliveryAddress", "Delivery का पूरा पता")
-        val deliveryAreaPicker = addAreaPicker("Delivery क्षेत्र चुनें")
+        field("deliveryAddress", "Delivery का पूरा पता / वार्ड / मोहल्ला")
+        field("deliveryLocality", "Delivery गाँव / मोहल्ला का नाम")
+        field("deliveryPostOffice", "Delivery पोस्ट ऑफिस का नाम")
+        val deliveryAreaPicker = addAreaPicker("Delivery प्रखंड चुनें")
         field("deliveryPincode", "Delivery का 6 अंकों वाला PIN Code", true)
 
         val categoryCodes = listOf(
@@ -1753,11 +1765,15 @@ class MainActivity : Activity() {
                 .put("senderName", values["senderName"])
                 .put("senderPhone", values["senderPhone"])
                 .put("pickupAddress", values["pickupAddress"])
+                .put("pickupLocality", values["pickupLocality"])
+                .put("pickupPostOffice", values["pickupPostOffice"])
                 .put("pickupArea", pickupArea)
                 .put("pickupPincode", values["pickupPincode"])
                 .put("receiverName", values["receiverName"])
                 .put("receiverPhone", values["receiverPhone"])
                 .put("deliveryAddress", values["deliveryAddress"])
+                .put("deliveryLocality", values["deliveryLocality"])
+                .put("deliveryPostOffice", values["deliveryPostOffice"])
                 .put("deliveryArea", deliveryArea)
                 .put("deliveryPincode", values["deliveryPincode"])
                 .put("itemCategory", category)
