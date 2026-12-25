@@ -20,7 +20,8 @@ const allowedCategories = [
 ];
 const SERVICE_AREAS = ["KASBA", "AMOUR", "JALALGARH", "PURNIA"];
 const phoneSchema = z.string().regex(/^[6-9]\d{9}$/);
-const areaSchema = z.string().trim().min(2).max(120);
+const SERVICE_AREAS = ["PURNIA_EAST", "KASBA", "AMOUR", "BAISA", "BAISI", "BANMANKHI", "BARHARA_KOTHI", "BHAWANIPUR", "DAGARUA", "DHAMDAHA", "JALALGARH", "KRITYANAND_NAGAR", "RUPAULI", "SRINAGAR"];
+const areaSchema = z.enum(SERVICE_AREAS);
 const pinCodeSchema = z.string().regex(/^[0-9]{6}$/, "Enter a valid six-digit Indian PIN code.");
 
 const bookingSchema = z.object({
@@ -69,7 +70,7 @@ router.post(
 
     const activeCoverage = db.prepare(`
       SELECT id FROM serviceable_localities
-      WHERE locality_name = ? COLLATE NOCASE AND pincode = ? AND status = 'ACTIVE'
+      WHERE block_name = ? COLLATE NOCASE AND pincode = ? AND status = 'ACTIVE'
       LIMIT 2
     `);
     const pickupCoverage = activeCoverage.all(parsed.data.pickupArea, parsed.data.pickupPincode);
