@@ -263,7 +263,7 @@ test("Seller booking is restricted to the exact Owner-approved pickup address an
 
   for (const booking of [
     { ...approvedBooking, pickupAddress: "Different Unapproved Pickup Road" },
-    { ...approvedBooking, pickupArea: "AMOUR", pickupPincode: "854315" },
+    { ...approvedBooking, pickupLocality: "Amour", pickupPostOffice: "Amour S.O", pickupArea: "AMOUR", pickupPincode: "854315" },
   ]) {
     const response = await fetch(`${baseUrl}/api/v1/bookings`, {
       method: "POST",
