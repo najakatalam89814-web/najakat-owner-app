@@ -77,6 +77,16 @@ test("Customer can add, read, change quantity and remove their own cart item", a
   assert.equal(addedBody.cart.subtotalPaise, 25000);
   assert.equal(addedBody.cart.items[0].available, true);
 
+  const addedAgain = await fetch(`${baseUrl}/api/v1/customer/cart/items`, {
+    method: "POST",
+    headers: headers(customerId, "CUSTOMER"),
+    body: JSON.stringify({ productId, quantity: 1 }),
+  });
+  const addedAgainBody = await addedAgain.json();
+  assert.equal(addedAgain.status, 200);
+  assert.equal(addedAgainBody.cart.itemCount, 3);
+  assert.equal(addedAgainBody.cart.subtotalPaise, 37500);
+
   const read = await fetch(`${baseUrl}/api/v1/customer/cart`, {
     headers: headers(customerId, "CUSTOMER"),
   });
@@ -85,10 +95,10 @@ test("Customer can add, read, change quantity and remove their own cart item", a
   const changed = await fetch(`${baseUrl}/api/v1/customer/cart/items/${productId}`, {
     method: "PATCH",
     headers: headers(customerId, "CUSTOMER"),
-    body: JSON.stringify({ quantity: 3 }),
+    body: JSON.stringify({ quantity: 4 }),
   });
   assert.equal(changed.status, 200);
-  assert.equal((await changed.json()).cart.subtotalPaise, 37500);
+  assert.equal((await changed.json()).cart.subtotalPaise, 50000);
 
   const removed = await fetch(`${baseUrl}/api/v1/customer/cart/items/${productId}`, {
     method: "DELETE",
