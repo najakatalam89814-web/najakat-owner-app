@@ -66,8 +66,8 @@ const validBooking = {
   receiverName: "Receiver Person",
   receiverPhone: "9410000005",
   deliveryAddress: "House 8, Purnia Main Road, Near Bus Stand",
-  deliveryLocality: "Amour",
-  deliveryPostOffice: "Amour S.O",
+  deliveryLocality: "Purnia",
+  deliveryPostOffice: "Purnia S.O",
   deliveryArea: "PURNIA_EAST",
   deliveryPincode: "854301",
   itemCategory: "STATIONERY",
@@ -102,8 +102,8 @@ test("Customer booking creates a quote-pending parcel without collecting or reco
   assert.equal(parcel.quoted_amount_paise, 0);
   assert.equal(parcel.pickup_locality, "Kasba");
   assert.equal(parcel.pickup_post_office, "Kasba S.O");
-  assert.equal(parcel.delivery_locality, "Amour");
-  assert.equal(parcel.delivery_post_office, "Amour S.O");
+  assert.equal(parcel.delivery_locality, "Purnia");
+  assert.equal(parcel.delivery_post_office, "Purnia S.O");
   assert.equal(parcel.payment_status, "PENDING");
   assert.equal(parcel.status, "QUOTE_PENDING");
   assert.equal(
