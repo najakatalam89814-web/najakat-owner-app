@@ -385,7 +385,7 @@ test("Owner manages serviceable localities with verification and audit safeguard
     headers: { ...auth(), "Content-Type": "application/json" },
     body: JSON.stringify({
       localityName: "Test Ward 7",
-      blockName: "Kasba",
+      blockName: "kAsBa",
       postOfficeName: "Kasba S.O.",
       pincode: "854330",
     }),
@@ -393,6 +393,7 @@ test("Owner manages serviceable localities with verification and audit safeguard
   const created = await createdResponse.json();
   assert.equal(createdResponse.status, 201);
   assert.equal(created.status, "PENDING_VERIFICATION");
+  assert.equal(db.prepare("SELECT block_name FROM serviceable_localities WHERE id = ?").get(created.localityId).block_name, "Kasba");
 
   const duplicate = await fetch(`${baseUrl}/api/v1/owner-operations/serviceable-localities`, {
     method: "POST",
