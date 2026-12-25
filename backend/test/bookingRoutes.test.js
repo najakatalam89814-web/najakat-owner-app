@@ -120,6 +120,36 @@ test("Customer booking creates a quote-pending parcel without collecting or reco
   ).get(customerId, String(parcel.id)).count, 1);
 });
 
+test("Customer and Seller can read only active serviceable localities for booking", async () => {
+  db.prepare(`INSERT INTO serviceable_localities
+    (locality_name, block_name, post_office_name, pincode, status, created_by)
+    VALUES ('Pending Village', 'Kasba', 'Pending S.O', '854331', 'PENDING_VERIFICATION', ?)`).run(ownerId);
+  const response = await fetch(`${baseUrl}/api/v1/bookings/serviceable-localities?block=KASBA`, {
+    headers: headers(customerId, "CUSTOMER"),
+  });
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.localities.length, 1);
+  assert.equal(body.localities[0].localityName, "Kasba");
+  assert.equal(body.localities[0].postOfficeName, "Kasba S.O");
+
+  const sellerResponse = await fetch(`${baseUrl}/api/v1/bookings/serviceable-localities?block=KASBA&locality=Kasba`, {
+    headers: headers(sellerId, "SELLER"),
+  });
+  assert.equal(sellerResponse.status, 200);
+  assert.equal((await sellerResponse.json()).localities.length, 1);
+
+  const ownerResponse = await fetch(`${baseUrl}/api/v1/bookings/serviceable-localities`, {
+    headers: headers(ownerId, "OWNER"),
+  });
+  assert.equal(ownerResponse.status, 403);
+
+  const invalidFilter = await fetch(`${baseUrl}/api/v1/bookings/serviceable-localities?block=OUTSIDE`, {
+    headers: headers(customerId, "CUSTOMER"),
+  });
+  assert.equal(invalidFilter.status, 400);
+});
+
 test("Booking rejects invalid PIN, unsupported service area and restricted parcel category", async () => {
   const invalidPin = await requestBooking(customerId, "CUSTOMER", {
     ...validBooking,
