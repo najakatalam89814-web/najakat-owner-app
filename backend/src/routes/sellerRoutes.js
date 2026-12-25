@@ -46,7 +46,7 @@ router.patch("/profile/pickup-address", requireAuth, allowRoles(USER_ROLES.SELLE
   RUPAULI: "Rupauli, Purnia",
   SRINAGAR: "Srinagar, Purnia",
   };
-  const areaKey = parsed.data.serviceArea.toUpperCase().replace(/[_-]+/g, " ").replace(/\\s+/g, " ").replace(/\\s*,\\s*/g, ", ").trim();
+  const areaKey = parsed.data.serviceArea.toUpperCase().replace(/[_-]+/g, " ").replace(/\s+/g, " ").replace(/\s*,\s*/g, ", ").trim();
   const serviceArea = serviceAreaLabels[areaKey.replace(/, PURNIA$/, "")] || serviceAreaLabels[areaKey.replace(/, PURNIA$/, "").replace(/ /g, "_")];
   if (!serviceArea) return res.status(HTTP_STATUS.BAD_REQUEST).json({ success: false, message: "Choose one of the 14 supported Purnia district blocks." });
   const changed = profile.pickup_address !== parsed.data.pickupAddress || profile.service_area !== serviceArea;
