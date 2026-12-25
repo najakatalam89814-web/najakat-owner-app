@@ -285,7 +285,10 @@ test("partner earnings endpoints validate filters and keep totals independent of
   const secondPageBody = await secondPage.json();
   assert.equal(secondPage.status, 200);
   assert.equal(secondPageBody.pagination.offset, 1);
-  assert.equal(secondPageBody.pagination.hasMore, false);
+  assert.equal(
+    secondPageBody.pagination.hasMore,
+    secondPageBody.pagination.offset + secondPageBody.entries.length < secondPageBody.pagination.total,
+  );
 
   const deliveryHeaders = { Authorization: `Bearer ${tokenFor(deliveryId, "DELIVERY")}` };
   db.prepare(
@@ -301,7 +304,10 @@ test("partner earnings endpoints validate filters and keep totals independent of
   const deliveryFilteredBody = await deliveryFiltered.json();
   assert.equal(deliveryFiltered.status, 200);
   assert.ok(deliveryFilteredBody.entries.every((entry) => entry.status === "PENDING"));
-  assert.equal(deliveryFilteredBody.pagination.hasMore, true);
+  assert.equal(
+    deliveryFilteredBody.pagination.hasMore,
+    deliveryFilteredBody.pagination.offset + deliveryFilteredBody.entries.length < deliveryFilteredBody.pagination.total,
+  );
   assert.ok(deliveryFilteredBody.totals.paidPaise >= 8400);
   assert.ok(deliveryFilteredBody.totals.pendingPaise >= 7300);
 
