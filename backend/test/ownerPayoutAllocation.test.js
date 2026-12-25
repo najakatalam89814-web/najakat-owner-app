@@ -244,6 +244,47 @@ test("Seller and Delivery earnings endpoints expose only the signed-in partner's
   assert.equal(customerOnDeliveryEndpoint.status, 403);
 });
 
+test("partner earnings endpoints validate filters and keep totals independent of the page filter", async () => {
+  const headers = { Authorization: `Bearer ${tokenFor(sellerId, "SELLER")}` };
+  db.prepare(
+    "INSERT INTO payout_ledger (user_id, entry_type, amount_paise, status, reference_note) VALUES (?, 'SELLER_EARNING', 5100, 'PENDING', 'Pagination pending record')",
+  ).run(sellerId);
+  db.prepare(
+    "INSERT INTO payout_ledger (user_id, entry_type, amount_paise, status, reference_note) VALUES (?, 'SELLER_EARNING', 6200, 'PAID', 'Pagination paid record')",
+  ).run(sellerId);
+
+  const filtered = await fetch(
+    `${baseUrl}/api/v1/parcels/seller-payments?status=PENDING&limit=1&offset=0`,
+    { headers },
+  );
+  const filteredBody = await filtered.json();
+  assert.equal(filtered.status, 200);
+  assert.ok(filteredBody.entries.every((entry) => entry.status === "PENDING"));
+  assert.equal(filteredBody.pagination.limit, 1);
+  assert.equal(filteredBody.pagination.offset, 0);
+  assert.equal(filteredBody.pagination.hasMore, true);
+  assert.ok(filteredBody.totals.paidPaise >= 6200);
+  assert.ok(filteredBody.totals.pendingPaise >= 5100);
+
+  const invalidStatus = await fetch(
+    `${baseUrl}/api/v1/parcels/seller-payments?status=REVERSED`,
+    { headers },
+  );
+  assert.equal(invalidStatus.status, 400);
+
+  const excessiveLimit = await fetch(
+    `${baseUrl}/api/v1/parcels/seller-payments?limit=101`,
+    { headers },
+  );
+  assert.equal(excessiveLimit.status, 400);
+
+  const unknownFilter = await fetch(
+    `${baseUrl}/api/v1/parcels/seller-payments?status=PENDING&unexpected=true`,
+    { headers },
+  );
+  assert.equal(unknownFilter.status, 400);
+});
+
 test.after(() => {
   server.close();
   closeDatabase();
