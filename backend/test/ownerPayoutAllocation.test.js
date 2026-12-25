@@ -305,11 +305,11 @@ test("partner earnings endpoints validate filters and keep totals independent of
   assert.ok(deliveryFilteredBody.totals.paidPaise >= 8400);
   assert.ok(deliveryFilteredBody.totals.pendingPaise >= 7300);
 
-  const invalidStatus = await fetch(
+  const invalidDeliveryStatus = await fetch(
     `${baseUrl}/api/v1/parcels/delivery-earnings?status=UNKNOWN`,
     { headers: deliveryHeaders },
   );
-  assert.equal(invalidStatus.status, 400);
+  assert.equal(invalidDeliveryStatus.status, 400);
 
   const unknownFilter = await fetch(
     `${baseUrl}/api/v1/parcels/seller-payments?status=PENDING&unexpected=true`,
