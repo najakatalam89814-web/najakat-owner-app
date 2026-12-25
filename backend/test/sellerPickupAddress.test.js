@@ -97,12 +97,18 @@ test("Seller pickup address changes require Owner re-approval and are audited", 
     "Bhawanipur, Purnia", "Dagarua, Purnia", "Dhamdaha, Purnia",
     "Jalalgarh, Purnia", "Krityanand Nagar, Purnia", "Rupauli, Purnia", "Srinagar, Purnia",
   ];
+  let activeSellerToken = reactivatedSeller.accessToken;
   for (const serviceArea of launchBlocks) {
-    const response = await patch("/api/v1/seller/profile/pickup-address", reactivatedSeller.accessToken, {
+    const response = await patch("/api/v1/seller/profile/pickup-address", activeSellerToken, {
       pickupAddress: "Shop 4, Purnia East Market, Bihar", serviceArea,
     });
     assert.equal(response.status, 200, `expected supported launch block: ${serviceArea}`);
     assert.equal((await response.json()).approvalStatus, "PENDING");
+    const approval = await patch(`/api/v1/owner/sellers/${registered.userId}/approval`, ownerToken, { status: "APPROVED" });
+    assert.equal(approval.status, 200, `Owner re-approval should restore Seller access for ${serviceArea}`);
+    const nextLogin = await login("9110000201", "SellerAddress123");
+    assert.equal(nextLogin.status, 200, `Seller should log in after approval for ${serviceArea}`);
+    activeSellerToken = (await nextLogin.json()).accessToken;
   }
   assert.equal(
     db.prepare("SELECT service_area FROM seller_profiles WHERE user_id = ?").get(registered.userId).service_area,
