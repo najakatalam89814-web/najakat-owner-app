@@ -283,6 +283,55 @@ test("support case update rolls back when its audit record cannot be written", a
   }
 });
 
+test("Owner can publish a customer-visible resolution message without exposing private notes", async () => {
+  const create = await fetch(`${baseUrl}/api/v1/support`, {
+    method: "POST",
+    headers: { ...auth(customerId, "CUSTOMER"), "Content-Type": "application/json" },
+    body: JSON.stringify({
+      category: "DELIVERY",
+      title: "Need delivery update",
+      description: "Please confirm the expected delivery status for my parcel.",
+    }),
+  });
+  const created = await create.json();
+  assert.equal(create.status, 201);
+
+  const resolved = await fetch(`${baseUrl}/api/v1/support/${created.supportCase.id}`, {
+    method: "PATCH",
+    headers: { ...auth(ownerId, "OWNER"), "Content-Type": "application/json" },
+    body: JSON.stringify({
+      status: "RESOLVED",
+      ownerNote: "Internal check completed; do not expose this note.",
+      customerMessage: "आपकी रिक्वेस्ट की जाँच पूरी हुई। डिलीवरी टीम से स्थिति की पुष्टि कर दी गई है।",
+    }),
+  });
+  assert.equal(resolved.status, 200);
+
+  const customerList = await fetch(`${baseUrl}/api/v1/support`, {
+    headers: auth(customerId, "CUSTOMER"),
+  });
+  const customerCases = (await customerList.json()).supportCases;
+  const customerView = customerCases.find((item) => item.id === created.supportCase.id);
+  assert.equal(customerView.status, "RESOLVED");
+  assert.match(customerView.customerMessage, /डिलीवरी टीम/);
+  assert.equal(Object.hasOwn(customerView, "ownerNote"), false);
+
+  const ownerList = await fetch(`${baseUrl}/api/v1/support`, {
+    headers: auth(ownerId, "OWNER"),
+  });
+  const ownerCases = (await ownerList.json()).supportCases;
+  const ownerView = ownerCases.find((item) => item.id === created.supportCase.id);
+  assert.equal(ownerView.customerMessage, customerView.customerMessage);
+  assert.equal(ownerView.ownerNote, "Internal check completed; do not expose this note.");
+
+  const invalid = await fetch(`${baseUrl}/api/v1/support/${created.supportCase.id}`, {
+    method: "PATCH",
+    headers: { ...auth(ownerId, "OWNER"), "Content-Type": "application/json" },
+    body: JSON.stringify({ status: "RESOLVED", customerMessage: "bad" }),
+  });
+  assert.equal(invalid.status, 400);
+});
+
 test.after(async () => {
   await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   closeDatabase();
