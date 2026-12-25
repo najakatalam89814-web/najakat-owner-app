@@ -383,7 +383,7 @@ export function initializeDatabase() {
   const parcelColumns = new Set(
     db.prepare("PRAGMA table_info(parcels)").all().map((column) => column.name),
   );
-  for (const column of ["pickup_area", "pickup_pincode", "delivery_area", "delivery_pincode"]) {
+  for (const column of ["pickup_area", "pickup_locality", "pickup_post_office", "pickup_pincode", "delivery_area", "delivery_locality", "delivery_post_office", "delivery_pincode"]) {
     if (!parcelColumns.has(column)) {
       db.exec(`ALTER TABLE parcels ADD COLUMN ${column} TEXT`);
     }
