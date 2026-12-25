@@ -46,7 +46,7 @@ function headers(userId, role) {
 const validBooking = {
   senderName: "Sender Person",
   senderPhone: "9410000004",
-  pickupAddress: "House 12, Kasba Ward 1, Near Market",
+  pickupAddress: "Kasba Ward 1, Near Market",
   pickupArea: "KASBA",
   pickupPincode: "854330",
   receiverName: "Receiver Person",
@@ -74,7 +74,7 @@ test("Customer booking creates a quote-pending parcel without collecting or reco
   assert.equal(response.status, 201);
   const body = await response.json();
   assert.equal(body.success, true);
-  assert.match(body.trackingId, /^NRK-\\d{4}-\\d{6}$/);
+  assert.match(body.trackingId, /^NRK-[0-9]{4}-[0-9]{6}$/);
   assert.match(body.publicTrackingToken, /^[A-Za-z0-9_-]{43}$/);
   assert.equal(body.status, "QUOTE_PENDING");
   assert.equal(body.quotedAmountPaise, 0);
