@@ -20,7 +20,7 @@ const allowedCategories = [
 ];
 const SERVICE_AREAS = ["KASBA", "AMOUR", "JALALGARH", "PURNIA"];
 const phoneSchema = z.string().regex(/^[6-9]\d{9}$/);
-const areaSchema = z.enum(SERVICE_AREAS);
+const areaSchema = z.string().trim().min(2).max(120);
 const pinCodeSchema = z.string().regex(/^[0-9]{6}$/, "Enter a valid six-digit Indian PIN code.");
 
 const bookingSchema = z.object({
@@ -64,6 +64,20 @@ router.post(
       return res.status(HTTP_STATUS.FORBIDDEN).json({
         success: false,
         message: "An active Customer or Owner-approved Seller account is required.",
+      });
+    }
+
+    const activeCoverage = db.prepare(`
+      SELECT id FROM serviceable_localities
+      WHERE locality_name = ? COLLATE NOCASE AND pincode = ? AND status = 'ACTIVE'
+      LIMIT 2
+    `);
+    const pickupCoverage = activeCoverage.all(parsed.data.pickupArea, parsed.data.pickupPincode);
+    const deliveryCoverage = activeCoverage.all(parsed.data.deliveryArea, parsed.data.deliveryPincode);
+    if (pickupCoverage.length !== 1 || deliveryCoverage.length !== 1) {
+      return res.status(HTTP_STATUS.UNPROCESSABLE_ENTITY).json({
+        success: false,
+        message: "Pickup और delivery दोनों इलाके सत्यापित और चालू सूची में होने चाहिए। PIN अकेले से booking स्वीकार नहीं होगी।",
       });
     }
 
