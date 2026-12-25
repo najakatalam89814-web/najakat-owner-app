@@ -3762,6 +3762,7 @@ class MainActivity : Activity() {
         page.addView(status)
         val records = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         page.addView(records)
+        var loadList: () -> Unit = {}
 
         fun renderList(json: JSONObject) {
             records.removeAllViews()
@@ -3844,7 +3845,7 @@ class MainActivity : Activity() {
                     onFailure = { e -> status.text = e.message ?: "इलाके लोड नहीं हुए।" })
             }
         }
-        var loadList: () -> Unit = { loadListImpl() }
+        loadList = { loadListImpl() }
 
         val add = Button(this).apply {
             text = "इलाका लंबित सूची में जोड़ें"
