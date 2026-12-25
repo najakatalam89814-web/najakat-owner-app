@@ -44,6 +44,39 @@ const bookingSchema = z.object({
   paymentMethod: z.enum([PAYMENT_METHODS.CASH, PAYMENT_METHODS.UPI]),
 }).strict();
 
+router.get(
+  "/serviceable-localities",
+  requireAuth,
+  allowRoles(USER_ROLES.CUSTOMER, USER_ROLES.SELLER),
+  (req, res) => {
+    const filters = z.object({
+      block: areaSchema.optional(),
+      locality: z.string().trim().min(2).max(120).optional(),
+    }).strict().safeParse(req.query);
+    if (!filters.success) {
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({
+        success: false,
+        message: "प्रखंड या इलाके की जानकारी सही नहीं है।",
+      });
+    }
+    const conditions = ["status = 'ACTIVE'"];
+    const values = [];
+    if (filters.data.block) {
+      conditions.push("block_name = ?");
+      values.push(filters.data.block.replace(/_/g, " ").replace(/\\b\\w/g, (letter) => letter.toUpperCase()));
+    }
+    if (filters.data.locality) {
+      conditions.push("locality_name = ? COLLATE NOCASE");
+      values.push(filters.data.locality);
+    }
+    const localities = db.prepare(`SELECT locality_name AS localityName, block_name AS blockName,
+      post_office_name AS postOfficeName, pincode
+      FROM serviceable_localities WHERE ${conditions.join(" AND ")}
+      ORDER BY locality_name COLLATE NOCASE, post_office_name COLLATE NOCASE LIMIT 500`).all(...values);
+    return res.status(HTTP_STATUS.OK).json({ success: true, localities });
+  },
+);
+
 router.post(
   "/",
   requireAuth,
