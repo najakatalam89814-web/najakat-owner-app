@@ -27,6 +27,7 @@ const listSchema = z.object({
 const updateCaseSchema = z.object({
   status: z.enum(statuses),
   ownerNote: z.string().trim().max(1000).optional(),
+  customerMessage: z.string().trim().min(4).max(500).optional(),
 }).strict();
 
 function publicCase(row, includeOwnerNote = false) {
@@ -36,6 +37,7 @@ function publicCase(row, includeOwnerNote = false) {
     category: row.category,
     title: row.title,
     description: row.description,
+    customerMessage: row.customer_message || null,
     status: row.status,
     trackingId: row.tracking_id || null,
     createdAt: row.created_at,
@@ -47,7 +49,7 @@ function publicCase(row, includeOwnerNote = false) {
 
 const selectCases = `
   SELECT c.id, c.case_number, c.category, c.title, c.description, c.status,
-         c.owner_note, c.created_at, c.updated_at, p.tracking_id
+         c.owner_note, c.customer_message, c.created_at, c.updated_at, p.tracking_id
   FROM support_cases c
   LEFT JOIN parcels p ON p.id = c.parcel_id
 `;
@@ -176,6 +178,7 @@ router.patch(
         UPDATE support_cases
         SET status = ?,
             owner_note = CASE WHEN ? THEN ? ELSE owner_note END,
+            customer_message = CASE WHEN ? THEN ? ELSE customer_message END,
             reviewed_by = ?, reviewed_at = datetime('now'),
             updated_at = datetime('now')
         WHERE id = ?
@@ -183,6 +186,8 @@ router.patch(
         parsed.data.status,
         parsed.data.ownerNote !== undefined ? 1 : 0,
         parsed.data.ownerNote ?? null,
+        parsed.data.customerMessage !== undefined ? 1 : 0,
+        parsed.data.customerMessage ?? null,
         req.auth.userId,
         id.data,
       );
