@@ -18,7 +18,6 @@ const allowedCategories = [
   "ELECTRONICS_ACCESSORIES",
   "HARDWARE_UTENSILS",
 ];
-const SERVICE_AREAS = ["KASBA", "AMOUR", "JALALGARH", "PURNIA"];
 const phoneSchema = z.string().regex(/^[6-9]\d{9}$/);
 const SERVICE_AREAS = ["PURNIA_EAST", "KASBA", "AMOUR", "BAISA", "BAISI", "BANMANKHI", "BARHARA_KOTHI", "BHAWANIPUR", "DAGARUA", "DHAMDAHA", "JALALGARH", "KRITYANAND_NAGAR", "RUPAULI", "SRINAGAR"];
 const areaSchema = z.enum(SERVICE_AREAS);
