@@ -15,6 +15,21 @@ const { db, initializeDatabase, closeDatabase } = await import("../src/config/da
 const { default: app } = await import("../src/server.js");
 initializeDatabase();
 
+const coverageOwnerId = Number(db.prepare(
+  "INSERT INTO users (full_name, phone, role) VALUES ('Coverage Test Owner', '9000000090', 'OWNER')",
+).run().lastInsertRowid);
+for (const [block, pin, locality] of [
+  ["KASBA", "854330", "Kasba"],
+  ["AMOUR", "854315", "Amour"],
+]) {
+  db.prepare(`INSERT INTO serviceable_localities
+    (locality_name, block_name, post_office_name, pincode, verification_source, verified_at,
+     status, approved_by, approved_at, created_by)
+    VALUES (?, ?, ?, ?, 'Official test fixture', datetime('now'), 'ACTIVE', ?, datetime('now'), ?)`)
+    .run(locality, block, locality + " S.O", pin, coverageOwnerId, coverageOwnerId);
+}
+
+
 const server = app.listen(0);
 await new Promise((resolve) => server.once("listening", resolve));
 const baseUrl = `http://127.0.0.1:${server.address().port}`;
@@ -160,7 +175,7 @@ test("booking rejects unsupported parcel categories, areas, and malformed PIN co
 
   const invalidBookings = [
     { ...validBooking, itemCategory: "MILK" },
-    { ...validBooking, pickupArea: "BAISI" },
+    { ...validBooking, pickupArea: "OUTSIDE_DISTRICT" },
     { ...validBooking, pickupPincode: "85433A" },
     { ...validBooking, deliveryPincode: "85431" },
   ];
