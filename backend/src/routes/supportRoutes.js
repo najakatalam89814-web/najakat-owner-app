@@ -165,7 +165,7 @@ router.patch(
       });
     }
 
-    const existing = db.prepare("SELECT id, case_number FROM support_cases WHERE id = ?").get(id.data);
+    const existing = db.prepare("SELECT id, case_number, status FROM support_cases WHERE id = ?").get(id.data);
     if (!existing) {
       return res.status(HTTP_STATUS.NOT_FOUND).json({
         success: false,
