@@ -85,11 +85,29 @@ test("Seller pickup address changes require Owner re-approval and are audited", 
   assert.equal(reactivatedLogin.status, 200);
   const reactivatedSeller = await reactivatedLogin.json();
   const purniaArea = await patch("/api/v1/seller/profile/pickup-address", reactivatedSeller.accessToken, {
-    pickupAddress: "Shop 4, Purnia Market, Bihar", serviceArea: "Purnia",
+    pickupAddress: "Shop 4, Purnia East Market, Bihar", serviceArea: "Purnia East, Purnia",
   });
   assert.equal(purniaArea.status, 200);
   assert.equal((await purniaArea.json()).approvalStatus, "PENDING");
   assert.equal((await login("9110000201", "SellerAddress123")).status, 401);
+
+  const launchBlocks = [
+    "Purnia East, Purnia", "Kasba, Purnia", "Amour, Purnia", "Baisa, Purnia",
+    "Baisi, Purnia", "Banmankhi, Purnia", "Barhara Kothi, Purnia",
+    "Bhawanipur, Purnia", "Dagarua, Purnia", "Dhamdaha, Purnia",
+    "Jalalgarh, Purnia", "Krityanand Nagar, Purnia", "Rupauli, Purnia", "Srinagar, Purnia",
+  ];
+  for (const serviceArea of launchBlocks) {
+    const response = await patch("/api/v1/seller/profile/pickup-address", reactivatedSeller.accessToken, {
+      pickupAddress: "Shop 4, Purnia East Market, Bihar", serviceArea,
+    });
+    assert.equal(response.status, 200, `expected supported launch block: ${serviceArea}`);
+    assert.equal((await response.json()).approvalStatus, "PENDING");
+  }
+  assert.equal(
+    db.prepare("SELECT service_area FROM seller_profiles WHERE user_id = ?").get(registered.userId).service_area,
+    "Srinagar, Purnia",
+  );
 });
 
 test.after(async () => {
