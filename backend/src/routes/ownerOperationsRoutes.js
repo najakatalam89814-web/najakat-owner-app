@@ -7,6 +7,16 @@ import { allowRoles, requireAuth } from "../middleware/auth.js";
 
 const router = Router();
 
+const LAUNCH_BLOCKS = new Map([
+  "purnia east", "kasba", "amour", "baisa", "baisi", "banmankhi",
+  "barhara kothi", "bhawanipur", "dagarua", "dhamdaha", "jalalgarh",
+  "krityanand nagar", "rupauli", "srinagar",
+].map((name) => [name, name.replace(/\\b\\w/g, (letter) => letter.toUpperCase())]));
+
+function normalizeBlockName(value) {
+  return value.trim().toLowerCase().replace(/[_-]+/g, " ").replace(/\\s+/g, " ");
+}
+
 const partnerFilters = z.object({
   serviceArea: z.string().trim().min(1).max(120).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),
@@ -25,7 +35,7 @@ router.get("/serviceable-localities", requireAuth, allowRoles(USER_ROLES.OWNER),
 router.post("/serviceable-localities", requireAuth, allowRoles(USER_ROLES.OWNER), (req, res) => {
   const parsed = z.object({
     localityName: z.string().trim().min(2).max(120),
-    blockName: z.string().trim().min(2).max(80),
+    blockName: z.string().trim().min(2).max(80).transform(normalizeBlockName).refine((name) => LAUNCH_BLOCKS.has(name), { message: "यह प्रखंड NAJAKAT EXPRESS के पूर्णिया लॉन्च क्षेत्र में शामिल नहीं है।" }).transform((name) => LAUNCH_BLOCKS.get(name)),
     postOfficeName: z.string().trim().min(2).max(120),
     pincode: z.string().regex(/^[0-9]{6}$/),
   }).strict().safeParse(req.body);
