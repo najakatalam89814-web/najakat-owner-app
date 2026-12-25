@@ -64,7 +64,7 @@ const validBooking = {
   receiverName: "Receiver Person",
   receiverPhone: "9410000005",
   deliveryAddress: "House 8, Purnia Main Road, Near Bus Stand",
-  deliveryArea: "PURNIA",
+  deliveryArea: "PURNIA_EAST",
   deliveryPincode: "854301",
   itemCategory: "STATIONERY",
   itemDescription: "Packed notebooks and office stationery",
