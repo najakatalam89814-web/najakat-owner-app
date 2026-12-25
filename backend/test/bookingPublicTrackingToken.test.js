@@ -63,6 +63,20 @@ test("parcel booking returns a one-time secure token and persists only its hash"
   assert.equal(response.status, 201);
   const body = await response.json();
   assert.equal(body.success, true);
+  assert.equal(body.status, "QUOTE_PENDING");
+  assert.equal(body.quotedAmountPaise, 0);
+  assert.equal(body.paymentStatus, "PENDING");
+  const parcelBeforeQuote = db.prepare(
+    "SELECT status, quoted_amount_paise, final_amount_paise, payment_status FROM parcels WHERE tracking_id = ?",
+  ).get(body.trackingId);
+  assert.equal(parcelBeforeQuote.status, "QUOTE_PENDING");
+  assert.equal(parcelBeforeQuote.quoted_amount_paise, 0);
+  assert.equal(parcelBeforeQuote.final_amount_paise, null);
+  assert.equal(parcelBeforeQuote.payment_status, "PENDING");
+  const paymentCount = db.prepare(
+    "SELECT COUNT(*) AS count FROM payments WHERE parcel_id = (SELECT id FROM parcels WHERE tracking_id = ?)",
+  ).get(body.trackingId).count;
+  assert.equal(paymentCount, 0);
   assert.match(body.trackingId, /^NRK-\d{4}-\d{6}$/);
   assert.match(body.publicTrackingToken, /^[A-Za-z0-9_-]{43}$/);
 
