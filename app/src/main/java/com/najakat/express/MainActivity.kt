@@ -2626,6 +2626,66 @@ class MainActivity : Activity() {
             backgroundTintList = android.content.res.ColorStateList.valueOf(gold)
         }
         page.addView(refresh, itemParams())
+        val scanParcelButton = Button(this).apply {
+            text = "QR / Barcode से पार्सल खोजें"
+            setTextColor(white)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
+            setOnClickListener {
+                if (accessToken.isNullOrBlank()) {
+                    showMessage("पहले Delivery Partner लॉगिन करें।")
+                    return@setOnClickListener
+                }
+                val options = GmsBarcodeScannerOptions.Builder()
+                    .setBarcodeFormats(
+                        Barcode.FORMAT_QR_CODE,
+                        Barcode.FORMAT_CODE_128,
+                        Barcode.FORMAT_CODE_39,
+                        Barcode.FORMAT_EAN_13,
+                        Barcode.FORMAT_EAN_8,
+                        Barcode.FORMAT_UPC_A,
+                        Barcode.FORMAT_UPC_E
+                    )
+                    .enableAutoZoom()
+                    .build()
+                GmsBarcodeScanning.getClient(this@MainActivity, options)
+                    .startScan()
+                    .addOnSuccessListener { barcode ->
+                        val trackingId = barcode.rawValue?.trim()?.uppercase().orEmpty()
+                        if (!trackingId.matches(Regex("^NRK-\\d{4}-\\d{6}$"))) {
+                            showMessage("स्कैन में मान्य NAJAKAT EXPRESS Tracking ID नहीं मिली।")
+                            return@addOnSuccessListener
+                        }
+                        scanParcelButton.isEnabled = false
+                        ApiClient.request("parcels/$trackingId", accessToken = accessToken) { result ->
+                            scanParcelButton.isEnabled = true
+                            result.fold(
+                                onSuccess = { response ->
+                                    val parcel = response.optJSONObject("parcel")
+                                    if (parcel == null || parcel.optString("tracking_id") != trackingId) {
+                                        showMessage("यह पार्सल आपके Delivery Partner खाते के लिए उपलब्ध नहीं है।")
+                                    } else {
+                                        val current = parcel.optString("status")
+                                        AlertDialog.Builder(this@MainActivity)
+                                            .setTitle("पार्सल स्कैन सफल")
+                                            .setMessage("Tracking ID: $trackingId\\nमौजूदा स्थिति: $current\\n\\nअगली कार्रवाई इसी पार्सल की स्थिति के अनुसार नीचे सूची में उपलब्ध होगी।")
+                                            .setPositiveButton("सूची Refresh करें") { _, _ -> loadTasks() }
+                                            .setNegativeButton("बंद करें", null)
+                                            .show()
+                                    }
+                                },
+                                onFailure = { error ->
+                                    showMessage(error.message ?: "यह पार्सल आपके खाते में नहीं मिला।")
+                                }
+                            )
+                        }
+                    }
+                    .addOnCanceledListener { }
+                    .addOnFailureListener { error ->
+                        showMessage(error.message ?: "QR / Barcode स्कैनर शुरू नहीं हो सका।")
+                    }
+            }
+        }
+        page.addView(scanParcelButton, itemParams())
         setContentView(scroll)
 
         fun loadTasks() {
@@ -2633,7 +2693,7 @@ class MainActivity : Activity() {
             statusView.text = "आपके पार्सल लोड हो रहे हैं..."
             ApiClient.request("parcels?limit=100&page=1", accessToken = accessToken) { result ->
                 refresh.isEnabled = true
-                page.removeViews(4, (page.childCount - 4).coerceAtLeast(0))
+                page.removeViews(5, (page.childCount - 5).coerceAtLeast(0))
                 result.fold(
                     onSuccess = { response ->
                         val parcels = response.optJSONArray("parcels")
