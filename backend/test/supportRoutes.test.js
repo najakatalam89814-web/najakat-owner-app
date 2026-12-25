@@ -222,6 +222,37 @@ test("support case listing paginates records and returns accurate totals", async
 });
 
 
+test("closed support cases cannot be reopened or moved to another status", async () => {
+  const create = await fetch(`${baseUrl}/api/v1/support`, {
+    method: "POST",
+    headers: { ...auth(customerId, "CUSTOMER"), "Content-Type": "application/json" },
+    body: JSON.stringify({
+      category: "OTHER",
+      title: "Close terminal case",
+      description: "This request is used to verify closed status protection.",
+    }),
+  });
+  const created = await create.json();
+  assert.equal(create.status, 201);
+
+  const close = await fetch(`${baseUrl}/api/v1/support/${created.supportCase.id}`, {
+    method: "PATCH",
+    headers: { ...auth(ownerId, "OWNER"), "Content-Type": "application/json" },
+    body: JSON.stringify({ status: "CLOSED" }),
+  });
+  assert.equal(close.status, 200);
+
+  const reopen = await fetch(`${baseUrl}/api/v1/support/${created.supportCase.id}`, {
+    method: "PATCH",
+    headers: { ...auth(ownerId, "OWNER"), "Content-Type": "application/json" },
+    body: JSON.stringify({ status: "OPEN" }),
+  });
+  assert.equal(reopen.status, 409);
+
+  const stillClosed = db.prepare("SELECT status FROM support_cases WHERE id = ?").get(created.supportCase.id);
+  assert.equal(stillClosed.status, "CLOSED");
+});
+
 test("support case creation rolls back when its audit record cannot be written", async () => {
   const before = db.prepare("SELECT COUNT(*) AS count FROM support_cases").get().count;
   db.exec(`
