@@ -176,6 +176,11 @@ class MainActivity : Activity() {
                     "यहाँ बेस चार्ज, दूरी, वजन, हैंडलिंग, पैकिंग और कमीशन की दरें Owner तय करेगा। AI की सुझाई कीमत और Owner की कीमत अलग दर्ज होंगी। अंतिम मंजूरी के बाद ही ग्राहक को कीमत दिखाई जाएगी। यह स्क्रीन HTTPS Backend से दरें लोड और सुरक्षित करती है। Backend सर्वर सेट न होने पर सुविधा उपलब्ध नहीं होगी।"
                 ),
                 MenuItem(
+                    "Serviceable Localities",
+                    "गाँव, मोहल्ला, प्रखंड, पोस्ट ऑफिस और PIN का सत्यापन।",
+                    "नया इलाका पहले लंबित रहेगा। सत्यापन स्रोत और तारीख दर्ज करने के बाद ही बुकिंग के लिए सक्रिय होगा।"
+                ),
+                MenuItem(
                     "Owner Activity Log",
                     "Owner द्वारा की गई कार्रवाइयों का सुरक्षित रिकॉर्ड।",
                     "लॉगिन, मंजूरी, भुगतान, पार्सल और अन्य दर्ज प्रशासनिक गतिविधियों का रिकॉर्ड देखें।"
@@ -510,6 +515,10 @@ class MainActivity : Activity() {
         }
         if (BuildConfig.APP_ROLE == "owner" && item.title == "Owner AI Manager") {
             showOwnerAiManagerUnavailableScreen()
+            return
+        }
+        if (BuildConfig.APP_ROLE == "owner" && item.title == "Serviceable Localities") {
+            showOwnerServiceableLocalitiesScreen()
             return
         }
         if (BuildConfig.APP_ROLE == "owner" && item.title == "Owner Activity Log") {
@@ -3706,6 +3715,187 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun showOwnerServiceableLocalitiesScreen() {
+        if (BuildConfig.APP_ROLE != "owner") {
+            showHome()
+            return
+        }
+        val scroll = ScrollView(this).apply { setBackgroundColor(backgroundColor); isFillViewport = true }
+        val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(22), dp(20), dp(30)) }
+        scroll.addView(page)
+        addHeader(page, "Serviceable Localities")
+        page.addView(makeText(
+            "पूर्णिया के 14 लॉन्च प्रखंडों में गाँव/मोहल्ला और पोस्ट ऑफिस दर्ज करें। नया रिकॉर्ड पहले PENDING VERIFICATION रहेगा। सही सरकारी/विश्वसनीय स्रोत जाँचने के बाद ही उसे ACTIVE करें।",
+            14, muted, false
+        ).apply { setPadding(0, dp(10), 0, dp(14)) })
+
+        fun field(label: String, hint: String, numeric: Boolean = false): EditText {
+            page.addView(makeText(label, 14, navy, true).apply { setPadding(0, dp(8), 0, dp(4)) })
+            return EditText(this).apply {
+                this.hint = hint
+                inputType = if (numeric) InputType.TYPE_CLASS_NUMBER else InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+                setPadding(dp(12), dp(10), dp(12), dp(10))
+                background = rounded(white, 9)
+                page.addView(this, itemParams())
+            }
+        }
+
+        val locality = field("गाँव / मोहल्ला / Locality", "जैसे: अमौर बाजार")
+        page.addView(makeText("प्रखंड / Block", 14, navy, true).apply { setPadding(0, dp(10), 0, dp(4)) })
+        val blockNames = listOf(
+            "Purnia East", "Kasba", "Amour", "Baisa", "Baisi", "Banmankhi",
+            "Barhara Kothi", "Bhawanipur", "Dagarua", "Dhamdaha", "Jalalgarh",
+            "Krityanand Nagar", "Rupauli", "Srinagar"
+        )
+        val block = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, blockNames)
+            background = rounded(white, 9)
+        }
+        page.addView(block, itemParams())
+        val postOffice = field("Post Office", "जैसे: Amour S.O")
+        val pin = field("6 अंकों का PIN Code", "जैसे: 854315", true).apply {
+            filters = arrayOf(InputFilter.LengthFilter(6))
+        }
+        val status = makeText("इलाके की सूची लोड हो रही है...", 14, muted, false).apply {
+            setPadding(0, dp(12), 0, dp(8))
+        }
+        page.addView(status)
+        val records = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        page.addView(records)
+
+        fun renderList(json: JSONObject) {
+            records.removeAllViews()
+            val items = json.optJSONArray("localities")
+            if (items == null || items.length() == 0) {
+                records.addView(makeText("अभी कोई इलाका दर्ज नहीं है।", 14, muted, false))
+                return
+            }
+            for (i in 0 until items.length()) {
+                val item = items.optJSONObject(i) ?: continue
+                val id = item.optInt("id")
+                val currentStatus = item.optString("status")
+                val card = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(12), dp(12), dp(12), dp(12))
+                    background = rounded(white, 10)
+                }
+                card.addView(makeText(
+                    "${item.optString("localityName")} • ${item.optString("blockName")}\nPost Office: ${item.optString("postOfficeName")} • PIN: ${item.optString("pincode")}\nस्थिति: $currentStatus",
+                    14, navy, true
+                ))
+                if (currentStatus != "ACTIVE") {
+                    val source = EditText(this).apply {
+                        hint = "सत्यापन स्रोत (जैसे India Post / सरकारी रिकॉर्ड)"
+                        setPadding(dp(10), dp(8), dp(10), dp(8))
+                        background = rounded(backgroundColor, 8)
+                    }
+                    card.addView(source, itemParams())
+                    val activate = Button(this).apply {
+                        text = "सत्यापन दर्ज करके ACTIVE करें"
+                        isAllCaps = false
+                        setOnClickListener {
+                            val sourceText = source.text.toString().trim()
+                            if (sourceText.length < 5) {
+                                showMessage("पहले सत्यापन का सही स्रोत लिखें।")
+                                return@setOnClickListener
+                            }
+                            isEnabled = false
+                            val verifiedAt = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSXXX", Locale.US).format(java.util.Date())
+                            val body = JSONObject().put("status", "ACTIVE")
+                                .put("verificationSource", sourceText).put("verifiedAt", verifiedAt)
+                            ApiClient.request("owner/serviceable-localities/$id/status", method = "PATCH", accessToken = accessToken, body = body) { result ->
+                                isEnabled = true
+                                result.fold(
+                                    onSuccess = { status.text = "इलाका सक्रिय हुआ।"; loadList() },
+                                    onFailure = { e -> showMessage(e.message ?: "स्थिति नहीं बदली।") }
+                                )
+                            }
+                        }
+                    }
+                    card.addView(activate, itemParams())
+                } else {
+                    val pause = Button(this).apply {
+                        text = "इलाका अस्थायी रूप से बंद करें"
+                        isAllCaps = false
+                        setOnClickListener {
+                            AlertDialog.Builder(this@MainActivity)
+                                .setTitle("इलाका बंद करें?")
+                                .setMessage("इस इलाके में नई बुकिंग रोक दी जाएगी।")
+                                .setNegativeButton("नहीं", null)
+                                .setPositiveButton("हाँ") { _, _ ->
+                                    ApiClient.request("owner/serviceable-localities/$id/status", method = "PATCH",
+                                        accessToken = accessToken, body = JSONObject().put("status", "PAUSED")) { result ->
+                                        result.fold(onSuccess = { status.text = "इलाका बंद किया गया।"; loadList() },
+                                            onFailure = { e -> showMessage(e.message ?: "स्थिति नहीं बदली।") })
+                                    }
+                                }.show()
+                        }
+                    }
+                    card.addView(pause, itemParams())
+                }
+                records.addView(card, itemParams())
+            }
+        }
+
+        fun loadListImpl() {
+            status.text = "इलाके लोड हो रहे हैं..."
+            ApiClient.request("owner/serviceable-localities", accessToken = accessToken) { result ->
+                result.fold(onSuccess = { renderList(it); status.text = "इलाके अपडेट हो गए।" },
+                    onFailure = { e -> status.text = e.message ?: "इलाके लोड नहीं हुए।" })
+            }
+        }
+        var loadList: () -> Unit = { loadListImpl() }
+
+        val add = Button(this).apply {
+            text = "इलाका लंबित सूची में जोड़ें"
+            isAllCaps = false
+            setTextColor(white)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
+            setOnClickListener {
+                val name = locality.text.toString().trim()
+                val office = postOffice.text.toString().trim()
+                val code = pin.text.toString().trim()
+                if (name.length < 2 || office.length < 2 || !code.matches(Regex("^[0-9]{6}$"))) {
+                    status.text = "गाँव/मोहल्ला, पोस्ट ऑफिस और सही 6 अंकों का PIN भरें।"
+                    return@setOnClickListener
+                }
+                isEnabled = false
+                val body = JSONObject().put("localityName", name)
+                    .put("blockName", blockNames[block.selectedItemPosition])
+                    .put("postOfficeName", office).put("pincode", code)
+                ApiClient.request("owner/serviceable-localities", method = "POST", accessToken = accessToken, body = body) { result ->
+                    isEnabled = true
+                    result.fold(
+                        onSuccess = {
+                            locality.text.clear(); postOffice.text.clear(); pin.text.clear()
+                            status.text = "इलाका PENDING VERIFICATION में जोड़ा गया।"
+                            loadList()
+                        },
+                        onFailure = { e -> status.text = e.message ?: "इलाका दर्ज नहीं हुआ।" }
+                    )
+                }
+            }
+        }
+        page.addView(add, itemParams())
+        val refresh = Button(this).apply {
+            text = "सूची Refresh करें"
+            setOnClickListener { loadList() }
+        }
+        page.addView(refresh, itemParams())
+        val back = Button(this).apply {
+            text = "Owner Control Center पर वापस जाएँ"
+            setOnClickListener { showOwnerControlCenterScreen() }
+        }
+        page.addView(back, itemParams())
+        setContentView(scroll)
+        if (accessToken.isNullOrBlank() || !ApiClient.isConfigured()) {
+            status.text = "Owner लॉगिन और HTTPS Backend जरूरी है।"
+            add.isEnabled = false
+            return
+        }
+        loadList()
+    }
+
     /**
      * Owner-only navigation hub. Every shortcut opens an existing authenticated screen;
      * this page performs no financial or operational action by itself.
@@ -3744,6 +3934,7 @@ class MainActivity : Activity() {
             "Payment Register" to { showOwnerPaymentRegisterScreen() },
             "Refund Review" to { showOwnerRefundReviewScreen() },
             "Delivery OTP" to { showOwnerOtpScreen() },
+            "Serviceable Localities (इलाका रजिस्टर)" to { showOwnerServiceableLocalitiesScreen() },
             "Owner Activity Log" to { showOwnerActivityLogScreen() },
             "Customer और Staff Support" to { showSupportScreen() },
             "Pricing और Commission" to { showOwnerPricingScreen() }
