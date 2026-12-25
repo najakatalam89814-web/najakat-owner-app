@@ -59,11 +59,15 @@ const validBooking = {
   senderName: "Sender Person",
   senderPhone: "9410000004",
   pickupAddress: "Kasba Ward 1, Near Market",
+  pickupLocality: "Kasba",
+  pickupPostOffice: "Kasba S.O",
   pickupArea: "KASBA",
   pickupPincode: "854330",
   receiverName: "Receiver Person",
   receiverPhone: "9410000005",
   deliveryAddress: "House 8, Purnia Main Road, Near Bus Stand",
+  deliveryLocality: "Amour",
+  deliveryPostOffice: "Amour S.O",
   deliveryArea: "PURNIA_EAST",
   deliveryPincode: "854301",
   itemCategory: "STATIONERY",
@@ -93,9 +97,13 @@ test("Customer booking creates a quote-pending parcel without collecting or reco
   assert.equal(body.paymentStatus, "PENDING");
 
   const parcel = db.prepare(
-    "SELECT id, quoted_amount_paise, payment_status, status, public_tracking_token_hash FROM parcels WHERE tracking_id = ?",
+    "SELECT id, quoted_amount_paise, payment_status, status, public_tracking_token_hash, pickup_locality, pickup_post_office, delivery_locality, delivery_post_office FROM parcels WHERE tracking_id = ?",
   ).get(body.trackingId);
   assert.equal(parcel.quoted_amount_paise, 0);
+  assert.equal(parcel.pickup_locality, "Kasba");
+  assert.equal(parcel.pickup_post_office, "Kasba S.O");
+  assert.equal(parcel.delivery_locality, "Amour");
+  assert.equal(parcel.delivery_post_office, "Amour S.O");
   assert.equal(parcel.payment_status, "PENDING");
   assert.equal(parcel.status, "QUOTE_PENDING");
   assert.equal(
@@ -130,6 +138,20 @@ test("Booking rejects invalid PIN, unsupported service area and restricted parce
     itemCategory: "FRESH_VEGETABLES",
   });
   assert.equal(restrictedCategory.status, 400);
+});
+
+test("Booking rejects a locality or post office that does not exactly match verified coverage", async () => {
+  const wrongPostOffice = await requestBooking(customerId, "CUSTOMER", {
+    ...validBooking,
+    pickupPostOffice: "Different S.O",
+  });
+  assert.equal(wrongPostOffice.status, 422);
+
+  const wrongLocality = await requestBooking(customerId, "CUSTOMER", {
+    ...validBooking,
+    deliveryLocality: "Unverified Village",
+  });
+  assert.equal(wrongLocality.status, 422);
 });
 
 test("Booking requires authentication and Customer or Seller role", async () => {
