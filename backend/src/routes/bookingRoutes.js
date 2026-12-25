@@ -127,10 +127,20 @@ router.post(
         "SELECT pickup_address, service_area, approval_status FROM seller_profiles WHERE user_id = ?",
       ).get(bookingUser.id);
       const approvedArea = {
-        KASBA: "Kasba, Purnia",
-        AMOUR: "Amour, Purnia",
-        JALALGARH: "Jalalgarh, Purnia",
-        PURNIA: "Purnia",
+  PURNIA_EAST: "Purnia East, Purnia",
+  KASBA: "Kasba, Purnia",
+  AMOUR: "Amour, Purnia",
+  BAISA: "Baisa, Purnia",
+  BAISI: "Baisi, Purnia",
+  BANMANKHI: "Banmankhi, Purnia",
+  BARHARA_KOTHI: "Barhara Kothi, Purnia",
+  BHAWANIPUR: "Bhawanipur, Purnia",
+  DAGARUA: "Dagarua, Purnia",
+  DHAMDAHA: "Dhamdaha, Purnia",
+  JALALGARH: "Jalalgarh, Purnia",
+  KRITYANAND_NAGAR: "Krityanand Nagar, Purnia",
+  RUPAULI: "Rupauli, Purnia",
+  SRINAGAR: "Srinagar, Purnia",
       }[parsed.data.pickupArea];
       const normalizeAddress = (value) => value.trim().replace(/\s+/g, " ").toLocaleLowerCase("en-IN");
       if (
