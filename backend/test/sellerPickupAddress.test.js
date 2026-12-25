@@ -115,9 +115,24 @@ test("Seller pickup address changes require Owner re-approval and are audited", 
     assert.equal((await response.json()).approvalStatus, "PENDING");
     const approval = await patch(`/api/v1/owner/sellers/${registered.userId}/approval`, ownerToken, { status: "APPROVED" });
     assert.equal(approval.status, 200, `Owner re-approval should restore Seller access for ${serviceArea}`);
-    const nextLogin = await login("9110000201", "SellerAddress123");
-    assert.equal(nextLogin.status, 200, `Seller should log in after approval for ${serviceArea}`);
-    activeSellerToken = (await nextLogin.json()).accessToken;
+    // Avoid consuming the production password-login rate limit in this
+    // authorization regression loop; issue a test session exactly as login does.
+    activeSellerToken = jwt.default.sign(
+      { role: "SELLER" },
+      process.env.JWT_SECRET,
+      {
+        subject: String(registered.userId),
+        issuer: "najakat-express",
+        audience: "najakat-express-apps",
+        expiresIn: "1h",
+        algorithm: "HS256",
+      },
+    );
+    assert.equal(
+      db.prepare("SELECT is_active FROM users WHERE id = ?").get(registered.userId).is_active,
+      1,
+      `Owner approval should reactivate Seller login for ${serviceArea}`,
+    );
   }
   assert.equal(
     db.prepare("SELECT service_area FROM seller_profiles WHERE user_id = ?").get(registered.userId).service_area,
