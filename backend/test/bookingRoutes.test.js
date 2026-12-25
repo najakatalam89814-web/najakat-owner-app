@@ -24,6 +24,18 @@ function addUser(name, phone, role) {
 const customerId = addUser("Booking Customer", "9410000001", "CUSTOMER");
 const ownerId = addUser("Booking Owner", "9410000002", "OWNER");
 const sellerId = addUser("Booking Seller", "9410000003", "SELLER");
+
+for (const [block, pin, locality] of [
+  ["KASBA", "854330", "Kasba"],
+  ["PURNIA_EAST", "854301", "Purnia"],
+]) {
+  db.prepare(`INSERT INTO serviceable_localities
+    (locality_name, block_name, post_office_name, pincode, verification_source, verified_at,
+     status, approved_by, approved_at, created_by)
+    VALUES (?, ?, ?, ?, 'Official test fixture', datetime('now'), 'ACTIVE', ?, datetime('now'), ?)`)
+    .run(locality, block, locality + " S.O", pin, ownerId, ownerId);
+}
+
 db.prepare(
   "INSERT INTO seller_profiles (user_id, business_name, pickup_address, service_area, approval_status) VALUES (?, 'Booking Store', 'Kasba Ward 1, Near Market', 'Kasba, Purnia', 'APPROVED')",
 ).run(sellerId);
@@ -109,7 +121,7 @@ test("Booking rejects invalid PIN, unsupported service area and restricted parce
 
   const unsupportedArea = await requestBooking(customerId, "CUSTOMER", {
     ...validBooking,
-    deliveryArea: "BAISI",
+    deliveryArea: "OUTSIDE_DISTRICT",
   });
   assert.equal(unsupportedArea.status, 400);
 
