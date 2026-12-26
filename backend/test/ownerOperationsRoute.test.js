@@ -535,3 +535,57 @@ test("quote confirmation endpoint remains owner-only", async () => {
   });
   assert.equal(denied.status, 403);
 });
+
+
+test("Owner expense records validate real calendar dates and create an audit trail", async () => {
+  const invalid = await fetch(`${baseUrl}/api/v1/owner/expenses`, {
+    method: "POST",
+    headers: { ...auth(), "Content-Type": "application/json" },
+    body: JSON.stringify({
+      category: "FUEL",
+      amountPaise: 12500,
+      description: "Test fuel expense",
+      paymentMethod: "CASH",
+      expenseDate: "2026-02-30",
+    }),
+  });
+  assert.equal(invalid.status, 400);
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM owner_expenses").get().count, 0);
+
+  const created = await fetch(`${baseUrl}/api/v1/owner/expenses`, {
+    method: "POST",
+    headers: { ...auth(), "Content-Type": "application/json" },
+    body: JSON.stringify({
+      category: "FUEL",
+      amountPaise: 12500,
+      description: "Test fuel expense",
+      paymentMethod: "CASH",
+      expenseDate: "2026-12-26",
+      receiptReference: "FUEL-TEST-001",
+    }),
+  });
+  const body = await created.json();
+  assert.equal(created.status, 201);
+  assert.equal(body.success, true);
+  assert.equal(body.expense.amountPaise, 12500);
+  const stored = db.prepare("SELECT category, amount_paise, expense_date, created_by FROM owner_expenses WHERE id = ?").get(body.expense.id);
+  assert.equal(stored.category, "FUEL");
+  assert.equal(stored.amount_paise, 12500);
+  assert.equal(stored.expense_date, "2026-12-26");
+  assert.equal(stored.created_by, ownerId);
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM audit_logs WHERE action = 'OWNER_EXPENSE_RECORDED' AND entity_id = ?").get(String(body.expense.id)).count, 1);
+
+  const denied = await fetch(`${baseUrl}/api/v1/owner/expenses`, {
+    method: "POST",
+    headers: { ...auth(customerId, "CUSTOMER"), "Content-Type": "application/json" },
+    body: JSON.stringify({
+      category: "FUEL",
+      amountPaise: 12500,
+      description: "Customer must not create Owner expense",
+      paymentMethod: "CASH",
+      expenseDate: "2026-12-26",
+    }),
+  });
+  assert.equal(denied.status, 403);
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM owner_expenses").get().count, 1);
+});
