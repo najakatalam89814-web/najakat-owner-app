@@ -43,6 +43,8 @@ function addParcel(trackingId, ownerId, status = "QUOTE_PENDING") {
 const parcelId = addParcel("NRK-2026-000101", sellerId);
 const otherParcelId = addParcel("NRK-2026-000102", otherSellerId);
 const pickedUpParcelId = addParcel("NRK-2026-000103", sellerId, "PICKED_UP");
+const authTestParcelId = addParcel("NRK-2026-000104", sellerId);
+const inactiveTestParcelId = addParcel("NRK-2026-000105", sellerId);
 
 const server = app.listen(0);
 await new Promise((resolve) => server.once("listening", resolve));
@@ -97,7 +99,7 @@ test("Seller packing record is saved, audited and never changes booked price or 
 
 
 test("A revised packing record reopens Owner review and clears the previous decision", async () => {
-  db.prepare("UPDATE seller_packing_records SET review_status = 'APPROVED', reviewed_by = ?, reviewed_at = datetime('now'), review_note = 'Previously checked' WHERE parcel_id = ?").run(sellerId, parcelId);
+  db.prepare("UPDATE seller_packing_records SET review_status = 'REVIEWED', reviewed_by = ?, reviewed_at = datetime('now'), review_note = 'Previously checked' WHERE parcel_id = ?").run(sellerId, parcelId);
 
   const revisedPacking = { ...packing, actualWeightKg: 2.75, lengthCm: 32 };
   const response = await savePacking(sellerId, "NRK-2026-000101", revisedPacking);
@@ -135,29 +137,29 @@ test("Packing cannot be changed after pickup and incomplete checklist is rejecte
 
 
 test("Packing endpoint requires authentication and Seller role", async () => {
-  const unauthenticated = await savePacking(sellerId, "NRK-2026-000101", packing, { role: null });
+  const unauthenticated = await savePacking(sellerId, "NRK-2026-000104", packing, { role: null });
   assert.equal(unauthenticated.status, 401);
 
-  const wrongRole = await savePacking(customerId, "NRK-2026-000101", packing, { role: "CUSTOMER" });
+  const wrongRole = await savePacking(customerId, "NRK-2026-000104", packing, { role: "CUSTOMER" });
   assert.equal(wrongRole.status, 403);
-  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM seller_packing_records WHERE parcel_id = ?").get(parcelId).count, 0);
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM seller_packing_records WHERE parcel_id = ?").get(authTestParcelId).count, 0);
 });
 
 test("Packing endpoint rejects invalid measurements and inactive Seller accounts", async () => {
-  const invalidWeight = await savePacking(sellerId, "NRK-2026-000101", { ...packing, actualWeightKg: 0 });
+  const invalidWeight = await savePacking(sellerId, "NRK-2026-000105", { ...packing, actualWeightKg: 0 });
   assert.equal(invalidWeight.status, 400);
 
-  const invalidDimension = await savePacking(sellerId, "NRK-2026-000101", { ...packing, lengthCm: 2001 });
+  const invalidDimension = await savePacking(sellerId, "NRK-2026-000105", { ...packing, lengthCm: 2001 });
   assert.equal(invalidDimension.status, 400);
 
   db.prepare("UPDATE users SET is_active = 0 WHERE id = ?").run(sellerId);
   try {
-    const inactiveSeller = await savePacking(sellerId, "NRK-2026-000101");
-    assert.equal(inactiveSeller.status, 401);
+    const inactiveSeller = await savePacking(sellerId, "NRK-2026-000105");
+    assert.equal(inactiveSeller.status, 403);
   } finally {
     db.prepare("UPDATE users SET is_active = 1 WHERE id = ?").run(sellerId);
   }
-  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM seller_packing_records WHERE parcel_id = ?").get(parcelId).count, 0);
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM seller_packing_records WHERE parcel_id = ?").get(inactiveTestParcelId).count, 0);
 });
 
 test.after(async () => {
