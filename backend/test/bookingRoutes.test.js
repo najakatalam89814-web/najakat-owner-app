@@ -163,11 +163,30 @@ test("Booking rejects invalid PIN, unsupported service area and restricted parce
   });
   assert.equal(unsupportedArea.status, 400);
 
-  const restrictedCategory = await requestBooking(customerId, "CUSTOMER", {
-    ...validBooking,
-    itemCategory: "FRESH_VEGETABLES",
-  });
-  assert.equal(restrictedCategory.status, 400);
+  const restrictedCategories = [
+    "FRESH_VEGETABLES",
+    "FRESH_PRODUCE",
+    "MILK_DAIRY",
+    "MEAT_FISH",
+    "EGGS",
+    "ICE_CREAM",
+    "COOKED_FOOD",
+  ];
+  for (const itemCategory of restrictedCategories) {
+    const restricted = await requestBooking(customerId, "CUSTOMER", {
+      ...validBooking,
+      itemCategory,
+    });
+    assert.equal(restricted.status, 400, `Restricted category must be rejected: ${itemCategory}`);
+  }
+
+  for (const paymentMethod of ["CARD", "WALLET", "CREDIT"]) {
+    const unsupportedPayment = await requestBooking(customerId, "CUSTOMER", {
+      ...validBooking,
+      paymentMethod,
+    });
+    assert.equal(unsupportedPayment.status, 400, `Unsupported payment must be rejected: ${paymentMethod}`);
+  }
 });
 
 test("Booking rejects a locality or post office that does not exactly match verified coverage", async () => {
