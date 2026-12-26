@@ -13,6 +13,9 @@ process.env.JWT_SECRET = "test-onboarding-secret-that-is-at-least-32-bytes";
 const { db, initializeDatabase, closeDatabase } = await import("../src/config/database.js");
 const { hashPassword } = await import("../src/services/passwordService.js");
 const { default: app } = await import("../src/server.js");
+// Trust forwarded client IPs only in this isolated test server so rate-limit tests
+// can model separate clients without weakening production proxy settings.
+app.set("trust proxy", true);
 initializeDatabase();
 
 const ownerPassword = await hashPassword("OwnerTestPassword123");
@@ -40,9 +43,11 @@ const ownerToken = jwt.sign({ role: "OWNER" }, process.env.JWT_SECRET, {
 });
 const ownerHeaders = { Authorization: `Bearer ${ownerToken}`, "Content-Type": "application/json" };
 
-async function post(path, body) {
+async function post(path, body, clientIp) {
+  const headers = { "Content-Type": "application/json" };
+  if (clientIp) headers["X-Forwarded-For"] = clientIp;
   return fetch(`${baseUrl}${path}`, {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+    method: "POST", headers, body: JSON.stringify(body),
   });
 }
 async function login(phone, password) {
@@ -291,7 +296,7 @@ test("all 14 Purnia service areas are accepted for Seller and Delivery registrat
       fullName: `Area Seller ${index}`, phone: sellerPhone, password: "SellerPass123",
       businessName: `Area Store ${index}`, pickupAddress: `Main Road, ${serviceArea}`,
       serviceArea,
-    });
+    }, `198.51.100.${index + 1}`);
     assert.equal(sellerResponse.status, 201, `Seller registration failed for ${serviceArea}`);
     const seller = await sellerResponse.json();
     assert.equal(
@@ -303,7 +308,7 @@ test("all 14 Purnia service areas are accepted for Seller and Delivery registrat
     const deliveryResponse = await post("/api/v1/auth/register-delivery", {
       fullName: `Area Delivery ${index}`, phone: deliveryPhone, password: "DeliveryPass123",
       vehicleType: "TWO_WHEELER", serviceArea,
-    });
+    }, `198.51.100.${index + 1}`);
     assert.equal(deliveryResponse.status, 201, `Delivery registration failed for ${serviceArea}`);
     const delivery = await deliveryResponse.json();
     assert.equal(
