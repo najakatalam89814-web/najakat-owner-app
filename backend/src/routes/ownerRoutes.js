@@ -935,7 +935,7 @@ router.patch(
     }
 
     const partner = db.prepare(`
-      SELECT u.id, u.full_name
+      SELECT u.id, u.full_name, d.service_area
       FROM users u
       INNER JOIN delivery_profiles d ON d.user_id = u.id
       WHERE u.id = ? AND u.role = 'DELIVERY' AND u.is_active = 1
@@ -947,6 +947,41 @@ router.patch(
         success: false,
         message: "Delivery partner is not active and Owner-approved.",
       });
+    }
+
+    // New bookings store a canonical block code. Match it against the partner's
+    // approved Purnia service area before assigning; legacy parcels without a
+    // pickup_area retain the existing Owner-controlled assignment behavior.
+    const pickupBlockNames = {
+      PURNIA_EAST: "Purnia East",
+      KASBA: "Kasba",
+      AMOUR: "Amour",
+      BAISA: "Baisa",
+      BAISI: "Baisi",
+      BANMANKHI: "Banmankhi",
+      BARHARA_KOTHI: "Barhara Kothi",
+      BHAWANIPUR: "Bhawanipur",
+      DAGARUA: "Dagarua",
+      DHAMDAHA: "Dhamdaha",
+      JALALGARH: "Jalalgarh",
+      KRITYANAND_NAGAR: "Krityanand Nagar",
+      RUPAULI: "Rupauli",
+      SRINAGAR: "Srinagar",
+    };
+    if (parcel.pickup_area) {
+      const expectedServiceArea = pickupBlockNames[parcel.pickup_area];
+      const partnerArea = String(partner.service_area || "").trim().toLowerCase();
+      const acceptedPartnerAreas = expectedServiceArea
+        ? [expectedServiceArea.toLowerCase(), `${expectedServiceArea}, purnia`.toLowerCase()]
+        : [];
+      if (!acceptedPartnerAreas.includes(partnerArea)) {
+        return res.status(HTTP_STATUS.CONFLICT).json({
+          success: false,
+          message: "Delivery Partner's approved service area does not match the parcel pickup block.",
+          pickupArea: parcel.pickup_area,
+          partnerServiceArea: partner.service_area,
+        });
+      }
     }
 
     const update = db.transaction(() => {
