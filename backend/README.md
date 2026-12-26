@@ -120,3 +120,18 @@ Authenticated users can submit a support case with `POST /api/v1/support` using 
 The list limit is 1–100 (default 25) and offset is a non-negative integer up to 1,000,000. Responses include `pagination.limit`, `offset`, `total` and `hasMore`. The optional `status` filter accepts `OPEN`, `IN_REVIEW`, `RESOLVED` or `CLOSED`. Only the Owner can update a case with `PATCH /api/v1/support/:caseId`; Owner notes are excluded from customer, Seller and Delivery responses. Case creation and Owner updates are audit logged.
 
 This is an in-app case workflow only. It does not provide a live helpline, WhatsApp/SMS/email notification, or staffed support service.
+
+## Delivery OTP SMS (MSG91, opt-in)
+
+Delivery OTP SMS is implemented behind a disabled-by-default provider switch. The default is `SMS_PROVIDER=none`, so no SMS request or charge can occur unless an Owner-authorized operator deliberately configures the provider secrets on the server.
+
+For India, use an MSG91 SMS Flow with an active, DLT-verified template and approved sender ID. Configure the exact approved template in MSG91 with `VAR1` for the six-digit OTP and `VAR2` for the validity text. The sender ID and DLT mapping are configured in the MSG91 panel; do not put the auth key in GitHub, an APK, or chat.
+
+Server-only environment variables:
+- `SMS_PROVIDER=msg91` (leave `none` until activation is explicitly approved)
+- `MSG91_AUTH_KEY` (private server secret)
+- `MSG91_TEMPLATE_ID` (approved active Flow/template ID)
+
+The API submits only the receiver's stored mobile number, OTP, and validity text. It records provider submission/failure in the Owner audit log without recording the OTP or auth key. A provider "success" means accepted for processing, not proof that the handset received the SMS. The Owner API response reports `smsStatus`; when SMS is not configured or fails, the Owner can still securely share the OTP manually. The OTP remains hashed in the database, expires after 10 minutes, locks after five wrong attempts, and is single-use.
+
+Before activation: complete MSG91 account KYC/billing review, obtain the company's applicable Indian DLT Principal Entity registration, map the approved sender ID and exact OTP template, verify the account's per-SMS price/limits, and get explicit Owner approval for a monthly spend cap. Do not enable until those checks are complete. SMS delivery is not active merely because this adapter exists.
