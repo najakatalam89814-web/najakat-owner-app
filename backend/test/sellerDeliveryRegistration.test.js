@@ -318,6 +318,88 @@ test("all 14 Purnia service areas are accepted for Seller and Delivery registrat
   }
 });
 
+
+test("Seller pickup address changes disable access until Owner re-approval for all 14 blocks", async () => {
+  const areas = [
+    "Purnia East, Purnia", "Kasba, Purnia", "Amour, Purnia", "Baisa, Purnia",
+    "Baisi, Purnia", "Banmankhi, Purnia", "Barhara Kothi, Purnia",
+    "Bhawanipur, Purnia", "Dagarua, Purnia", "Dhamdaha, Purnia",
+    "Jalalgarh, Purnia", "Krityanand Nagar, Purnia", "Rupauli, Purnia",
+    "Srinagar, Purnia",
+  ];
+  const registration = await post("/api/v1/auth/register-seller", {
+    fullName: "Pickup Address Test Seller", phone: "9110000599",
+    password: "SellerPass123", businessName: "Address Change Store",
+    pickupAddress: "Old Market Road, Kasba, Purnia, Bihar",
+    serviceArea: "Kasba, Purnia",
+  }, "198.51.100.90");
+  assert.equal(registration.status, 201);
+  const seller = await registration.json();
+
+  const approveSeller = async () => {
+    const response = await fetch(`${baseUrl}/api/v1/owner/sellers/${seller.userId}/approval`, {
+      method: "PATCH", headers: ownerHeaders,
+      body: JSON.stringify({ status: "APPROVED" }),
+    });
+    assert.equal(response.status, 200);
+  };
+  const sellerLogin = async () => {
+    const response = await login("9110000599", "SellerPass123");
+    assert.equal(response.status, 200);
+    const session = await response.json();
+    return { Authorization: `Bearer ${session.accessToken}`, "Content-Type": "application/json" };
+  };
+
+  await approveSeller();
+  let headers = await sellerLogin();
+
+  const unsupported = await fetch(`${baseUrl}/api/v1/seller/profile/pickup-address`, {
+    method: "PATCH", headers,
+    body: JSON.stringify({
+      pickupAddress: "New Market Road, Outside District",
+      serviceArea: "Outside District",
+    }),
+  });
+  assert.equal(unsupported.status, 400);
+  assert.equal(db.prepare("SELECT is_active FROM users WHERE id = ?").get(seller.userId).is_active, 1);
+  assert.equal(db.prepare("SELECT approval_status FROM seller_profiles WHERE user_id = ?").get(seller.userId).approval_status, "APPROVED");
+
+  for (const [index, serviceArea] of areas.entries()) {
+    const response = await fetch(`${baseUrl}/api/v1/seller/profile/pickup-address`, {
+      method: "PATCH", headers,
+      body: JSON.stringify({
+        pickupAddress: `Updated Shop Address ${index + 1}, ${serviceArea}, Bihar`,
+        serviceArea,
+      }),
+    });
+    assert.equal(response.status, 200, `Address update failed for ${serviceArea}`);
+    const body = await response.json();
+    assert.equal(body.changed, true);
+    assert.equal(body.approvalStatus, "PENDING");
+    assert.equal(body.loginEnabled, false);
+    assert.equal(db.prepare("SELECT is_active FROM users WHERE id = ?").get(seller.userId).is_active, 0);
+    const profile = db.prepare("SELECT pickup_address, service_area, approval_status, approved_at FROM seller_profiles WHERE user_id = ?").get(seller.userId);
+    assert.equal(profile.service_area, serviceArea);
+    assert.equal(profile.approval_status, "PENDING");
+    assert.equal(profile.approved_at, null);
+    assert.equal((await login("9110000599", "SellerPass123")).status, 401);
+
+    const audit = db.prepare(
+      "SELECT COUNT(*) AS count FROM audit_logs WHERE actor_user_id = ? AND action = 'SELLER_PICKUP_ADDRESS_CHANGED'",
+    ).get(seller.userId);
+    assert.equal(audit.count, index + 1);
+
+    await approveSeller();
+    assert.equal(db.prepare("SELECT is_active FROM users WHERE id = ?").get(seller.userId).is_active, 1);
+    headers = await sellerLogin();
+    const savedProfile = await fetch(`${baseUrl}/api/v1/seller/profile`, { headers });
+    assert.equal(savedProfile.status, 200);
+    const savedBody = await savedProfile.json();
+    assert.equal(savedBody.profile.service_area, serviceArea);
+    assert.equal(savedBody.profile.approval_status, "APPROVED");
+  }
+});
+
 test.after(async () => {
   await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   closeDatabase();
