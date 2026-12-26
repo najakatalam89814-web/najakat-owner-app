@@ -4776,7 +4776,9 @@ class MainActivity : Activity() {
                         onSuccess = { json ->
                             issuedOtp = json.optString("otp")
                             copyOtp.isEnabled = issuedOtp.matches(Regex("^\\d{6}$"))
-                            result.text = "Tracking ID: $id\\nOTP: $issuedOtp\\nसमय सीमा: 10 मिनट\\n\\nमहत्वपूर्ण: नया OTP जारी करने पर पुराना OTP बंद हो जाता है। OTP ग्राहक को सुरक्षित रूप से दें। SMS/WhatsApp ऑटो-भेजना अभी चालू नहीं है।"
+                            val smsStatus = json.optString("smsStatus", "NOT_CONFIGURED")
+                            val smsMessage = if (smsStatus == "SUBMITTED") "SMS सेवा ने संदेश स्वीकार कर लिया है; मोबाइल पर पहुँचने की पुष्टि अलग से होगी।" else "SMS अभी नहीं भेजा गया। ग्राहक को OTP सुरक्षित रूप से स्वयं दें।"
+                            result.text = "Tracking ID: $id\\nOTP: $issuedOtp\\nसमय सीमा: 10 मिनट\\nSMS स्थिति: $smsStatus\\n$smsMessage\\n\\nमहत्वपूर्ण: नया OTP जारी करने पर पुराना OTP बंद हो जाता है।"
                         },
                         onFailure = { error ->
                             issuedOtp = ""
