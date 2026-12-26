@@ -106,6 +106,20 @@ test("Customer can add, read, change quantity and remove their own cart item", a
   });
   assert.equal(removed.status, 200);
   assert.equal((await removed.json()).cart.itemCount, 0);
+  const removalAudit = db.prepare(
+    "SELECT COUNT(*) AS count FROM audit_logs WHERE actor_user_id = ? AND action = 'CUSTOMER_CART_ITEM_REMOVED' AND entity_type = 'CUSTOMER_CART' AND entity_id = ?",
+  ).get(customerId, String(productId));
+  assert.equal(removalAudit.count, 1);
+
+  const removeAgain = await fetch(`${baseUrl}/api/v1/customer/cart/items/${productId}`, {
+    method: "DELETE",
+    headers: headers(customerId, "CUSTOMER"),
+  });
+  assert.equal(removeAgain.status, 404);
+  const unchangedAudit = db.prepare(
+    "SELECT COUNT(*) AS count FROM audit_logs WHERE actor_user_id = ? AND action = 'CUSTOMER_CART_ITEM_REMOVED' AND entity_type = 'CUSTOMER_CART' AND entity_id = ?",
+  ).get(customerId, String(productId));
+  assert.equal(unchangedAudit.count, 1);
 });
 
 test("Cart rejects unavailable products, invalid quantities and quantities above stock", async () => {
