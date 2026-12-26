@@ -118,6 +118,28 @@ test("Cart rejects unavailable products, invalid quantities and quantities above
   assert.equal(tooMany.status, 409);
   assert.equal((await tooMany.json()).availableStock, 3);
 
+  const added = await fetch(`${baseUrl}/api/v1/customer/cart/items`, {
+    method: "POST",
+    headers: headers(customerId, "CUSTOMER"),
+    body: JSON.stringify({ productId, quantity: 2 }),
+  });
+  assert.equal(added.status, 200);
+  // A Seller stock reduction must be respected by the next quantity update.
+  db.prepare("UPDATE catalog_products SET stock_quantity = 1 WHERE id = ?").run(productId);
+  const overStockUpdate = await fetch(`${baseUrl}/api/v1/customer/cart/items/${productId}`, {
+    method: "PATCH",
+    headers: headers(customerId, "CUSTOMER"),
+    body: JSON.stringify({ quantity: 2 }),
+  });
+  assert.equal(overStockUpdate.status, 409);
+  assert.equal((await overStockUpdate.json()).availableStock, 1);
+  const retained = await fetch(`${baseUrl}/api/v1/customer/cart`, {
+    headers: headers(customerId, "CUSTOMER"),
+  });
+  const retainedBody = await retained.json();
+  assert.equal(retainedBody.cart.items[0].quantity, 2);
+  assert.equal(retainedBody.cart.items[0].quantityAvailable, false);
+
   const invalid = await fetch(`${baseUrl}/api/v1/customer/cart/items`, {
     method: "POST",
     headers: headers(customerId, "CUSTOMER"),
