@@ -35,7 +35,12 @@ const registrationRateLimit = rateLimit({
 });
 
 const phoneSchema = z.string().trim().regex(/^[6-9]\d{9}$/, "Enter a valid 10-digit Indian mobile number.");
-const serviceAreaSchema = z.enum(["Kasba, Purnia", "Amour, Purnia", "Jalalgarh, Purnia", "Purnia"]);
+const serviceAreaSchema = z.enum([
+  "Purnia East, Purnia", "Kasba, Purnia", "Amour, Purnia", "Baisa, Purnia",
+  "Baisi, Purnia", "Banmankhi, Purnia", "Barhara Kothi, Purnia", "Bhawanipur, Purnia",
+  "Dagarua, Purnia", "Dhamdaha, Purnia", "Jalalgarh, Purnia", "Krityanand Nagar, Purnia",
+  "Rupauli, Purnia", "Srinagar, Purnia",
+]);
 const registerSchema = z.object({
   fullName: z.string().trim().min(2).max(80),
   phone: phoneSchema,
