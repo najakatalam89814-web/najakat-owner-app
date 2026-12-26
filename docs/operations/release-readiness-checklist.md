@@ -1,3 +1,12 @@
+## Release retention hardening and verified CI — 2026-12-26
+
+- Added a protected manual production release workflow. It runs backend syntax checks and the complete backend test suite, then (only on `main`, with a protected production environment and configured production URL/signing secrets) builds four signed Release APKs and four Play Store AABs, verifies signatures, and creates SHA-256 checksums.
+- Added a 90-day Actions artifact plus a GitHub Draft Release containing the signed APK/AAB files, release information, and checksums. The draft is not automatically published; it remains subject to repository access controls and can be published only after Owner review. No production release has been run or approved.
+- Workflow changes were committed on the working branch at `2379b20e297dd2671a21a17dfe5b05906bca5551`; runbook updated at `a067d3ff80e514ebcc5b5a3419d3f26f7d2eb1f8`.
+- CI for workflow commit `2379b20e297dd2671a21a17dfe5b05906bca5551`: push run #1312 (ID `51913548931`) and PR run #1313 (ID `51913553889`) both completed successfully. Backend syntax checks, complete backend tests, production-container build, and four Android Debug/Test APK builds passed.
+- PR-validation test artifact `Najakat-Express-Test-APKs` (ID `17898272341`, 10,469,438 bytes) expires `2027-03-26T07:09:31Z`. It is a temporary Debug/Test download, not a production release. The separate signed-release Draft Release path is configured but has not yet been exercised because it requires an Owner-approved production URL and signing credentials on `main`.
+- Remaining no-go gates: merge/review of PR #14; production database with persistent storage and tested encrypted backups/restore; final HTTPS API and monitoring; real phone installation and end-to-end tests for all four roles; completion/removal of placeholder actions; verified UPI reconciliation; lawful OTP/SMS provider configuration and spending approval; privacy/legal/store declarations; signed release key securely backed up; explicit Owner approval. No paid service, live payment, public release, or production deployment was activated.
+
 ## Security hardening and verified Build #1097 (2026-12-24)
 
 - Tightened the legacy public sequential tracking-ID lookup to 5 requests per IP per 15 minutes while retaining temporary compatibility for existing customer links. The separate random-token public lookup remains at 20 requests per IP per 15 minutes. Authenticated operational routes are not affected.
