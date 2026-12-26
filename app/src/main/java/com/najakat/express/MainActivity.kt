@@ -3674,7 +3674,7 @@ class MainActivity : Activity() {
                     val assignButton = Button(this).apply {
                         text = "Delivery Partner को Pickup सौंपें"
                         setOnClickListener {
-                            showAssignDeliveryDialog(p.optString("tracking_id"), assignmentStatus)
+                            showAssignDeliveryDialog(p.optString("tracking_id"), assignmentStatus, p.optString("pickup_area"))
                         }
                     }
                     card.addView(assignButton, itemParams())
@@ -3779,16 +3779,28 @@ class MainActivity : Activity() {
     }
 
 
-    private fun showAssignDeliveryDialog(trackingId: String, statusView: TextView) {
+    private fun showAssignDeliveryDialog(trackingId: String, statusView: TextView, pickupArea: String = "") {
         if (trackingId.isBlank() || accessToken.isNullOrBlank()) {
             statusView.text = "Owner लॉगिन या Tracking ID उपलब्ध नहीं है।"
             return
         }
         statusView.text = "मंजूर Delivery Partner की सूची लोड हो रही है..."
-        ApiClient.request(
-            "owner/approvals?status=APPROVED&limit=100&offset=0",
-            accessToken = accessToken
-        ) { result ->
+        val blockNames = mapOf(
+            "PURNIA_EAST" to "Purnia East", "KASBA" to "Kasba", "AMOUR" to "Amour",
+            "BAISA" to "Baisa", "BAISI" to "Baisi", "BANMANKHI" to "Banmankhi",
+            "BARHARA_KOTHI" to "Barhara Kothi", "BHAWANIPUR" to "Bhawanipur",
+            "DAGARUA" to "Dagarua", "DHAMDAHA" to "Dhamdaha", "JALALGARH" to "Jalalgarh",
+            "KRITYANAND_NAGAR" to "Krityanand Nagar", "RUPAULI" to "Rupauli",
+            "SRINAGAR" to "Srinagar"
+        )
+        val blockName = blockNames[pickupArea.trim().uppercase()]
+        val partnerPath = if (blockName != null) {
+            "owner-operations/delivery-partners?serviceArea=" +
+                java.net.URLEncoder.encode("$blockName, Purnia", "UTF-8") + "&limit=100&offset=0"
+        } else {
+            "owner/approvals?status=APPROVED&limit=100&offset=0"
+        }
+        ApiClient.request(partnerPath, accessToken = accessToken) { result ->
             result.fold(
                 onSuccess = { response ->
                     val partners = response.optJSONArray("deliveryPartners")
@@ -3800,7 +3812,7 @@ class MainActivity : Activity() {
                     for (index in 0 until partners.length()) {
                         val partner = partners.optJSONObject(index) ?: continue
                         if (!partner.optBoolean("is_active", false)) continue
-                        val id = partner.optInt("user_id")
+                        val id = partner.optInt("id", partner.optInt("user_id"))
                         if (id <= 0) continue
                         val name = partner.optString("full_name", "Delivery Partner")
                         val phone = partner.optString("phone")
