@@ -1,8 +1,8 @@
 # NAJAKAT EXPRESS — Physical Android Device Acceptance Checklist
 
-Status: pending physical-device execution.
-Latest CI-verified test artifact: Build #837, GitHub Actions PR validation run `51097540303`, PR branch source commit `1b69b759a3d55d58c34e1532c69242bf3fcbec13` (manifest validation merge commit `f34d06f3ea08d0f6eb3c764f5ea157f7edc24f65`).
-Artifact: `Najakat-Express-Test-APKs` (artifact ID `17513503043`, 10,209,624 bytes; ZIP SHA-256 `33b73ac574a0f8c6c3bd7183c637767f08e9b8a9e2e5c6451eb36d76e1a6ff9c`). Downloaded ZIP integrity passed and all four APK checksums matched `SHA256SUMS.txt`.
+Status: pending physical-device execution. CI success does not mark any phone test as passed.
+Latest CI-verified test artifact: GitHub Actions push run `51915731224` on branch `work/owner-delivery-finance-operations`, source commit `559071a8f56a505cc54abaff7806136ed434b474`.
+Artifact: `Najakat-Express-Test-APKs` (artifact ID `17898788420`, 10,469,447 bytes; GitHub artifact digest `sha256:41bd2bf2f090df2b9529032c8d81a4103a57cf87072e5de6c44ab85cbeb9ac13`; expires 2027-03-26). This is a Debug/Test package, not a production-signed release. The current artifact has not yet been downloaded and independently inspected; do not reuse older APK checksums for it.
 
 Build #797 APK sizes and SHA-256:
 - Customer: 2,710,870 bytes; `7db9c72d779261ad594145351c7845b3c7fe066a7eddb8d6c759a1be231ea8bb`
