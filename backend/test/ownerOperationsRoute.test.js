@@ -103,7 +103,7 @@ test("delivery partner directory is Owner-only", async () => {
 
 test("Owner sees only active approved partners and can filter by service area", async () => {
   const response = await fetch(
-    `${baseUrl}/api/v1/owner-operations/delivery-partners?serviceArea=Kasba`,
+    `${baseUrl}/api/v1/owner-operations/delivery-partners?serviceArea=Kasba%2C%20Purnia`,
     { headers: auth() },
   );
   const body = await response.json();
