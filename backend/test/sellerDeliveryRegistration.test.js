@@ -82,11 +82,12 @@ test("Seller and Delivery registrations stay inactive until Owner approval", asy
 
   const deliveryResponse = await post("/api/v1/auth/register-delivery", {
     fullName: "Delivery Partner", phone: "9110000102", password: "DeliveryPass123",
-    vehicleType: "TWO_WHEELER", vehicleNumber: "BR11AB1234", serviceArea: "Amour, Purnia",
+    vehicleType: "TWO_WHEELER", vehicleNumber: "BR11AB1234", serviceArea: "Srinagar, Purnia",
   });
   assert.equal(deliveryResponse.status, 201);
   const delivery = await deliveryResponse.json();
   assert.equal(delivery.approvalStatus, "PENDING");
+  assert.equal(db.prepare("SELECT service_area FROM delivery_profiles WHERE user_id = ?").get(delivery.userId).service_area, "Srinagar, Purnia");
   assert.equal((await login("9110000102", "DeliveryPass123")).status, 401);
 
   const ownerQueueResponse = await fetch(`${baseUrl}/api/v1/owner/approvals?status=PENDING&limit=100&offset=0`, {
