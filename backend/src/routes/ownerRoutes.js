@@ -953,11 +953,7 @@ router.patch(
       const assigned = db.prepare(
         "UPDATE parcels SET delivery_partner_id = ?, status = ?, updated_at = datetime('now') WHERE id = ? AND status = ? AND delivery_partner_id IS NULL AND payment_status = 'PAID' AND final_amount_paise IS NOT NULL",
       ).run(partner.id, PARCEL_STATUSES.PICKUP_ASSIGNED, parcel.id, PARCEL_STATUSES.BOOKED);
-      if (assigned.changes !== 1) {
-        const conflict = new Error("Parcel assignment state changed before pickup could be assigned.");
-        conflict.code = "PARCEL_ASSIGNMENT_CONFLICT";
-        throw conflict;
-      }
+      if (assigned.changes !== 1) return false;
 
       db.prepare(
         "INSERT INTO parcel_events (parcel_id, event_type, description, location, actor_user_id) VALUES (?, ?, ?, ?, ?)",
@@ -976,8 +972,14 @@ router.patch(
         details: { trackingId: parcel.tracking_id, deliveryPartnerId: partner.id },
         ip: req.ip,
       });
+      return true;
     });
-    update();
+    if (!update()) {
+      return res.status(HTTP_STATUS.CONFLICT).json({
+        success: false,
+        message: "Parcel assignment was already changed. Refresh the parcel before trying again.",
+      });
+    }
 
     return res.status(HTTP_STATUS.OK).json({
       success: true,
