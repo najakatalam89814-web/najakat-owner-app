@@ -119,17 +119,30 @@ router.patch("/customer/cart/items/:productId", requireAuth, allowRoles(USER_ROL
   if (!id.success || !parsed.success) {
     return res.status(HTTP_STATUS.BAD_REQUEST).json({ success: false, message: "Enter a valid product ID and quantity (1–99)." });
   }
-  const product = findPurchasableProduct(id.data);
-  if (!product) return res.status(HTTP_STATUS.NOT_FOUND).json({ success: false, message: "Product is unavailable." });
-  if (parsed.data.quantity > product.stock_quantity) {
-    return res.status(HTTP_STATUS.CONFLICT).json({ success: false, message: "Requested quantity is greater than available stock.", availableStock: product.stock_quantity });
+  // Recheck product availability and stock while holding the SQLite write lock.
+  // This prevents a Seller stock/status update from racing the cart quantity change.
+  const outcome = db.transaction(() => {
+    const product = findPurchasableProduct(id.data);
+    if (!product) return { type: "unavailable" };
+    if (parsed.data.quantity > product.stock_quantity) {
+      return { type: "stock", availableStock: product.stock_quantity };
+    }
+    const result = db.prepare(`
+      UPDATE customer_cart_items SET quantity = ?, updated_at = datetime('now')
+      WHERE customer_id = ? AND product_id = ?
+    `).run(parsed.data.quantity, req.auth.userId, id.data);
+    if (result.changes === 0) return { type: "missing" };
+    auditCartAction(req.auth.userId, "CUSTOMER_CART_ITEM_QUANTITY_CHANGED", id.data, parsed.data.quantity, req.ip);
+    return { type: "ok" };
+  }).immediate();
+  if (outcome.type === "unavailable") return res.status(HTTP_STATUS.NOT_FOUND).json({ success: false, message: "Product is unavailable." });
+  if (outcome.type === "stock") {
+    return res.status(HTTP_STATUS.CONFLICT).json({
+      success: false, message: "Requested quantity is greater than available stock.",
+      availableStock: outcome.availableStock,
+    });
   }
-  const result = db.prepare(`
-    UPDATE customer_cart_items SET quantity = ?, updated_at = datetime('now')
-    WHERE customer_id = ? AND product_id = ?
-  `).run(parsed.data.quantity, req.auth.userId, id.data);
-  if (result.changes === 0) return res.status(HTTP_STATUS.NOT_FOUND).json({ success: false, message: "Cart item not found." });
-  auditCartAction(req.auth.userId, "CUSTOMER_CART_ITEM_QUANTITY_CHANGED", id.data, parsed.data.quantity, req.ip);
+  if (outcome.type === "missing") return res.status(HTTP_STATUS.NOT_FOUND).json({ success: false, message: "Cart item not found." });
   return res.status(HTTP_STATUS.OK).json({ success: true, cart: readCart(req.auth.userId), message: "Cart quantity updated." });
 });
 
