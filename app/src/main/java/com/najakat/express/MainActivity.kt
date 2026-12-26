@@ -1020,7 +1020,7 @@ class MainActivity : Activity() {
                 onSuccess = { response ->
                     val profile = response.optJSONObject("profile") ?: JSONObject()
                     address.setText(profile.optString("pickup_address"))
-                    val selected = areas.indexOfFirst { it.equals(profile.optString("service_area"), ignoreCase = true) }
+                    val selected = areas.indexOfFirst { it.value.equals(profile.optString("service_area"), ignoreCase = true) }
                     if (selected >= 0) area.setSelection(selected)
                     status.text = "मंजूरी की स्थिति: " + profile.optString("approval_status", "UNKNOWN")
                 },
