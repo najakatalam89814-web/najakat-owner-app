@@ -3811,7 +3811,9 @@ class MainActivity : Activity() {
                     val eligible = mutableListOf<Pair<Int, String>>()
                     for (index in 0 until partners.length()) {
                         val partner = partners.optJSONObject(index) ?: continue
-                        if (!partner.optBoolean("is_active", false)) continue
+                        // The Owner directory endpoint already filters active, approved partners and does not return is_active.
+                        // Only apply this check when the response explicitly includes the field (legacy approvals endpoint).
+                        if (partner.has("is_active") && !partner.optBoolean("is_active")) continue
                         val id = partner.optInt("id", partner.optInt("user_id"))
                         if (id <= 0) continue
                         val name = partner.optString("full_name", "Delivery Partner")
