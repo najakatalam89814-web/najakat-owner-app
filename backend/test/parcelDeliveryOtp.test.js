@@ -78,7 +78,19 @@ test("only Owner can issue an OTP and plaintext is not stored", async () => {
   assert.equal(stored.otp_hash.length, 64);
   assert.equal(stored.otp_salt.length, 32);
   assert.equal(JSON.stringify(await (await fetch(`${baseUrl}/api/v1/parcels/track/NRK-2026-000091`)).json()).includes(body.otp), false);
-  globalThis.issuedOtpForTest = body.otp;
+
+  const reissued = await fetch(`${baseUrl}/api/v1/parcels/NRK-2026-000091/delivery-otp`, {
+    method: "POST", headers: auth(ownerId, "OWNER"),
+  });
+  const reissuedBody = await reissued.json();
+  assert.equal(reissued.status, 200);
+  const previousOtpReplay = await fetch(`${baseUrl}/api/v1/parcels/NRK-2026-000091/delivery-confirmation`, {
+    method: "POST",
+    headers: { ...auth(deliveryId, "DELIVERY"), "Content-Type": "application/json" },
+    body: JSON.stringify({ otp: body.otp }),
+  });
+  assert.equal(previousOtpReplay.status, 409);
+  globalThis.issuedOtpForTest = reissuedBody.otp;
 });
 
 test("expired OTP is rejected, five incorrect attempts lock it, and Owner can reissue", async () => {
