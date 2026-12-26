@@ -13,7 +13,7 @@ on:
         type: string
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: najakat-production-release-${{ github.ref }}
@@ -164,4 +164,20 @@ jobs:
           name: NAJAKAT-EXPRESS-SIGNED-RELEASE-${{ github.run_number }}
           path: release-output/*
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 90
+
+      # Keep a durable, private-to-repository draft release copy as well.
+      # Draft releases are not publicly downloadable until an Owner publishes them.
+      - name: Save signed candidate in a GitHub Draft Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: candidate-${{ inputs.version_name }}-${{ github.run_number }}
+          name: NAJAKAT EXPRESS ${{ inputs.version_name }} - Release Candidate
+          draft: true
+          prerelease: true
+          generate_release_notes: false
+          files: |
+            release-output/*.apk
+            release-output/*.aab
+            release-output/RELEASE-INFO.txt
+            release-output/SHA256SUMS.txt
