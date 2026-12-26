@@ -104,6 +104,22 @@ test("Owner-only packing review records decision without changing parcel weight 
     "SELECT action FROM audit_logs WHERE entity_id = ? AND action = 'OWNER_SELLER_PACKING_REVIEWED'",
   ).get(String(parcelId));
   assert.ok(audit);
+
+  const pendingAfterReview = await fetch(`${baseUrl}/api/v1/owner/packing-reviews`, { headers: auth(ownerId, "OWNER") });
+  assert.equal(pendingAfterReview.status, 200);
+  assert.equal((await pendingAfterReview.json()).packingReviews.length, 0);
+
+  const reviewedHistory = await fetch(`${baseUrl}/api/v1/owner/packing-reviews?status=REVIEWED`, { headers: auth(ownerId, "OWNER") });
+  assert.equal(reviewedHistory.status, 200);
+  assert.equal((await reviewedHistory.json()).packingReviews.length, 1);
+
+  const duplicateDecision = await fetch(`${baseUrl}/api/v1/owner/parcels/NRK-2026-000777/packing-review`, {
+    method: "PATCH",
+    headers: { ...auth(ownerId, "OWNER"), "Content-Type": "application/json" },
+    body: JSON.stringify({ status: "RECHECK_REQUIRED", note: "Second review attempt" }),
+  });
+  assert.equal(duplicateDecision.status, 409);
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM audit_logs WHERE entity_id = ? AND action = 'OWNER_SELLER_PACKING_REVIEWED'").get(String(parcelId)).count, 1);
 });
 
 test("packing review rejects missing or short Owner note", async () => {
