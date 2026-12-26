@@ -9,53 +9,34 @@ function getMsg91Config() {
   if (!authKey || !templateId) {
     throw new Error("MSG91 is selected but MSG91_AUTH_KEY or MSG91_TEMPLATE_ID is missing.");
   }
-  return {
-    enabled: true,
-    authKey,
-    templateId,
-  };
+  return { enabled: true, authKey, templateId };
 }
 
 function normalizeIndianMobile(phone) {
-  const digits = String(phone || "").replace(/\\D/g, "");
-  // Accept the common stored/input formats: 10-digit Indian mobile,
-  // 91 + 10 digits, or +91 + 10 digits. Reject other country prefixes.
-  const nationalNumber = digits.length === 12 && digits.startsWith("91")
-    ? digits.slice(2)
-    : digits;
-  return /^\\d{10}$/.test(nationalNumber) ? nationalNumber : null;
+  const digits = String(phone || "").replace(/\D/g, "");
+  const nationalNumber = digits.length === 12 && digits.startsWith("91") ? digits.slice(2) : digits;
+  return /^\d{10}$/.test(nationalNumber) ? nationalNumber : null;
 }
 
 export async function sendDeliveryOtpSms({ phone, otp }) {
   const config = getMsg91Config();
   if (!config.enabled) return { status: "NOT_CONFIGURED" };
-
   const normalizedPhone = normalizeIndianMobile(phone);
-  if (!normalizedPhone) {
-    return { status: "NOT_SENT", reason: "INVALID_RECEIVER_PHONE" };
-  }
-  if (!/^\\d{6}$/.test(String(otp || ""))) {
-    return { status: "NOT_SENT", reason: "INVALID_OTP" };
-  }
-
-  const recipient = {
-    mobiles: `91${normalizedPhone}`,
-    VAR1: String(otp),
-    VAR2: "10 minutes",
-  };
+  if (!normalizedPhone) return { status: "NOT_SENT", reason: "INVALID_RECEIVER_PHONE" };
+  if (!/^\d{6}$/.test(String(otp || ""))) return { status: "NOT_SENT", reason: "INVALID_OTP" };
 
   let response;
   try {
     response = await fetch(MSG91_ENDPOINT, {
       method: "POST",
-      headers: {
-        accept: "application/json",
-        authkey: config.authKey,
-        "content-type": "application/json",
-      },
+      headers: { accept: "application/json", authkey: config.authKey, "content-type": "application/json" },
       body: JSON.stringify({
         template_id: config.templateId,
-        recipients: [recipient],
+        recipients: [{
+          mobiles: "91" + normalizedPhone,
+          VAR1: String(otp),
+          VAR2: "10 minutes",
+        }],
       }),
       signal: AbortSignal.timeout(8000),
     });
