@@ -5000,6 +5000,7 @@ class MainActivity : Activity() {
         page.addView(scanTrackingQrButton, itemParams())
 
         var latestIssuedTrackingToken: String? = null
+        var latestIssuedTrackingId: String? = null
         val copyTrackingTokenButton = Button(this).apply {
             text = "सुरक्षित Token कॉपी करें"
             setTextColor(white)
@@ -5007,8 +5008,9 @@ class MainActivity : Activity() {
             visibility = View.GONE
             setOnClickListener {
                 val token = latestIssuedTrackingToken
-                if (token.isNullOrBlank()) {
-                    showMessage("पहले नया सुरक्षित Tracking Token जारी करें।")
+                val currentTrackingId = trackingInput.text.toString().trim().uppercase()
+                if (token.isNullOrBlank() || latestIssuedTrackingId != currentTrackingId) {
+                    showMessage("इस Tracking ID के लिए पहले नया सुरक्षित Tracking Token जारी करें।")
                 } else {
                     val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
                     clipboard.setPrimaryClip(android.content.ClipData.newPlainText("NAJAKAT EXPRESS Tracking Token", token))
@@ -5023,8 +5025,9 @@ class MainActivity : Activity() {
             visibility = View.GONE
             setOnClickListener {
                 val token = latestIssuedTrackingToken
-                if (token.isNullOrBlank()) {
-                    showMessage("पहले नया सुरक्षित Tracking Token जारी करें।")
+                val currentTrackingId = trackingInput.text.toString().trim().uppercase()
+                if (token.isNullOrBlank() || latestIssuedTrackingId != currentTrackingId) {
+                    showMessage("इस Tracking ID के लिए पहले नया सुरक्षित Tracking Token जारी करें।")
                 } else {
                     val shareText = "NAJAKAT EXPRESS सुरक्षित पार्सल Tracking\\nTracking ID: ${trackingInput.text.toString().trim().uppercase()}\\nसुरक्षित Tracking Token: $token\\n\\nइस Token को केवल सही पार्सल प्राप्तकर्ता के साथ साझा करें।"
                     val sendIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
@@ -5054,6 +5057,11 @@ class MainActivity : Activity() {
                 .setNegativeButton("रद्द करें", null)
                 .setPositiveButton("जारी करें") { _, _ ->
                     secureTokenButton.isEnabled = false
+                    latestIssuedTrackingToken = null
+                    latestIssuedTrackingId = null
+                    copyTrackingTokenButton.visibility = View.GONE
+                    shareTrackingTokenButton.visibility = View.GONE
+                    secureQrImage.visibility = View.GONE
                     resultText.text = "सुरक्षित Tracking Token जारी किया जा रहा है..."
                     ApiClient.request(
                         "parcels/$trackingId/tracking-token",
@@ -5070,6 +5078,7 @@ class MainActivity : Activity() {
                                 } else {
                                     issuedToken = token
                                     latestIssuedTrackingToken = token
+                                    latestIssuedTrackingId = trackingId
                                     copyTrackingTokenButton.visibility = View.VISIBLE
                                     shareTrackingTokenButton.visibility = View.VISIBLE
                                     "नया सुरक्षित Tracking Token (इसे सुरक्षित रखें):\n$token\n\nनीचे QR भी दिया गया है। QR में यही निजी Token है; इसे केवल पार्सल प्राप्तकर्ता से साझा करें। इसे स्कैन करने के लिए NAJAKAT EXPRESS ऐप का Tracking QR स्कैन विकल्प इस्तेमाल करें। पुराना Token अब काम नहीं करेगा।"
