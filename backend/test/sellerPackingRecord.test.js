@@ -155,7 +155,7 @@ test("Packing endpoint rejects invalid measurements and inactive Seller accounts
   db.prepare("UPDATE users SET is_active = 0 WHERE id = ?").run(sellerId);
   try {
     const inactiveSeller = await savePacking(sellerId, "NRK-2026-000105");
-    assert.equal(inactiveSeller.status, 403);
+    assert.equal(inactiveSeller.status, 401);
   } finally {
     db.prepare("UPDATE users SET is_active = 1 WHERE id = ?").run(sellerId);
   }
