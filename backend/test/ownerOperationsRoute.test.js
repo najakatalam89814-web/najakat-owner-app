@@ -588,4 +588,24 @@ test("Owner expense records validate real calendar dates and create an audit tra
   });
   assert.equal(denied.status, 403);
   assert.equal(db.prepare("SELECT COUNT(*) AS count FROM owner_expenses").get().count, 1);
+
+  const report = await fetch(`${baseUrl}/api/v1/owner/expenses?date=2026-12-26&limit=1&offset=0`, {
+    headers: auth(),
+  });
+  const reportBody = await report.json();
+  assert.equal(report.status, 200);
+  assert.equal(reportBody.expenses.length, 1);
+  assert.equal(reportBody.totals.amountPaise, 12500);
+  assert.equal(reportBody.totals.count, 1);
+  assert.equal(reportBody.pagination.hasMore, false);
+
+  const privateReport = await fetch(`${baseUrl}/api/v1/owner/expenses`, {
+    headers: auth(deliveryId, "DELIVERY"),
+  });
+  assert.equal(privateReport.status, 403);
+
+  const invalidFilter = await fetch(`${baseUrl}/api/v1/owner/expenses?date=2026-02-30`, {
+    headers: auth(),
+  });
+  assert.equal(invalidFilter.status, 400);
 });
