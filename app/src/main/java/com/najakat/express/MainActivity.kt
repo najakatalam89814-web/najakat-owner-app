@@ -4742,6 +4742,20 @@ class MainActivity : Activity() {
             setPadding(dp(10), dp(14), dp(10), dp(14))
             background = rounded(white, 10)
         }
+        var issuedOtp = ""
+        val copyOtp = Button(this).apply {
+            text = "OTP कॉपी करें"
+            isEnabled = false
+            setTextColor(white)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
+            setOnClickListener {
+                if (issuedOtp.matches(Regex("^\\d{6}$"))) {
+                    val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("NAJAKAT EXPRESS Delivery OTP", issuedOtp))
+                    result.text = "OTP कॉपी हो गया। इसे केवल सही ग्राहक को सुरक्षित रूप से दें।"
+                }
+            }
+        }
         val issue = Button(this).apply {
             text = "OTP जारी करें"
             setTextColor(white)
@@ -4753,19 +4767,28 @@ class MainActivity : Activity() {
                     return@setOnClickListener
                 }
                 this.isEnabled = false
+                copyOtp.isEnabled = false
+                issuedOtp = ""
                 result.text = "OTP जारी किया जा रहा है..."
                 ApiClient.request("parcels/$id/delivery-otp", method = "POST", accessToken = accessToken) { response ->
                     this.isEnabled = true
-                    result.text = response.fold(
+                    response.fold(
                         onSuccess = { json ->
-                            "Tracking ID: $id\nOTP: ${json.optString("otp")}\nसमय सीमा: 10 मिनट\nइस OTP को केवल सही ग्राहक को सुरक्षित रूप से दें।"
+                            issuedOtp = json.optString("otp")
+                            copyOtp.isEnabled = issuedOtp.matches(Regex("^\\d{6}$"))
+                            result.text = "Tracking ID: $id\\nOTP: $issuedOtp\\nसमय सीमा: 10 मिनट\\n\\nमहत्वपूर्ण: नया OTP जारी करने पर पुराना OTP बंद हो जाता है। OTP ग्राहक को सुरक्षित रूप से दें। SMS/WhatsApp ऑटो-भेजना अभी चालू नहीं है।"
                         },
-                        onFailure = { error -> error.message ?: "OTP जारी नहीं हुआ।" }
+                        onFailure = { error ->
+                            issuedOtp = ""
+                            copyOtp.isEnabled = false
+                            result.text = error.message ?: "OTP जारी नहीं हुआ।"
+                        }
                     )
                 }
             }
         }
         page.addView(issue, itemParams())
+        page.addView(copyOtp, itemParams())
         page.addView(result, itemParams())
         val back = Button(this).apply {
             text = "मुख्य पेज पर वापस जाएँ"
