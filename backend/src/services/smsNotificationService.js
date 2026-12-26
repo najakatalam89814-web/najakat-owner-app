@@ -16,15 +16,25 @@ function getMsg91Config() {
   };
 }
 
+function normalizeIndianMobile(phone) {
+  const digits = String(phone || "").replace(/\\D/g, "");
+  // Accept the common stored/input formats: 10-digit Indian mobile,
+  // 91 + 10 digits, or +91 + 10 digits. Reject other country prefixes.
+  const nationalNumber = digits.length === 12 && digits.startsWith("91")
+    ? digits.slice(2)
+    : digits;
+  return /^\\d{10}$/.test(nationalNumber) ? nationalNumber : null;
+}
+
 export async function sendDeliveryOtpSms({ phone, otp }) {
   const config = getMsg91Config();
   if (!config.enabled) return { status: "NOT_CONFIGURED" };
 
-  const normalizedPhone = String(phone || "").replace(/\D/g, "");
-  if (!/^\d{10}$/.test(normalizedPhone)) {
+  const normalizedPhone = normalizeIndianMobile(phone);
+  if (!normalizedPhone) {
     return { status: "NOT_SENT", reason: "INVALID_RECEIVER_PHONE" };
   }
-  if (!/^\d{6}$/.test(String(otp || ""))) {
+  if (!/^\\d{6}$/.test(String(otp || ""))) {
     return { status: "NOT_SENT", reason: "INVALID_OTP" };
   }
 
