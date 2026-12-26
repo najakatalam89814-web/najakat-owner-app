@@ -251,3 +251,13 @@ These are Debug/Test APKs, not production-signed releases. Physical-device execu
 - Added five backend integration tests for Owner-only access, successful settlement/audit, disallowed pending/company-commission entries, duplicate references, concurrent requests, and audit-failure rollback. Backend test job passed in Build #837.
 - Added an Owner Android action on the APPROVED payout filter. It tells the Owner to first complete the external UPI/bank transfer, then enter its UTR/reference; the app does not send money. PAID rows show the recorded reference and settlement timestamp.
 - CI confirms backend tests and Android compilation, not that a real transfer happened or that the UI has been exercised on a physical device. No real payout was initiated. Owner must verify the external bank/UPI transaction before recording it.
+
+
+## Latest CI verification — 2026-12-26 (Build #1316 / PR validation #1317)
+
+- Source branch head at the time of this check: `321ecb8d848850887549bdf6ee84d719721050e9` (PR #14 head).
+- Push run `51915731224` (Build #1316) and pull-request validation run `51915736418` (Build #1317) both completed successfully.
+- In both runs, the Android `build` job and `backend-test` job completed with conclusion `success`. This includes all four Debug/Test APK builds, backend syntax checks, backend tests, and production-container build.
+- Latest push artifact: `Najakat-Express-Test-APKs`, artifact ID `17898788420`, 10,469,447 bytes, GitHub digest `sha256:41bd2bf2f090df2b9529032c8d81a4103a57cf87072e5de6c44ab85cbeb9ac13`, expiry 2027-03-26.
+- The latest artifact has not been downloaded and independently inspected in this review. The older Build #797 per-APK hashes above are historical and must not be used to verify this newer artifact.
+- These results verify CI only. They do not pass physical-device installation, camera/QR, SMS delivery, live payment, or end-to-end operational tests. PR #14 remains Draft and unmerged.
