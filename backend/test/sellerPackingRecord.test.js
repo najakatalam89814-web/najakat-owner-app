@@ -48,8 +48,8 @@ const server = app.listen(0);
 await new Promise((resolve) => server.once("listening", resolve));
 const baseUrl = `http://127.0.0.1:${server.address().port}`;
 
-function tokenFor(userId) {
-  return jwt.sign({ role: "SELLER" }, process.env.JWT_SECRET, {
+function tokenFor(userId, role = "SELLER") {
+  return jwt.sign({ role }, process.env.JWT_SECRET, {
     subject: String(userId), issuer: "najakat-express",
     audience: "najakat-express-apps", expiresIn: "5m", algorithm: "HS256",
   });
@@ -65,14 +65,11 @@ const checklist = {
 const packing = {
   actualWeightKg: 2.5, lengthCm: 30, widthCm: 20, heightCm: 15, checklist,
 };
-async function savePacking(userId, trackingId, body = packing) {
+async function savePacking(userId, trackingId, body = packing, options = {}) {
+  const headers = { "Content-Type": "application/json" };
+  if (options.role !== null) headers.Authorization = `Bearer ${tokenFor(userId, options.role ?? "SELLER")}`;
   return fetch(`${baseUrl}/api/v1/seller/parcels/${trackingId}/packing`, {
-    method: "PUT",
-    headers: {
-      Authorization: `Bearer ${tokenFor(userId)}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(body),
+    method: "PUT", headers, body: JSON.stringify(body),
   });
 }
 
@@ -113,6 +110,33 @@ test("Packing cannot be changed after pickup and incomplete checklist is rejecte
     ...packing, checklist: { ...checklist, packageSealedAndNoLeak: false },
   });
   assert.equal(incomplete.status, 400);
+});
+
+
+test("Packing endpoint requires authentication and Seller role", async () => {
+  const unauthenticated = await savePacking(sellerId, "NRK-2026-000101", packing, { role: null });
+  assert.equal(unauthenticated.status, 401);
+
+  const wrongRole = await savePacking(customerId, "NRK-2026-000101", packing, { role: "CUSTOMER" });
+  assert.equal(wrongRole.status, 403);
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM seller_packing_records WHERE parcel_id = ?").get(parcelId).count, 0);
+});
+
+test("Packing endpoint rejects invalid measurements and inactive Seller accounts", async () => {
+  const invalidWeight = await savePacking(sellerId, "NRK-2026-000101", { ...packing, actualWeightKg: 0 });
+  assert.equal(invalidWeight.status, 400);
+
+  const invalidDimension = await savePacking(sellerId, "NRK-2026-000101", { ...packing, lengthCm: 2001 });
+  assert.equal(invalidDimension.status, 400);
+
+  db.prepare("UPDATE users SET is_active = 0 WHERE id = ?").run(sellerId);
+  try {
+    const inactiveSeller = await savePacking(sellerId, "NRK-2026-000101");
+    assert.equal(inactiveSeller.status, 401);
+  } finally {
+    db.prepare("UPDATE users SET is_active = 1 WHERE id = ?").run(sellerId);
+  }
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM seller_packing_records WHERE parcel_id = ?").get(parcelId).count, 0);
 });
 
 test.after(async () => {
