@@ -50,8 +50,8 @@ async function post(path, body, clientIp) {
     method: "POST", headers, body: JSON.stringify(body),
   });
 }
-async function login(phone, password) {
-  return post("/api/v1/auth/login", { phone, password });
+async function login(phone, password, clientIp) {
+  return post("/api/v1/auth/login", { phone, password }, clientIp);
 }
 
 test("Seller and Delivery registration reject service areas outside launch coverage", async () => {
@@ -344,12 +344,14 @@ test("Seller pickup address changes disable access until Owner re-approval for a
     assert.equal(response.status, 200);
   };
   const sellerLogin = async () => {
-    const response = await login("9110000599", "SellerPass123");
+    const response = await login("9110000599", "SellerPass123", uniqueLoginIp());
     assert.equal(response.status, 200);
     const session = await response.json();
     return { Authorization: `Bearer ${session.accessToken}`, "Content-Type": "application/json" };
   };
 
+  let loginAttempt = 0;
+  const uniqueLoginIp = () => `198.51.100.${120 + loginAttempt++}`;
   await approveSeller();
   let headers = await sellerLogin();
 
@@ -382,7 +384,7 @@ test("Seller pickup address changes disable access until Owner re-approval for a
     assert.equal(profile.service_area, serviceArea);
     assert.equal(profile.approval_status, "PENDING");
     assert.equal(profile.approved_at, null);
-    assert.equal((await login("9110000599", "SellerPass123")).status, 401);
+    assert.equal((await login("9110000599", "SellerPass123", uniqueLoginIp())).status, 401);
 
     const audit = db.prepare(
       "SELECT COUNT(*) AS count FROM audit_logs WHERE actor_user_id = ? AND action = 'SELLER_PICKUP_ADDRESS_CHANGED'",
