@@ -149,11 +149,16 @@ router.patch("/customer/cart/items/:productId", requireAuth, allowRoles(USER_ROL
 router.delete("/customer/cart/items/:productId", requireAuth, allowRoles(USER_ROLES.CUSTOMER), (req, res) => {
   const id = z.coerce.number().int().positive().safeParse(req.params.productId);
   if (!id.success) return res.status(HTTP_STATUS.BAD_REQUEST).json({ success: false, message: "Invalid product ID." });
-  const result = db.prepare(
-    "DELETE FROM customer_cart_items WHERE customer_id = ? AND product_id = ?",
-  ).run(req.auth.userId, id.data);
-  if (result.changes === 0) return res.status(HTTP_STATUS.NOT_FOUND).json({ success: false, message: "Cart item not found." });
-  auditCartAction(req.auth.userId, "CUSTOMER_CART_ITEM_REMOVED", id.data, 0, req.ip);
+  // Keep the cart deletion and its audit event in one committed write.
+  const removed = db.transaction(() => {
+    const result = db.prepare(
+      "DELETE FROM customer_cart_items WHERE customer_id = ? AND product_id = ?",
+    ).run(req.auth.userId, id.data);
+    if (result.changes === 0) return false;
+    auditCartAction(req.auth.userId, "CUSTOMER_CART_ITEM_REMOVED", id.data, 0, req.ip);
+    return true;
+  }).immediate();
+  if (!removed) return res.status(HTTP_STATUS.NOT_FOUND).json({ success: false, message: "Cart item not found." });
   return res.status(HTTP_STATUS.OK).json({ success: true, cart: readCart(req.auth.userId), message: "Item removed from cart." });
 });
 
