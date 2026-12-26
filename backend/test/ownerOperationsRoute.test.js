@@ -600,7 +600,7 @@ test("Owner expense records validate real calendar dates and create an audit tra
   assert.equal(reportBody.pagination.hasMore, false);
 
   const privateReport = await fetch(`${baseUrl}/api/v1/owner/expenses`, {
-    headers: auth(deliveryId, "DELIVERY"),
+    headers: auth(customerId, "CUSTOMER"),
   });
   assert.equal(privateReport.status, 403);
 
