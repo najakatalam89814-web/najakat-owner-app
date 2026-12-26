@@ -275,6 +275,44 @@ test("Seller and Delivery registrations stay inactive until Owner approval", asy
   assert.equal(db.prepare("SELECT is_active FROM users WHERE id = ?").get(delivery.userId).is_active, 0);
 });
 
+
+test("all 14 Purnia service areas are accepted for Seller and Delivery registration", async () => {
+  const areas = [
+    "Purnia East, Purnia", "Kasba, Purnia", "Amour, Purnia", "Baisa, Purnia",
+    "Baisi, Purnia", "Banmankhi, Purnia", "Barhara Kothi, Purnia",
+    "Bhawanipur, Purnia", "Dagarua, Purnia", "Dhamdaha, Purnia",
+    "Jalalgarh, Purnia", "Krityanand Nagar, Purnia", "Rupauli, Purnia",
+    "Srinagar, Purnia",
+  ];
+
+  for (const [index, serviceArea] of areas.entries()) {
+    const sellerPhone = String(9110000300 + index);
+    const sellerResponse = await post("/api/v1/auth/register-seller", {
+      fullName: `Area Seller ${index}`, phone: sellerPhone, password: "SellerPass123",
+      businessName: `Area Store ${index}`, pickupAddress: `Main Road, ${serviceArea}`,
+      serviceArea,
+    });
+    assert.equal(sellerResponse.status, 201, `Seller registration failed for ${serviceArea}`);
+    const seller = await sellerResponse.json();
+    assert.equal(
+      db.prepare("SELECT service_area FROM seller_profiles WHERE user_id = ?").get(seller.userId).service_area,
+      serviceArea,
+    );
+
+    const deliveryPhone = String(9110000400 + index);
+    const deliveryResponse = await post("/api/v1/auth/register-delivery", {
+      fullName: `Area Delivery ${index}`, phone: deliveryPhone, password: "DeliveryPass123",
+      vehicleType: "TWO_WHEELER", serviceArea,
+    });
+    assert.equal(deliveryResponse.status, 201, `Delivery registration failed for ${serviceArea}`);
+    const delivery = await deliveryResponse.json();
+    assert.equal(
+      db.prepare("SELECT service_area FROM delivery_profiles WHERE user_id = ?").get(delivery.userId).service_area,
+      serviceArea,
+    );
+  }
+});
+
 test.after(async () => {
   await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   closeDatabase();
