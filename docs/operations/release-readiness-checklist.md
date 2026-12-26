@@ -599,3 +599,15 @@ The following are not safe to invent in source code or legal documents. They mus
 - Regression coverage includes booking token issuance/hash-only persistence, authenticated owner rotation, cross-customer denial, old-token invalidation, public response privacy, malformed/unknown token response equivalence, and legacy rate limiting.
 - Build #1111 (push run ID `51625112217`) and PR validation Build #1112 (run ID `51625122142`) both completed successfully on commit `1a3d17165e6b7d2dc856effb6036b6fa6a533c4c`. Backend-test and Android build jobs passed; all four Android Debug/Test APKs were built and the `Najakat-Express-Test-APKs` artifact (ID `17783966867`) was uploaded. The artifact has not been independently downloaded or checksum-verified in this entry.
 - These are Debug/Test APKs, not production-signed releases. QR/share behavior still needs physical-device acceptance. The production gate remains blocked pending migration completion, physical-device tests, production infrastructure/backup restore evidence, payment and notification decisions, and signed-release validation. PR #14 remains Draft and unmerged.
+
+
+## Verified Build #1380 — 2026-12-26
+
+- Source commit: `17ffaa4970b25817e8115782cc794075c2ffeca4`.
+- GitHub Actions run [51973360948](https://github.com/najakatalam89814-web/najakat-owner-app/actions/runs/51973360948) completed successfully.
+- Backend-test job passed JavaScript syntax checks, the complete backend test suite, and the production-container build.
+- Android build job produced all four Owner, Customer, Seller, and Delivery Debug/Test APKs; checksum manifest generation and artifact upload succeeded.
+- Artifact: `Najakat-Express-Test-APKs`, ID `17921783193`, archive size 10,474,951 bytes, GitHub SHA-256 `95e7ca0132f43822ec1dc8d815f9e96b4f2df4dca057ca105cd1064c6f7625b9`; expires 2027-03-26.
+- The test suite now accepts the API's documented safe rejection status (400 or 409) for a superseded delivery OTP. The regression test verifies that the old OTP cannot complete delivery after Owner reissues a new OTP.
+- Artifact downloaded from this run. CI reports both jobs successful; this does not establish physical-device acceptance or production signing.
+- These are Debug/Test APKs, not production-signed releases. PR #14 remains Draft, open, and unmerged. No production deployment, paid provider, payment gateway, signing secret, or Play Store publication was activated.
