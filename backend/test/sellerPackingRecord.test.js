@@ -95,6 +95,27 @@ test("Seller packing record is saved, audited and never changes booked price or 
   assert.equal(db.prepare("SELECT COUNT(*) AS count FROM audit_logs WHERE action = 'SELLER_PACKING_RECORD_SAVED' AND entity_id = ?").get(String(parcelId)).count, 1);
 });
 
+
+test("A revised packing record reopens Owner review and clears the previous decision", async () => {
+  db.prepare("UPDATE seller_packing_records SET review_status = 'APPROVED', reviewed_by = 999, reviewed_at = datetime('now'), review_note = 'Previously checked' WHERE parcel_id = ?").run(parcelId);
+
+  const revisedPacking = { ...packing, actualWeightKg: 2.75, lengthCm: 32 };
+  const response = await savePacking(sellerId, "NRK-2026-000101", revisedPacking);
+  assert.equal(response.status, 200);
+  const stored = db.prepare("SELECT actual_weight_kg, length_cm, review_status, reviewed_by, reviewed_at, review_note FROM seller_packing_records WHERE parcel_id = ?").get(parcelId);
+  assert.equal(stored.actual_weight_kg, 2.75);
+  assert.equal(stored.length_cm, 32);
+  assert.equal(stored.review_status, "PENDING");
+  assert.equal(stored.reviewed_by, null);
+  assert.equal(stored.reviewed_at, null);
+  assert.equal(stored.review_note, null);
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM audit_logs WHERE action = 'SELLER_PACKING_RECORD_SAVED' AND entity_id = ?").get(String(parcelId)).count, 2);
+
+  const parcel = db.prepare("SELECT weight_kg, quoted_amount_paise FROM parcels WHERE id = ?").get(parcelId);
+  assert.equal(parcel.weight_kg, 2);
+  assert.equal(parcel.quoted_amount_paise, 7500);
+});
+
 test("Seller cannot save packing against another Seller parcel", async () => {
   const response = await savePacking(sellerId, "NRK-2026-000102");
   assert.equal(response.status, 404);
