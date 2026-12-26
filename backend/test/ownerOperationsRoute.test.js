@@ -25,28 +25,28 @@ const approvedPartnerId = Number(db.prepare(
   "INSERT INTO users (full_name, phone, role) VALUES ('Approved Partner', '9100000003', 'DELIVERY')",
 ).run().lastInsertRowid);
 db.prepare(
-  "INSERT INTO delivery_profiles (user_id, vehicle_type, vehicle_number, service_area, approval_status) VALUES (?, 'TWO_WHEELER', 'BR-11-TEST', 'Kasba', 'APPROVED')",
+  "INSERT INTO delivery_profiles (user_id, vehicle_type, vehicle_number, service_area, approval_status) VALUES (?, 'TWO_WHEELER', 'BR-11-TEST', 'Kasba, Purnia', 'APPROVED')",
 ).run(approvedPartnerId);
 
 const secondApprovedPartnerId = Number(db.prepare(
   "INSERT INTO users (full_name, phone, role) VALUES ('Second Approved Partner', '9100000006', 'DELIVERY')",
 ).run().lastInsertRowid);
 db.prepare(
-  "INSERT INTO delivery_profiles (user_id, vehicle_type, vehicle_number, service_area, approval_status) VALUES (?, 'TWO_WHEELER', 'BR-11-TEST-2', 'Kasba', 'APPROVED')",
+  "INSERT INTO delivery_profiles (user_id, vehicle_type, vehicle_number, service_area, approval_status) VALUES (?, 'TWO_WHEELER', 'BR-11-TEST-2', 'Kasba, Purnia', 'APPROVED')",
 ).run(secondApprovedPartnerId);
 
 const pendingPartnerId = Number(db.prepare(
   "INSERT INTO users (full_name, phone, role) VALUES ('Pending Partner', '9100000004', 'DELIVERY')",
 ).run().lastInsertRowid);
 db.prepare(
-  "INSERT INTO delivery_profiles (user_id, vehicle_type, vehicle_number, service_area, approval_status) VALUES (?, 'TWO_WHEELER', 'BR-11-PENDING', 'Kasba', 'PENDING')",
+  "INSERT INTO delivery_profiles (user_id, vehicle_type, vehicle_number, service_area, approval_status) VALUES (?, 'TWO_WHEELER', 'BR-11-PENDING', 'Kasba, Purnia', 'PENDING')",
 ).run(pendingPartnerId);
 
 const inactivePartnerId = Number(db.prepare(
   "INSERT INTO users (full_name, phone, role, is_active) VALUES ('Inactive Partner', '9100000005', 'DELIVERY', 0)",
 ).run().lastInsertRowid);
 db.prepare(
-  "INSERT INTO delivery_profiles (user_id, vehicle_type, vehicle_number, service_area, approval_status) VALUES (?, 'TWO_WHEELER', 'BR-11-INACTIVE', 'Kasba', 'APPROVED')",
+  "INSERT INTO delivery_profiles (user_id, vehicle_type, vehicle_number, service_area, approval_status) VALUES (?, 'TWO_WHEELER', 'BR-11-INACTIVE', 'Kasba, Purnia', 'APPROVED')",
 ).run(inactivePartnerId);
 
 const parcelId = Number(db.prepare(`
@@ -326,15 +326,48 @@ test("Owner company revenue is private, paginated, and keeps totals independent 
   assert.equal(unknownFilter.status, 400);
 });
 
+test("Owner cannot assign a parcel to a Delivery Partner approved for a different pickup block", async () => {
+  const mismatchPartnerId = Number(db.prepare(
+    "INSERT INTO users (full_name, phone, role) VALUES ('Amour Partner', '9100000007', 'DELIVERY')",
+  ).run().lastInsertRowid);
+  db.prepare(
+    "INSERT INTO delivery_profiles (user_id, vehicle_type, vehicle_number, service_area, approval_status) VALUES (?, 'TWO_WHEELER', 'BR-11-AMOUR', 'Amour, Purnia', 'APPROVED')",
+  ).run(mismatchPartnerId);
+
+  const trackingId = "NRK-2026-000003";
+  const parcelIdForMismatch = Number(db.prepare(`
+    INSERT INTO parcels (
+      tracking_id, customer_id, sender_name, sender_phone, pickup_address, pickup_area,
+      receiver_name, receiver_phone, delivery_address, item_category,
+      item_description, weight_kg, quoted_amount_paise, final_amount_paise,
+      payment_method, payment_status, status
+    ) VALUES (?, ?, 'Sender', '9100000011', 'Kasba', 'KASBA',
+      'Receiver', '9100000012', 'Amour', 'STATIONERY',
+      'Notebook parcel', 1.5, 15000, 15000, 'CASH', 'PAID', 'BOOKED')
+  `).run(trackingId, customerId).lastInsertRowid);
+
+  const response = await fetch(`${baseUrl}/api/v1/owner/parcels/${trackingId}/assign-delivery`, {
+    method: "PATCH",
+    headers: { ...auth(), "Content-Type": "application/json" },
+    body: JSON.stringify({ deliveryPartnerId: mismatchPartnerId }),
+  });
+  assert.equal(response.status, 409);
+  const body = await response.json();
+  assert.equal(body.success, false);
+  assert.equal(db.prepare("SELECT delivery_partner_id, status FROM parcels WHERE id = ?").get(parcelIdForMismatch).delivery_partner_id, null);
+  assert.equal(db.prepare("SELECT status FROM parcels WHERE id = ?").get(parcelIdForMismatch).status, "BOOKED");
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM audit_logs WHERE entity_type = 'PARCEL' AND entity_id = ? AND action = 'PARCEL_PICKUP_ASSIGNED'").get(String(parcelIdForMismatch)).count, 0);
+});
+
 test("Owner cannot assign the same parcel twice or replace its assigned partner", async () => {
   const assignableTrackingId = "NRK-2026-000002";
   const assignableParcelId = Number(db.prepare(`
     INSERT INTO parcels (
-      tracking_id, customer_id, sender_name, sender_phone, pickup_address,
+      tracking_id, customer_id, sender_name, sender_phone, pickup_address, pickup_area,
       receiver_name, receiver_phone, delivery_address, item_category,
       item_description, weight_kg, quoted_amount_paise, final_amount_paise,
       payment_method, payment_status, status
-    ) VALUES (?, ?, 'Sender', '9100000011', 'Kasba',
+    ) VALUES (?, ?, 'Sender', '9100000011', 'Kasba', 'KASBA',
       'Receiver', '9100000012', 'Amour', 'STATIONERY',
       'Notebook parcel', 1.5, 15000, 15000, 'CASH', 'PAID', 'BOOKED')
   `).run(assignableTrackingId, customerId).lastInsertRowid);
