@@ -285,3 +285,24 @@ This section supersedes the older Help & Support statements above that said supp
 - Customer/Seller/Delivery support and Seller Tutor limitations remain as documented above. Continue to keep production release blocked until real-device and provider acceptance checks are completed.
 - Build #700 push run `50954587811` and matching PR validation Build #701 `50954595586` both completed successfully, including backend-test and four-variant Android build jobs. Build #700 artifact ID `17504052526` was downloaded and ZIP/APK checksum-verified. These are Debug/Test builds only.
 
+
+
+## Navigation routing audit — 2026-12-26
+
+Reviewed `MainActivity.kt` at source blob `a95621370fa8b704f8bed18a5a319a3b8b71b1fe`.
+
+### Dedicated screen routing confirmed in source
+
+- Customer: parcel booking, secure tracking, authenticated booking/payment/status history, UPI QR scan, and Product Catalog & Cart.
+- Seller: pickup address, parcel booking, packing/weight, own parcel list, payments, tracking, and six-lesson Seller Tutor.
+- Delivery: assigned task list (including pickup, hub, delivery verification, and history actions) and earnings.
+- Owner: dashboard/control center, parcel management, hub management, Seller/Delivery approvals, approved Delivery Partner directory, delivery OTP, pricing, payout review, payment register, refund review, packing-weight review, serviceable-locality register, activity log, and support cases.
+- Owner AI Manager opens an explicitly unavailable/preparation-only screen. No AI provider request, microphone service, voice action execution, or AI action-audit workflow is active.
+
+### Navigation honesty and remaining work
+
+- Unrouted menu entries fall back to a detail page that explicitly says the feature is informational only and is not active as a working feature in this test build. Keep this disclosure until the corresponding server-backed feature is implemented and tested.
+- The home page also discloses that some menus are informational. Do not advertise these placeholders as working features.
+- Next priorities remain physical-device acceptance of all four apps, QR scanner first-use behavior, full parcel lifecycle, and replacing or removing remaining placeholder menu entries before release.
+- This is a source-routing audit only. It does not claim physical-device testing, live support staffing, AI integration, production deployment, or production release.
+- Verified Build #1380 (run `51973360948`) passes backend tests/container build and all four Android Debug/Test builds. The source documentation update itself is not yet CI-verified.
