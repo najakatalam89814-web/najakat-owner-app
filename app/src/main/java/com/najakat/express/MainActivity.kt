@@ -50,6 +50,27 @@ class MainActivity : Activity() {
         val details: String
     )
 
+    private data class ServiceAreaOption(val value: String, val label: String) {
+        override fun toString(): String = label
+    }
+
+    private val purniaServiceAreas = listOf(
+        ServiceAreaOption("Purnia East, Purnia", "पूर्णिया पूर्व"),
+        ServiceAreaOption("Kasba, Purnia", "कसबा"),
+        ServiceAreaOption("Amour, Purnia", "अमौर"),
+        ServiceAreaOption("Baisa, Purnia", "बैसा"),
+        ServiceAreaOption("Baisi, Purnia", "बैसी"),
+        ServiceAreaOption("Banmankhi, Purnia", "बनमनखी"),
+        ServiceAreaOption("Barhara Kothi, Purnia", "बरहरा कोठी"),
+        ServiceAreaOption("Bhawanipur, Purnia", "भवानीपुर"),
+        ServiceAreaOption("Dagarua, Purnia", "डगरुआ"),
+        ServiceAreaOption("Dhamdaha, Purnia", "धमदाहा"),
+        ServiceAreaOption("Jalalgarh, Purnia", "जलालगढ़"),
+        ServiceAreaOption("Krityanand Nagar, Purnia", "कृत्यानंद नगर"),
+        ServiceAreaOption("Rupauli, Purnia", "रूपौली"),
+        ServiceAreaOption("Srinagar, Purnia", "श्रीनगर")
+    )
+
     override fun onDestroy() {
         tutorTts?.stop()
         tutorTts?.shutdown()
@@ -953,7 +974,7 @@ class MainActivity : Activity() {
         }
         page.addView(address, itemParams())
         page.addView(makeText("सेवा क्षेत्र", 15, navy, true))
-        val areas = listOf("पूर्णिया पूर्व, Purnia", "कसबा, Purnia", "अमौर, Purnia", "बैसा, Purnia", "बैसी, Purnia", "बनमनखी, Purnia", "बरहरा कोठी, Purnia", "भवानीपुर, Purnia", "डगरुआ, Purnia", "धमदाहा, Purnia", "जलालगढ़, Purnia", "कृत्यानंद नगर, Purnia", "रूपौली, Purnia", "श्रीनगर, Purnia")
+        val areas = purniaServiceAreas
         val area = Spinner(this).apply {
             adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, areas)
         }
@@ -969,7 +990,7 @@ class MainActivity : Activity() {
                 if (enteredAddress.length < 8) { status.text = "पूरा Pickup पता कम से कम 8 अक्षरों में लिखें।"; return@setOnClickListener }
                 isEnabled = false
                 status.text = "पता सर्वर पर भेजा जा रहा है..."
-                val body = JSONObject().put("pickupAddress", enteredAddress).put("serviceArea", area.selectedItem.toString())
+                val body = JSONObject().put("pickupAddress", enteredAddress).put("serviceArea", (area.selectedItem as? ServiceAreaOption)?.value.orEmpty())
                 ApiClient.request("seller/profile/pickup-address", method = "PATCH", accessToken = token, body = body) { result ->
                     isEnabled = true
                     result.fold(
@@ -1366,7 +1387,7 @@ class MainActivity : Activity() {
             page.addView(makeText("सेवा क्षेत्र चुनें", 14, navy, true))
             registrationServiceArea = Spinner(this).apply {
                 adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item,
-                    listOf("पूर्णिया पूर्व, Purnia", "कसबा, Purnia", "अमौर, Purnia", "बैसा, Purnia", "बैसी, Purnia", "बनमनखी, Purnia", "बरहरा कोठी, Purnia", "भवानीपुर, Purnia", "डगरुआ, Purnia", "धमदाहा, Purnia", "जलालगढ़, Purnia", "कृत्यानंद नगर, Purnia", "रूपौली, Purnia", "श्रीनगर, Purnia"))
+                    purniaServiceAreas)
                 setPadding(dp(8), dp(8), dp(8), dp(8))
                 background = rounded(white, 10)
             }
@@ -1384,7 +1405,7 @@ class MainActivity : Activity() {
             page.addView(makeText("सेवा क्षेत्र चुनें", 14, navy, true))
             registrationServiceArea = Spinner(this).apply {
                 adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item,
-                    listOf("पूर्णिया पूर्व, Purnia", "कसबा, Purnia", "अमौर, Purnia", "बैसा, Purnia", "बैसी, Purnia", "बनमनखी, Purnia", "बरहरा कोठी, Purnia", "भवानीपुर, Purnia", "डगरुआ, Purnia", "धमदाहा, Purnia", "जलालगढ़, Purnia", "कृत्यानंद नगर, Purnia", "रूपौली, Purnia", "श्रीनगर, Purnia"))
+                    purniaServiceAreas)
                 setPadding(dp(8), dp(8), dp(8), dp(8))
                 background = rounded(white, 10)
             }
@@ -1429,7 +1450,7 @@ class MainActivity : Activity() {
                 if (role == "seller") {
                     payload.put("businessName", fields["businessName"]?.text?.toString()?.trim().orEmpty())
                     payload.put("pickupAddress", fields["pickupAddress"]?.text?.toString()?.trim().orEmpty())
-                    payload.put("serviceArea", registrationServiceArea?.selectedItem?.toString().orEmpty())
+                    payload.put("serviceArea", (registrationServiceArea?.selectedItem as? ServiceAreaOption)?.value.orEmpty())
                 } else if (role == "delivery") {
                     payload.put("vehicleType", registrationVehicleType?.selectedItem?.toString().orEmpty())
                     val vehicleNumber = fields["vehicleNumber"]?.text?.toString()?.trim().orEmpty()
