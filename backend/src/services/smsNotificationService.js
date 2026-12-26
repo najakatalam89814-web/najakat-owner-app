@@ -13,7 +13,6 @@ function getMsg91Config() {
     enabled: true,
     authKey,
     templateId,
-    senderId: process.env.MSG91_SENDER_ID || "",
   };
 }
 
@@ -34,7 +33,6 @@ export async function sendDeliveryOtpSms({ phone, otp }) {
     VAR1: String(otp),
     VAR2: "10 minutes",
   };
-  if (config.senderId) recipient.sender = config.senderId;
 
   let response;
   try {
