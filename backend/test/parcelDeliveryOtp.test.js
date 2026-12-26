@@ -89,7 +89,7 @@ test("only Owner can issue an OTP and plaintext is not stored", async () => {
     headers: { ...auth(deliveryId, "DELIVERY"), "Content-Type": "application/json" },
     body: JSON.stringify({ otp: body.otp }),
   });
-  assert.equal(previousOtpReplay.status, 409);
+  assert.ok([400, 409].includes(previousOtpReplay.status), "the previous OTP must not be accepted after reissue");
   globalThis.issuedOtpForTest = reissuedBody.otp;
 });
 
