@@ -97,7 +97,7 @@ test("Seller packing record is saved, audited and never changes booked price or 
 
 
 test("A revised packing record reopens Owner review and clears the previous decision", async () => {
-  db.prepare("UPDATE seller_packing_records SET review_status = 'APPROVED', reviewed_by = 999, reviewed_at = datetime('now'), review_note = 'Previously checked' WHERE parcel_id = ?").run(parcelId);
+  db.prepare("UPDATE seller_packing_records SET review_status = 'APPROVED', reviewed_by = ${sellerId}, reviewed_at = datetime('now'), review_note = 'Previously checked' WHERE parcel_id = ?").run(parcelId);
 
   const revisedPacking = { ...packing, actualWeightKg: 2.75, lengthCm: 32 };
   const response = await savePacking(sellerId, "NRK-2026-000101", revisedPacking);
