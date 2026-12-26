@@ -359,6 +359,51 @@ test("Owner cannot assign a parcel to a Delivery Partner approved for a differen
   assert.equal(db.prepare("SELECT COUNT(*) AS count FROM audit_logs WHERE entity_type = 'PARCEL' AND entity_id = ? AND action = 'PARCEL_PICKUP_ASSIGNED'").get(String(parcelIdForMismatch)).count, 0);
 });
 
+test("Owner can assign paid parcels to matching approved Delivery Partners in all 14 Purnia blocks", async () => {
+  const areas = [
+    ["PURNIA_EAST", "Purnia East"], ["KASBA", "Kasba"], ["AMOUR", "Amour"],
+    ["BAISA", "Baisa"], ["BAISI", "Baisi"], ["BANMANKHI", "Banmankhi"],
+    ["BARHARA_KOTHI", "Barhara Kothi"], ["BHAWANIPUR", "Bhawanipur"],
+    ["DAGARUA", "Dagarua"], ["DHAMDAHA", "Dhamdaha"], ["JALALGARH", "Jalalgarh"],
+    ["KRITYANAND_NAGAR", "Krityanand Nagar"], ["RUPAULI", "Rupauli"], ["SRINAGAR", "Srinagar"],
+  ];
+
+  for (let index = 0; index < areas.length; index += 1) {
+    const [pickupArea, blockName] = areas[index];
+    const phone = String(9199000100 + index);
+    const partnerId = Number(db.prepare(
+      "INSERT INTO users (full_name, phone, role, is_active) VALUES (?, ?, 'DELIVERY', 1)",
+    ).run(`Partner ${blockName}`, phone).lastInsertRowid);
+    db.prepare(
+      "INSERT INTO delivery_profiles (user_id, vehicle_type, vehicle_number, service_area, approval_status) VALUES (?, 'TWO_WHEELER', ?, ?, 'APPROVED')",
+    ).run(partnerId, `BR-11-T${String(index).padStart(3, "0")}`, `${blockName}, Purnia`);
+
+    const trackingId = `NRK-2026-${String(100100 + index).padStart(6, "0")}`;
+    const parcelId = Number(db.prepare(`
+      INSERT INTO parcels (
+        tracking_id, customer_id, sender_name, sender_phone, pickup_address, pickup_area,
+        receiver_name, receiver_phone, delivery_address, item_category,
+        item_description, weight_kg, quoted_amount_paise, final_amount_paise,
+        payment_method, payment_status, status
+      ) VALUES (?, ?, 'Sender', ?, ?, ?,
+        'Receiver', ?, 'Delivery Address', 'STATIONERY',
+        'Test parcel', 1, 10000, 10000, 'CASH', 'PAID', 'BOOKED')
+    `).run(trackingId, customerId, phone, blockName, pickupArea, phone).lastInsertRowid);
+
+    const response = await fetch(`${baseUrl}/api/v1/owner/parcels/${trackingId}/assign-delivery`, {
+      method: "PATCH",
+      headers: { ...auth(), "Content-Type": "application/json" },
+      body: JSON.stringify({ deliveryPartnerId: partnerId }),
+    });
+    const body = await response.json();
+    assert.equal(response.status, 200, `${blockName}: ${body.message}`);
+    assert.equal(body.status, "PICKUP_ASSIGNED");
+    const saved = db.prepare("SELECT delivery_partner_id, status FROM parcels WHERE id = ?").get(parcelId);
+    assert.equal(saved.delivery_partner_id, partnerId);
+    assert.equal(saved.status, "PICKUP_ASSIGNED");
+  }
+});
+
 test("Owner cannot assign the same parcel twice or replace its assigned partner", async () => {
   const assignableTrackingId = "NRK-2026-000002";
   const assignableParcelId = Number(db.prepare(`
