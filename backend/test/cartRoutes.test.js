@@ -1,0 +1,168 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import jwt from "jsonwebtoken";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const testDirectory = mkdtempSync(join(tmpdir(), "najakat-cart-"));
+process.env.NODE_ENV = "test";
+process.env.DATABASE_PATH = join(testDirectory, "cart.sqlite");
+process.env.JWT_SECRET = "test-cart-secret-that-is-at-least-32-bytes";
+
+const { db, initializeDatabase, closeDatabase } = await import("../src/config/database.js");
+const { default: app } = await import("../src/server.js");
+initializeDatabase();
+
+function addUser(name, phone, role) {
+  return Number(db.prepare(
+    "INSERT INTO users (full_name, phone, role) VALUES (?, ?, ?)",
+  ).run(name, phone, role).lastInsertRowid);
+}
+const ownerId = addUser("Cart Owner", "9400000001", "OWNER");
+const sellerId = addUser("Cart Seller", "9400000002", "SELLER");
+const customerId = addUser("Cart Customer", "9400000003", "CUSTOMER");
+db.prepare(
+  "INSERT INTO seller_profiles (user_id, business_name, pickup_address, service_area, approval_status) VALUES (?, 'Cart Store', 'Kasba Ward 1', 'Kasba, Purnia', 'APPROVED')",
+).run(sellerId);
+
+const server = app.listen(0);
+await new Promise((resolve) => server.once("listening", resolve));
+const baseUrl = `http://127.0.0.1:${server.address().port}`;
+
+function headers(userId, role) {
+  const token = jwt.sign({ role }, process.env.JWT_SECRET, {
+    subject: String(userId), issuer: "najakat-express",
+    audience: "najakat-express-apps", expiresIn: "5m", algorithm: "HS256",
+  });
+  return { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
+}
+
+async function createApprovedProduct(stockQuantity = 8) {
+  const submitted = await fetch(`${baseUrl}/api/v1/seller/products`, {
+    method: "POST",
+    headers: headers(sellerId, "SELLER"),
+    body: JSON.stringify({
+      name: "Steel Storage Box",
+      description: "A durable steel storage box for home and kitchen use.",
+      category: "KITCHEN_UTENSILS",
+      sku: `CART-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+      pricePaise: 12500,
+      stockQuantity,
+      weightGrams: 350,
+      imageUrls: [],
+    }),
+  });
+  assert.equal(submitted.status, 201);
+  const productId = (await submitted.json()).product.id;
+  const approval = await fetch(`${baseUrl}/api/v1/owner/catalog/${productId}/review`, {
+    method: "PATCH",
+    headers: headers(ownerId, "OWNER"),
+    body: JSON.stringify({ decision: "APPROVE", note: "Checked for cart test." }),
+  });
+  assert.equal(approval.status, 200);
+  return productId;
+}
+
+test("Customer can add, read, change quantity and remove their own cart item", async () => {
+  const productId = await createApprovedProduct();
+  const added = await fetch(`${baseUrl}/api/v1/customer/cart/items`, {
+    method: "POST",
+    headers: headers(customerId, "CUSTOMER"),
+    body: JSON.stringify({ productId, quantity: 2 }),
+  });
+  const addedBody = await added.json();
+  assert.equal(added.status, 200);
+  assert.equal(addedBody.cart.itemCount, 2);
+  assert.equal(addedBody.cart.subtotalPaise, 25000);
+  assert.equal(addedBody.cart.items[0].available, true);
+
+  const addedAgain = await fetch(`${baseUrl}/api/v1/customer/cart/items`, {
+    method: "POST",
+    headers: headers(customerId, "CUSTOMER"),
+    body: JSON.stringify({ productId, quantity: 1 }),
+  });
+  const addedAgainBody = await addedAgain.json();
+  assert.equal(addedAgain.status, 200);
+  assert.equal(addedAgainBody.cart.itemCount, 3);
+  assert.equal(addedAgainBody.cart.subtotalPaise, 37500);
+
+  const read = await fetch(`${baseUrl}/api/v1/customer/cart`, {
+    headers: headers(customerId, "CUSTOMER"),
+  });
+  assert.equal((await read.json()).cart.items.length, 1);
+
+  const changed = await fetch(`${baseUrl}/api/v1/customer/cart/items/${productId}`, {
+    method: "PATCH",
+    headers: headers(customerId, "CUSTOMER"),
+    body: JSON.stringify({ quantity: 4 }),
+  });
+  assert.equal(changed.status, 200);
+  assert.equal((await changed.json()).cart.subtotalPaise, 50000);
+
+  const removed = await fetch(`${baseUrl}/api/v1/customer/cart/items/${productId}`, {
+    method: "DELETE",
+    headers: headers(customerId, "CUSTOMER"),
+  });
+  assert.equal(removed.status, 200);
+  assert.equal((await removed.json()).cart.itemCount, 0);
+});
+
+test("Cart rejects unavailable products, invalid quantities and quantities above stock", async () => {
+  const productId = await createApprovedProduct(3);
+  const tooMany = await fetch(`${baseUrl}/api/v1/customer/cart/items`, {
+    method: "POST",
+    headers: headers(customerId, "CUSTOMER"),
+    body: JSON.stringify({ productId, quantity: 4 }),
+  });
+  assert.equal(tooMany.status, 409);
+  assert.equal((await tooMany.json()).availableStock, 3);
+
+  const invalid = await fetch(`${baseUrl}/api/v1/customer/cart/items`, {
+    method: "POST",
+    headers: headers(customerId, "CUSTOMER"),
+    body: JSON.stringify({ productId, quantity: 0 }),
+  });
+  assert.equal(invalid.status, 400);
+
+  db.prepare("UPDATE catalog_products SET status = 'REJECTED' WHERE id = ?").run(productId);
+  const unavailable = await fetch(`${baseUrl}/api/v1/customer/cart/items`, {
+    method: "POST",
+    headers: headers(customerId, "CUSTOMER"),
+    body: JSON.stringify({ productId, quantity: 1 }),
+  });
+  assert.equal(unavailable.status, 404);
+});
+
+test("Cart endpoints require an authenticated Customer and do not expose another account cart", async () => {
+  const productId = await createApprovedProduct();
+  const noAuth = await fetch(`${baseUrl}/api/v1/customer/cart`);
+  assert.equal(noAuth.status, 401);
+
+  const wrongRole = await fetch(`${baseUrl}/api/v1/customer/cart`, {
+    headers: headers(sellerId, "SELLER"),
+  });
+  assert.equal(wrongRole.status, 403);
+
+  await fetch(`${baseUrl}/api/v1/customer/cart/items`, {
+    method: "POST",
+    headers: headers(customerId, "CUSTOMER"),
+    body: JSON.stringify({ productId, quantity: 2 }),
+  });
+  const otherCustomerId = addUser("Other Customer", "9400000004", "CUSTOMER");
+  const otherCart = await fetch(`${baseUrl}/api/v1/customer/cart`, {
+    headers: headers(otherCustomerId, "CUSTOMER"),
+  });
+  assert.equal((await otherCart.json()).cart.itemCount, 0);
+
+  const auditCount = db.prepare(
+    "SELECT COUNT(*) AS count FROM audit_logs WHERE actor_user_id = ? AND entity_type = 'CUSTOMER_CART' AND entity_id = ?",
+  ).get(customerId, String(productId)).count;
+  assert.equal(auditCount, 1);
+});
+
+test.after(async () => {
+  await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+  closeDatabase();
+  rmSync(testDirectory, { recursive: true, force: true });
+});

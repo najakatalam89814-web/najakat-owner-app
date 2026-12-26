@@ -94,6 +94,24 @@ export function initializeDatabase() {
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
+    CREATE TABLE IF NOT EXISTS seller_packing_records (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      parcel_id INTEGER NOT NULL UNIQUE REFERENCES parcels(id) ON DELETE RESTRICT,
+      seller_id INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+      actual_weight_kg REAL NOT NULL CHECK (actual_weight_kg > 0 AND actual_weight_kg <= 1000),
+      length_cm REAL NOT NULL CHECK (length_cm > 0 AND length_cm <= 2000),
+      width_cm REAL NOT NULL CHECK (width_cm > 0 AND width_cm <= 2000),
+      height_cm REAL NOT NULL CHECK (height_cm > 0 AND height_cm <= 2000),
+      checklist_json TEXT NOT NULL,
+      review_status TEXT NOT NULL DEFAULT 'PENDING'
+        CHECK (review_status IN ('PENDING', 'REVIEWED', 'RECHECK_REQUIRED')),
+      reviewed_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      reviewed_at TEXT,
+      review_note TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
     CREATE TABLE IF NOT EXISTS delivery_otp_challenges (
       parcel_id INTEGER PRIMARY KEY REFERENCES parcels(id) ON DELETE RESTRICT,
       otp_salt TEXT NOT NULL,
@@ -137,9 +155,6 @@ export function initializeDatabase() {
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
-    CREATE INDEX IF NOT EXISTS idx_price_reviews_parcel_created
-      ON parcel_price_reviews(parcel_id, created_at DESC);
-
     CREATE TABLE IF NOT EXISTS parcel_pricing_tariff (
       id INTEGER PRIMARY KEY CHECK (id = 1),
       base_fee_paise INTEGER NOT NULL CHECK (base_fee_paise >= 0),
@@ -165,6 +180,82 @@ export function initializeDatabase() {
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
+    CREATE TABLE IF NOT EXISTS payment_attempts (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      parcel_id INTEGER NOT NULL REFERENCES parcels(id) ON DELETE RESTRICT,
+      amount_paise INTEGER NOT NULL CHECK (amount_paise > 0),
+      method TEXT NOT NULL CHECK (method IN ('UPI', 'CARD', 'NET_BANKING', 'WALLET')),
+      provider TEXT,
+      provider_order_id TEXT UNIQUE,
+      provider_payment_id TEXT UNIQUE,
+      idempotency_key TEXT NOT NULL UNIQUE,
+      status TEXT NOT NULL DEFAULT 'CREATED'
+        CHECK (status IN ('CREATED', 'PENDING', 'SUCCEEDED', 'FAILED', 'CANCELLED', 'EXPIRED')),
+      failure_code TEXT,
+      failure_message TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      completed_at TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS payment_refunds (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      payment_id INTEGER NOT NULL REFERENCES payments(id) ON DELETE RESTRICT,
+      amount_paise INTEGER NOT NULL CHECK (amount_paise > 0),
+      reason TEXT NOT NULL CHECK (length(reason) BETWEEN 4 AND 500),
+      status TEXT NOT NULL DEFAULT 'REQUESTED'
+        CHECK (status IN ('REQUESTED', 'APPROVED', 'PROCESSING', 'SUCCEEDED', 'FAILED', 'REJECTED')),
+      provider_refund_id TEXT UNIQUE,
+      requested_by INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+      reviewed_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      reviewed_at TEXT,
+      failure_code TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      completed_at TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS payment_receipts (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      payment_id INTEGER NOT NULL UNIQUE REFERENCES payments(id) ON DELETE RESTRICT,
+      receipt_number TEXT NOT NULL UNIQUE,
+      issued_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS serviceable_localities (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      locality_name TEXT NOT NULL COLLATE NOCASE,
+      block_name TEXT NOT NULL,
+      post_office_name TEXT NOT NULL,
+      pincode TEXT NOT NULL CHECK (length(pincode) = 6 AND pincode NOT GLOB '*[^0-9]*'),
+      verification_source TEXT,
+      verified_at TEXT,
+      status TEXT NOT NULL DEFAULT 'PENDING_VERIFICATION' CHECK (status IN ('PENDING_VERIFICATION','ACTIVE','PAUSED')),
+      approved_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      approved_at TEXT,
+      created_by INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE(locality_name, block_name, post_office_name, pincode),
+      CHECK (status <> 'ACTIVE' OR (verification_source IS NOT NULL AND verified_at IS NOT NULL AND approved_by IS NOT NULL AND approved_at IS NOT NULL))
+    );
+    CREATE INDEX IF NOT EXISTS idx_serviceable_localities_lookup
+      ON serviceable_localities(locality_name COLLATE NOCASE, pincode, status);
+
+    CREATE TABLE IF NOT EXISTS owner_expenses (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      category TEXT NOT NULL CHECK (category IN ('FUEL', 'PACKAGING', 'RENT', 'SALARY', 'MAINTENANCE', 'COMMUNICATION', 'GENERAL', 'OTHER')),
+      amount_paise INTEGER NOT NULL CHECK (amount_paise > 0),
+      description TEXT NOT NULL CHECK (length(description) BETWEEN 3 AND 300),
+      payment_method TEXT NOT NULL CHECK (payment_method IN ('CASH', 'UPI', 'OTHER')),
+      expense_date TEXT NOT NULL CHECK (length(expense_date) = 10),
+      receipt_reference TEXT,
+      created_by INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_owner_expenses_date
+      ON owner_expenses(expense_date, id DESC);
+
     CREATE TABLE IF NOT EXISTS payout_ledger (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
@@ -175,7 +266,9 @@ export function initializeDatabase() {
         CHECK (status IN ('PENDING', 'APPROVED', 'PAID', 'REVERSED')),
       reference_note TEXT,
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
-      settled_at TEXT
+      settled_at TEXT,
+      settlement_reference TEXT,
+      settled_by INTEGER REFERENCES users(id) ON DELETE SET NULL
     );
 
     CREATE TABLE IF NOT EXISTS audit_logs (
@@ -189,6 +282,66 @@ export function initializeDatabase() {
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
+    CREATE TABLE IF NOT EXISTS support_cases (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      case_number TEXT NOT NULL UNIQUE,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+      parcel_id INTEGER REFERENCES parcels(id) ON DELETE RESTRICT,
+      category TEXT NOT NULL CHECK (category IN ('PARCEL_DELAY', 'PICKUP', 'DELIVERY', 'PAYMENT', 'APP_TECHNICAL', 'OTHER')),
+      title TEXT NOT NULL CHECK (length(title) BETWEEN 4 AND 120),
+      description TEXT NOT NULL CHECK (length(description) BETWEEN 10 AND 2000),
+      status TEXT NOT NULL DEFAULT 'OPEN' CHECK (status IN ('OPEN', 'IN_REVIEW', 'RESOLVED', 'CLOSED')),
+      owner_note TEXT,
+      customer_message TEXT,
+      reviewed_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      reviewed_at TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS catalog_products (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      seller_id INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+      name TEXT NOT NULL CHECK (length(name) BETWEEN 3 AND 120),
+      description TEXT NOT NULL CHECK (length(description) BETWEEN 10 AND 3000),
+      category TEXT NOT NULL,
+      sku TEXT,
+      price_paise INTEGER NOT NULL CHECK (price_paise > 0),
+      compare_at_price_paise INTEGER CHECK (compare_at_price_paise IS NULL OR compare_at_price_paise >= price_paise),
+      stock_quantity INTEGER NOT NULL DEFAULT 0 CHECK (stock_quantity >= 0),
+      weight_grams INTEGER NOT NULL CHECK (weight_grams > 0 AND weight_grams <= 1000000),
+      image_urls_json TEXT NOT NULL DEFAULT '[]',
+      status TEXT NOT NULL DEFAULT 'PENDING_REVIEW'
+        CHECK (status IN ('PENDING_REVIEW', 'ACTIVE', 'REJECTED', 'ARCHIVED')),
+      review_note TEXT,
+      reviewed_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      reviewed_at TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_catalog_products_public
+      ON catalog_products(status, category, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_catalog_products_seller
+      ON catalog_products(seller_id, status, updated_at DESC);
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_catalog_products_seller_sku
+      ON catalog_products(seller_id, sku) WHERE sku IS NOT NULL AND sku <> '';
+
+    CREATE TABLE IF NOT EXISTS customer_cart_items (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      customer_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      product_id INTEGER NOT NULL REFERENCES catalog_products(id) ON DELETE CASCADE,
+      quantity INTEGER NOT NULL CHECK (quantity BETWEEN 1 AND 99),
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE(customer_id, product_id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_customer_cart_customer_updated
+      ON customer_cart_items(customer_id, updated_at DESC);
+
+    CREATE INDEX IF NOT EXISTS idx_support_cases_user_created
+      ON support_cases(user_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_support_cases_status_created
+      ON support_cases(status, created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_users_role_active
       ON users(role, is_active);
     CREATE INDEX IF NOT EXISTS idx_parcels_customer_created
@@ -197,6 +350,8 @@ export function initializeDatabase() {
       ON parcels(status, created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_parcels_delivery_partner
       ON parcels(delivery_partner_id, status);
+    CREATE INDEX IF NOT EXISTS idx_seller_packing_seller_updated
+      ON seller_packing_records(seller_id, updated_at DESC);
     CREATE INDEX IF NOT EXISTS idx_parcel_events_parcel_created
       ON parcel_events(parcel_id, created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_hub_scans_parcel_created
@@ -211,6 +366,59 @@ export function initializeDatabase() {
     CREATE INDEX IF NOT EXISTS idx_audit_logs_actor_created
       ON audit_logs(actor_user_id, created_at DESC);
   `);
+
+  const supportColumns = new Set(
+    db.prepare("PRAGMA table_info(support_cases)").all().map((column) => column.name),
+  );
+  if (!supportColumns.has("customer_message")) {
+    db.exec("ALTER TABLE support_cases ADD COLUMN customer_message TEXT");
+  }
+
+  const packingColumns = new Set(
+    db.prepare("PRAGMA table_info(seller_packing_records)").all().map((column) => column.name),
+  );
+  for (const [column, definition] of [
+    ["review_status", "TEXT NOT NULL DEFAULT 'PENDING'"],
+    ["reviewed_by", "INTEGER REFERENCES users(id) ON DELETE SET NULL"],
+    ["reviewed_at", "TEXT"],
+    ["review_note", "TEXT"],
+  ]) {
+    if (!packingColumns.has(column)) {
+      db.exec(`ALTER TABLE seller_packing_records ADD COLUMN ${column} ${definition}`);
+    }
+  }
+
+  const parcelColumns = new Set(
+    db.prepare("PRAGMA table_info(parcels)").all().map((column) => column.name),
+  );
+  for (const column of ["pickup_area", "pickup_locality", "pickup_post_office", "pickup_pincode", "delivery_area", "delivery_locality", "delivery_post_office", "delivery_pincode"]) {
+    if (!parcelColumns.has(column)) {
+      db.exec(`ALTER TABLE parcels ADD COLUMN ${column} TEXT`);
+    }
+  }
+
+  const refreshedParcelColumns = new Set(
+    db.prepare("PRAGMA table_info(parcels)").all().map((column) => column.name),
+  );
+  if (!refreshedParcelColumns.has("public_tracking_token_hash")) {
+    db.exec("ALTER TABLE parcels ADD COLUMN public_tracking_token_hash TEXT");
+  }
+  db.exec(
+    "CREATE UNIQUE INDEX IF NOT EXISTS idx_parcels_public_tracking_token_hash ON parcels(public_tracking_token_hash) WHERE public_tracking_token_hash IS NOT NULL",
+  );
+
+  const payoutColumns = new Set(
+    db.prepare("PRAGMA table_info(payout_ledger)").all().map((column) => column.name),
+  );
+  if (!payoutColumns.has("settlement_reference")) {
+    db.exec("ALTER TABLE payout_ledger ADD COLUMN settlement_reference TEXT");
+  }
+  if (!payoutColumns.has("settled_by")) {
+    db.exec("ALTER TABLE payout_ledger ADD COLUMN settled_by INTEGER REFERENCES users(id) ON DELETE SET NULL");
+  }
+  db.exec(
+    "CREATE UNIQUE INDEX IF NOT EXISTS idx_payout_ledger_settlement_reference ON payout_ledger(settlement_reference) WHERE settlement_reference IS NOT NULL",
+  );
 
   return db;
 }

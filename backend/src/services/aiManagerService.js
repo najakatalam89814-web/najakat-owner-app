@@ -5,6 +5,32 @@ const autonomousActions = new Set(AI_MANAGER_POLICY.ALLOWED_WITHIN_APPROVED_RULE
 const approvalActions = new Set(AI_MANAGER_POLICY.OWNER_APPROVAL_REQUIRED);
 const neverAutonomousActions = new Set(AI_MANAGER_POLICY.NEVER_AUTONOMOUSLY);
 
+const SENSITIVE_AUDIT_KEY = /(password|passcode|otp|token|secret|authorization|cookie|bank|account.?number|upi.?id|ifsc|pin)/i;
+
+/**
+ * Keep credentials and excessive/untrusted payloads out of permanent audit logs.
+ * The budget and depth limits also make circular or oversized input fail closed.
+ */
+function sanitizeAuditValue(value, depth = 0, budget = { remaining: 200 }) {
+  budget.remaining -= 1;
+  if (budget.remaining < 0 || depth > 5) return "[TRUNCATED]";
+  if (value === null || typeof value === "boolean" || typeof value === "number") return value;
+  if (typeof value === "string") return value.slice(0, 500);
+  if (Array.isArray(value)) {
+    return value.slice(0, 20).map((item) => sanitizeAuditValue(item, depth + 1, budget));
+  }
+  if (typeof value === "object") {
+    const clean = {};
+    for (const [key, item] of Object.entries(value).slice(0, 30)) {
+      clean[String(key).slice(0, 80)] = SENSITIVE_AUDIT_KEY.test(key)
+        ? "[REDACTED]"
+        : sanitizeAuditValue(item, depth + 1, budget);
+    }
+    return clean;
+  }
+  return String(value).slice(0, 100);
+}
+
 /**
  * Classify an AI-proposed action before any application code executes it.
  * This function only decides and records; it never performs the business action.
@@ -60,7 +86,7 @@ export function evaluateAiManagerAction({
       proposedAction: action,
       decision,
       reason,
-      details,
+      details: sanitizeAuditValue(details),
     }),
     ip,
   );

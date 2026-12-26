@@ -5,7 +5,7 @@ import { db } from "../config/database.js";
 import { HTTP_STATUS, PARCEL, PARCEL_STATUSES, USER_ROLES } from "../config/constants.js";
 import { allowRoles, requireAuth } from "../middleware/auth.js";
 import { calculateParcelPriceSuggestion } from "../services/parcelPricingService.js";
-import { getOwnerDashboard } from "../services/ownerDashboardService.js";
+import { getOwnerDashboard, getOwnerDailyReport } from "../services/ownerDashboardService.js";
 
 const router = Router();
 const trackingSchema = z.string().regex(PARCEL.TRACKING_ID_PATTERN);
@@ -44,6 +44,10 @@ const payoutAllocationSchema = z.object({
   note: z.string().trim().min(5).max(300),
 }).strict();
 
+const payoutSettlementSchema = z.object({
+  transferReference: z.string().trim().min(6).max(100).regex(/^[A-Za-z0-9][A-Za-z0-9/_-]{5,99}$/),
+}).strict();
+
 const approvalStatusSchema = z.object({
   status: z.enum(["APPROVED", "REJECTED", "SUSPENDED"]),
   note: z.string().trim().max(300).optional(),
@@ -54,6 +58,26 @@ const approvalListSchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(50),
   offset: z.coerce.number().int().min(0).max(100000).default(0),
 }).strict();
+
+const ownerExpenseSchema = z.object({
+  category: z.enum(["FUEL", "PACKAGING", "RENT", "SALARY", "MAINTENANCE", "COMMUNICATION", "GENERAL", "OTHER"]),
+  amountPaise: z.number().int().positive().max(100000000),
+  description: z.string().trim().min(3).max(300),
+  paymentMethod: z.enum(["CASH", "UPI", "OTHER"]),
+  expenseDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  receiptReference: z.string().trim().max(100).optional(),
+}).strict();
+
+const expenseListSchema = z.object({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  offset: z.coerce.number().int().min(0).max(100000).default(0),
+}).strict();
+
+function isValidCalendarDate(value) {
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}
 
 const assignmentSchema = z.object({
   deliveryPartnerId: z.number().int().positive(),
@@ -67,6 +91,136 @@ router.get(
     return res.status(HTTP_STATUS.OK).json({
       success: true,
       dashboard: getOwnerDashboard(db),
+    });
+  },
+);
+
+router.get(
+  "/daily-report",
+  requireAuth,
+  allowRoles(USER_ROLES.OWNER),
+  (req, res) => {
+    const parsed = z.object({
+      date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    }).strict().safeParse(req.query);
+    const requestedDate = parsed.success ? new Date(`${parsed.data.date}T00:00:00.000Z`) : null;
+    if (!parsed.success || Number.isNaN(requestedDate.getTime()) || requestedDate.toISOString().slice(0, 10) !== parsed.data.date) {
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({
+        success: false,
+        message: "Date must be a valid calendar date in YYYY-MM-DD format.",
+      });
+    }
+    return res.status(HTTP_STATUS.OK).json({
+      success: true,
+      report: getOwnerDailyReport(db, parsed.data.date),
+    });
+  },
+);
+
+router.post(
+  "/expenses",
+  requireAuth,
+  allowRoles(USER_ROLES.OWNER),
+  (req, res) => {
+    const parsed = ownerExpenseSchema.safeParse(req.body);
+    if (!parsed.success || !isValidCalendarDate(parsed.data?.expenseDate)) {
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({
+        success: false,
+        message: "खर्च की तारीख, श्रेणी, रकम और विवरण सही भरें।",
+      });
+    }
+    const expense = parsed.data;
+    // Keep the financial record and its audit trail indivisible: if either write
+    // fails, SQLite rolls back both so reports never contain an unaudited expense.
+    const id = db.transaction(() => {
+      const result = db.prepare(`
+        INSERT INTO owner_expenses
+          (category, amount_paise, description, payment_method, expense_date, receipt_reference, created_by)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+      `).run(
+        expense.category,
+        expense.amountPaise,
+        expense.description,
+        expense.paymentMethod,
+        expense.expenseDate,
+        expense.receiptReference || null,
+        req.auth.userId,
+      );
+      const expenseId = Number(result.lastInsertRowid);
+      db.prepare(`
+        INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details_json, ip_address)
+        VALUES (?, 'OWNER_EXPENSE_RECORDED', 'OWNER_EXPENSE', ?, ?, ?)
+      `).run(req.auth.userId, String(expenseId), JSON.stringify({
+        category: expense.category,
+        amountPaise: expense.amountPaise,
+        paymentMethod: expense.paymentMethod,
+        expenseDate: expense.expenseDate,
+      }), req.ip || null);
+      return expenseId;
+    })();
+    return res.status(HTTP_STATUS.CREATED).json({
+      success: true,
+      expense: { id, ...expense },
+      message: "खर्च दर्ज हुआ। कोई भुगतान अपने-आप नहीं किया गया।",
+    });
+  },
+);
+
+router.get(
+  "/expenses",
+  requireAuth,
+  allowRoles(USER_ROLES.OWNER),
+  (req, res) => {
+    const parsed = expenseListSchema.safeParse(req.query);
+    if (!parsed.success || (parsed.data.date && !isValidCalendarDate(parsed.data.date))) {
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({
+        success: false,
+        message: "खर्च रिपोर्ट के फ़िल्टर सही नहीं हैं।",
+      });
+    }
+    const { date, limit, offset } = parsed.data;
+    const rows = date
+      ? db.prepare(`
+          SELECT id, category, amount_paise, description, payment_method, expense_date,
+            receipt_reference, created_by, created_at
+          FROM owner_expenses WHERE expense_date = ?
+          ORDER BY id DESC LIMIT ? OFFSET ?
+        `).all(date, limit, offset)
+      : db.prepare(`
+          SELECT id, category, amount_paise, description, payment_method, expense_date,
+            receipt_reference, created_by, created_at
+          FROM owner_expenses
+          ORDER BY id DESC LIMIT ? OFFSET ?
+        `).all(limit, offset);
+    const totals = date
+      ? db.prepare("SELECT COALESCE(SUM(amount_paise), 0) AS amount, COUNT(*) AS count FROM owner_expenses WHERE expense_date = ?").get(date)
+      : db.prepare("SELECT COALESCE(SUM(amount_paise), 0) AS amount, COUNT(*) AS count FROM owner_expenses").get();
+    return res.status(HTTP_STATUS.OK).json({
+      success: true,
+      expenses: rows,
+      totals: { amountPaise: Number(totals.amount || 0), count: Number(totals.count || 0) },
+      pagination: { limit, offset, total: Number(totals.count || 0), hasMore: offset + rows.length < Number(totals.count || 0) },
+    });
+  },
+);
+
+router.get(
+  "/ai-manager/status",
+  requireAuth,
+  allowRoles(USER_ROLES.OWNER),
+  (_req, res) => {
+    // Fail closed until a provider, privacy review, and cost controls are approved.
+    // This endpoint deliberately performs no external request and exposes no business data.
+    return res.status(HTTP_STATUS.OK).json({
+      success: true,
+      aiManager: {
+        available: false,
+        providerConfigured: false,
+        mode: "DISABLED",
+        message: "AI सेवा अभी जुड़ी नहीं है।",
+        externalRequestsEnabled: false,
+        writeActionsEnabled: false,
+      },
     });
   },
 );
@@ -305,6 +459,110 @@ router.patch(
       success: true,
       userId: userId.data,
       approvalStatus: parsed.data.status,
+    });
+  },
+);
+
+router.get(
+  "/packing-reviews",
+  requireAuth,
+  allowRoles(USER_ROLES.OWNER),
+  (req, res) => {
+    const parsed = z.object({
+      status: z.enum(["PENDING", "REVIEWED", "RECHECK_REQUIRED"]).default("PENDING"),
+      limit: z.coerce.number().int().min(1).max(100).default(50),
+      offset: z.coerce.number().int().min(0).max(100000).default(0),
+    }).strict().safeParse(req.query);
+    if (!parsed.success) {
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({ success: false, message: "Invalid packing review filters." });
+    }
+    const { status, limit, offset } = parsed.data;
+    const rows = db.prepare(`
+      SELECT p.tracking_id, p.weight_kg AS booked_weight_kg, p.status AS parcel_status,
+        r.actual_weight_kg, r.length_cm, r.width_cm, r.height_cm,
+        r.review_status, r.review_note, r.created_at, r.updated_at,
+        u.id AS seller_id, u.full_name AS seller_name
+      FROM seller_packing_records r
+      JOIN parcels p ON p.id = r.parcel_id
+      JOIN users u ON u.id = r.seller_id
+      WHERE r.review_status = ?
+        AND ABS(r.actual_weight_kg - p.weight_kg) > 0.01
+      ORDER BY r.updated_at ASC
+      LIMIT ? OFFSET ?
+    `).all(status, limit, offset);
+    const total = db.prepare(`
+      SELECT COUNT(*) AS count
+      FROM seller_packing_records r JOIN parcels p ON p.id = r.parcel_id
+      WHERE r.review_status = ? AND ABS(r.actual_weight_kg - p.weight_kg) > 0.01
+    `).get(status).count;
+    return res.status(HTTP_STATUS.OK).json({
+      success: true,
+      packingReviews: rows,
+      pagination: { limit, offset, total, hasMore: offset + rows.length < total },
+      pricingChanged: false,
+    });
+  },
+);
+
+router.patch(
+  "/parcels/:trackingId/packing-review",
+  requireAuth,
+  allowRoles(USER_ROLES.OWNER),
+  (req, res) => {
+    const tracking = trackingSchema.safeParse(req.params.trackingId);
+    const parsed = z.object({
+      status: z.enum(["REVIEWED", "RECHECK_REQUIRED"]),
+      note: z.string().trim().min(5).max(300),
+    }).strict().safeParse(req.body);
+    if (!tracking.success || !parsed.success) {
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({
+        success: false,
+        message: "Valid NRK tracking ID, review decision and a note of at least 5 characters are required.",
+      });
+    }
+    const record = db.prepare(`
+      SELECT r.id, r.parcel_id, r.actual_weight_kg, r.review_status,
+        p.tracking_id, p.weight_kg AS booked_weight_kg
+      FROM seller_packing_records r JOIN parcels p ON p.id = r.parcel_id
+      WHERE p.tracking_id = ?
+    `).get(tracking.data);
+    if (!record) return res.status(HTTP_STATUS.NOT_FOUND).json({ success: false, message: "Packing record not found." });
+    if (Math.abs(record.actual_weight_kg - record.booked_weight_kg) <= 0.01) {
+      return res.status(HTTP_STATUS.CONFLICT).json({ success: false, message: "There is no weight difference to review." });
+    }
+    if (record.review_status !== "PENDING") {
+      return res.status(HTTP_STATUS.CONFLICT).json({ success: false, message: "Packing record has already been reviewed. Refresh the list." });
+    }
+    const review = db.transaction(() => {
+      const changed = db.prepare(`
+        UPDATE seller_packing_records
+        SET review_status = ?, reviewed_by = ?, reviewed_at = datetime('now'),
+            review_note = ?, updated_at = datetime('now')
+        WHERE id = ? AND review_status = 'PENDING'
+      `).run(parsed.data.status, req.auth.userId, parsed.data.note, record.id);
+      if (changed.changes !== 1) return false;
+      db.prepare(
+        "INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details_json, ip_address) VALUES (?, 'OWNER_SELLER_PACKING_REVIEWED', 'PARCEL', ?, ?, ?)",
+      ).run(req.auth.userId, String(record.parcel_id), JSON.stringify({
+        trackingId: record.tracking_id,
+        bookedWeightKg: record.booked_weight_kg,
+        actualWeightKg: record.actual_weight_kg,
+        decision: parsed.data.status,
+        note: parsed.data.note,
+        pricingChanged: false,
+      }), req.ip);
+      return true;
+    });
+    if (!review()) return res.status(HTTP_STATUS.CONFLICT).json({ success: false, message: "Packing review was updated by another request. Refresh and try again." });
+    return res.status(HTTP_STATUS.OK).json({
+      success: true,
+      trackingId: record.tracking_id,
+      reviewStatus: parsed.data.status,
+      pricingChanged: false,
+      bookedWeightChanged: false,
+      message: parsed.data.status === "REVIEWED"
+        ? "Packing discrepancy marked as reviewed. Price and booked weight remain unchanged."
+        : "Seller re-check requested. Price and booked weight remain unchanged.",
     });
   },
 );
@@ -573,21 +831,32 @@ router.patch(
       });
     }
 
-    const latestReview = db.prepare(
-      "SELECT approved_amount_paise FROM parcel_price_reviews WHERE parcel_id = ? ORDER BY created_at DESC, id DESC LIMIT 1",
-    ).get(parcel.id);
-    if (!latestReview || latestReview.approved_amount_paise !== parsed.data.amountPaise) {
-      return res.status(HTTP_STATUS.CONFLICT).json({
-        success: false,
-        message: "Record the AI suggestion, your proposed price and your approved final price before confirming the customer quote.",
-        priceReviewRequired: true,
-      });
-    }
-
     const update = db.transaction(() => {
-      db.prepare(
-        "UPDATE parcels SET quoted_amount_paise = ?, final_amount_paise = ?, status = ?, updated_at = datetime('now') WHERE id = ?",
-      ).run(parsed.data.amountPaise, parsed.data.amountPaise, PARCEL_STATUSES.BOOKED, parcel.id);
+      const latestReview = db.prepare(
+        "SELECT approved_amount_paise FROM parcel_price_reviews WHERE parcel_id = ? ORDER BY created_at DESC, id DESC LIMIT 1",
+      ).get(parcel.id);
+      if (!latestReview || latestReview.approved_amount_paise !== parsed.data.amountPaise) {
+        const error = new Error("The latest Owner price review does not match this quote.");
+        error.code = "PARCEL_PRICE_REVIEW_CONFLICT";
+        throw error;
+      }
+
+      // Compare-and-set protects against stale or simultaneous quote requests.
+      // The quote, parcel event and audit record commit or roll back together.
+      const changed = db.prepare(
+        "UPDATE parcels SET quoted_amount_paise = ?, final_amount_paise = ?, status = ?, updated_at = datetime('now') WHERE id = ? AND status = ? AND quoted_amount_paise IS NULL AND final_amount_paise IS NULL",
+      ).run(
+        parsed.data.amountPaise,
+        parsed.data.amountPaise,
+        PARCEL_STATUSES.BOOKED,
+        parcel.id,
+        PARCEL_STATUSES.QUOTE_PENDING,
+      );
+      if (changed.changes !== 1) {
+        const error = new Error("Parcel quote state changed before confirmation.");
+        error.code = "PARCEL_QUOTE_CONFLICT";
+        throw error;
+      }
 
       db.prepare(
         "INSERT INTO parcel_events (parcel_id, event_type, description, location, actor_user_id) VALUES (?, ?, ?, ?, ?)",
@@ -607,7 +876,19 @@ router.patch(
         ip: req.ip,
       });
     });
-    update();
+    try {
+      update();
+    } catch (error) {
+      if (error.code === "PARCEL_QUOTE_CONFLICT" || error.code === "PARCEL_PRICE_REVIEW_CONFLICT") {
+        return res.status(HTTP_STATUS.CONFLICT).json({
+          success: false,
+          message: error.code === "PARCEL_PRICE_REVIEW_CONFLICT"
+            ? "Latest approved price does not match. Refresh the parcel and confirm the current approved price."
+            : "Parcel price was already confirmed or its status changed. Refresh and try again.",
+        });
+      }
+      throw error;
+    }
 
     return res.status(HTTP_STATUS.OK).json({
       success: true,
@@ -669,9 +950,10 @@ router.patch(
     }
 
     const update = db.transaction(() => {
-      db.prepare(
-        "UPDATE parcels SET delivery_partner_id = ?, status = ?, updated_at = datetime('now') WHERE id = ?",
-      ).run(partner.id, PARCEL_STATUSES.PICKUP_ASSIGNED, parcel.id);
+      const assigned = db.prepare(
+        "UPDATE parcels SET delivery_partner_id = ?, status = ?, updated_at = datetime('now') WHERE id = ? AND status = ? AND delivery_partner_id IS NULL AND payment_status = 'PAID' AND final_amount_paise IS NOT NULL",
+      ).run(partner.id, PARCEL_STATUSES.PICKUP_ASSIGNED, parcel.id, PARCEL_STATUSES.BOOKED);
+      if (assigned.changes !== 1) return false;
 
       db.prepare(
         "INSERT INTO parcel_events (parcel_id, event_type, description, location, actor_user_id) VALUES (?, ?, ?, ?, ?)",
@@ -690,8 +972,14 @@ router.patch(
         details: { trackingId: parcel.tracking_id, deliveryPartnerId: partner.id },
         ip: req.ip,
       });
+      return true;
     });
-    update();
+    if (!update()) {
+      return res.status(HTTP_STATUS.CONFLICT).json({
+        success: false,
+        message: "Parcel assignment was already changed. Refresh the parcel before trying again.",
+      });
+    }
 
     return res.status(HTTP_STATUS.OK).json({
       success: true,
@@ -757,13 +1045,17 @@ router.patch(
     }
 
     const confirmCashPayment = db.transaction(() => {
+      // Claim the pending payment first. The conditional update is the
+      // concurrency guard: only one Owner request can change PENDING to PAID.
+      const claimed = db.prepare(
+        "UPDATE parcels SET payment_status = 'PAID', updated_at = datetime('now') WHERE id = ? AND payment_status = 'PENDING' AND payment_method = 'CASH' AND final_amount_paise = ? AND status NOT IN ('CANCELLED', 'RETURNED')",
+      ).run(parcel.id, parcel.final_amount_paise);
+
+      if (claimed.changes !== 1) return false;
+
       db.prepare(
         "INSERT INTO payments (parcel_id, amount_paise, method, status, verified_by, verified_at) VALUES (?, ?, 'CASH', 'PAID', ?, datetime('now'))",
       ).run(parcel.id, parcel.final_amount_paise, req.auth.userId);
-
-      db.prepare(
-        "UPDATE parcels SET payment_status = 'PAID', updated_at = datetime('now') WHERE id = ? AND payment_status = 'PENDING'",
-      ).run(parcel.id);
 
       db.prepare(
         "INSERT INTO parcel_events (parcel_id, event_type, description, location, actor_user_id) VALUES (?, 'PAYMENT_RECEIVED', 'Cash payment received and confirmed by NAJAKAT EXPRESS Owner.', NULL, ?)",
@@ -780,9 +1072,15 @@ router.patch(
         },
         ip: req.ip,
       });
+      return true;
     });
 
-    confirmCashPayment();
+    if (!confirmCashPayment()) {
+      return res.status(HTTP_STATUS.CONFLICT).json({
+        success: false,
+        message: "Payment was already confirmed or the parcel changed. Refresh the parcel before retrying.",
+      });
+    }
 
     return res.status(HTTP_STATUS.OK).json({
       success: true,
@@ -875,6 +1173,16 @@ router.post(
       ).run(delivery.id, parcel.id, parsed.data.deliveryEarningPaise, parsed.data.note);
       entries.push({ id: Number(deliveryResult.lastInsertRowid), entryType: "DELIVERY_EARNING", amountPaise: parsed.data.deliveryEarningPaise });
 
+      // Record the remainder as company commission so the collected parcel amount
+      // is fully reconciled between Seller, Delivery Partner, and NAJAKAT EXPRESS.
+      const companyCommissionPaise = parcel.final_amount_paise
+        - parsed.data.sellerEarningPaise
+        - parsed.data.deliveryEarningPaise;
+      const commissionResult = db.prepare(
+        "INSERT INTO payout_ledger (user_id, parcel_id, entry_type, amount_paise, status, reference_note) VALUES (?, ?, 'COMPANY_COMMISSION', ?, 'APPROVED', ?)",
+      ).run(req.auth.userId, parcel.id, companyCommissionPaise, parsed.data.note);
+      entries.push({ id: Number(commissionResult.lastInsertRowid), entryType: "COMPANY_COMMISSION", amountPaise: companyCommissionPaise });
+
       db.prepare(
         "INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details_json, ip_address) VALUES (?, 'PARCEL_PAYOUT_ALLOCATION_CREATED', 'PARCEL', ?, ?, ?)",
       ).run(req.auth.userId, String(parcel.id), JSON.stringify({
@@ -883,6 +1191,7 @@ router.post(
         deliveryPartnerId: parcel.delivery_partner_id,
         sellerEarningPaise: parsed.data.sellerEarningPaise,
         deliveryEarningPaise: parsed.data.deliveryEarningPaise,
+        companyCommissionPaise,
         collectedAmountPaise: parcel.final_amount_paise,
         note: parsed.data.note,
       }), req.ip);
@@ -920,27 +1229,82 @@ router.get(
       return res.status(HTTP_STATUS.BAD_REQUEST).json({ success: false, message: "Invalid payout ledger filters." });
     }
     const { status, limit, offset } = parsed.data;
-    const rows = status
-      ? db.prepare(`
-          SELECT l.id, l.user_id, u.full_name, u.role, l.parcel_id, p.tracking_id,
-            l.entry_type, l.amount_paise, l.status, l.reference_note, l.created_at, l.settled_at
-          FROM payout_ledger l
-          JOIN users u ON u.id = l.user_id
-          LEFT JOIN parcels p ON p.id = l.parcel_id
-          WHERE l.status = ?
-            AND l.entry_type IN ('SELLER_EARNING', 'DELIVERY_EARNING')
-          ORDER BY l.id DESC LIMIT ? OFFSET ?
-        `).all(status, limit, offset)
-      : db.prepare(`
-          SELECT l.id, l.user_id, u.full_name, u.role, l.parcel_id, p.tracking_id,
-            l.entry_type, l.amount_paise, l.status, l.reference_note, l.created_at, l.settled_at
-          FROM payout_ledger l
-          JOIN users u ON u.id = l.user_id
-          LEFT JOIN parcels p ON p.id = l.parcel_id
-          WHERE l.entry_type IN ('SELLER_EARNING', 'DELIVERY_EARNING')
-          ORDER BY l.id DESC LIMIT ? OFFSET ?
-        `).all(limit, offset);
-    return res.status(HTTP_STATUS.OK).json({ success: true, entries: rows });
+    const statusClause = status ? "AND l.status = ?" : "";
+    const filterValues = status ? [status] : [];
+    const rows = db.prepare(`
+      SELECT l.id, l.user_id, u.full_name, u.role, l.parcel_id, p.tracking_id,
+        l.entry_type, l.amount_paise, l.status, l.reference_note, l.created_at, l.settled_at,
+        l.settlement_reference, l.settled_by
+      FROM payout_ledger l
+      JOIN users u ON u.id = l.user_id
+      LEFT JOIN parcels p ON p.id = l.parcel_id
+      WHERE l.entry_type IN ('SELLER_EARNING', 'DELIVERY_EARNING') ${statusClause}
+      ORDER BY l.id DESC LIMIT ? OFFSET ?
+    `).all(...filterValues, limit, offset);
+    const total = db.prepare(`
+      SELECT COUNT(*) AS count FROM payout_ledger l
+      WHERE l.entry_type IN ('SELLER_EARNING', 'DELIVERY_EARNING') ${statusClause}
+    `).get(...filterValues).count;
+    const totals = db.prepare(`
+      SELECT
+        COALESCE(SUM(CASE WHEN status = 'PENDING' THEN amount_paise ELSE 0 END), 0) AS pending_paise,
+        COALESCE(SUM(CASE WHEN status = 'APPROVED' THEN amount_paise ELSE 0 END), 0) AS approved_paise,
+        COALESCE(SUM(CASE WHEN status = 'PAID' THEN amount_paise ELSE 0 END), 0) AS paid_paise
+      FROM payout_ledger
+      WHERE entry_type IN ('SELLER_EARNING', 'DELIVERY_EARNING')
+    `).get();
+    return res.status(HTTP_STATUS.OK).json({
+      success: true,
+      entries: rows,
+      totals: {
+        pendingPaise: Number(totals.pending_paise || 0),
+        approvedPaise: Number(totals.approved_paise || 0),
+        paidPaise: Number(totals.paid_paise || 0),
+      },
+      pagination: { limit, offset, total, hasMore: offset + rows.length < total },
+    });
+  },
+);
+
+router.get(
+  "/company-revenue",
+  requireAuth,
+  allowRoles(USER_ROLES.OWNER),
+  (req, res) => {
+    const parsed = z.object({
+      limit: z.coerce.number().int().min(1).max(100).default(50),
+      offset: z.coerce.number().int().min(0).max(100000).default(0),
+    }).strict().safeParse(req.query);
+    if (!parsed.success) {
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({ success: false, message: "Invalid company revenue filters." });
+    }
+
+    const { limit, offset } = parsed.data;
+    const totals = db.prepare(`
+      SELECT COALESCE(SUM(amount_paise), 0) AS total_commission_paise,
+        COUNT(*) AS entry_count
+      FROM payout_ledger
+      WHERE entry_type = 'COMPANY_COMMISSION'
+    `).get();
+    const rows = db.prepare(`
+      SELECT l.id, l.parcel_id, p.tracking_id, l.amount_paise, l.status,
+        l.reference_note, l.created_at, l.settled_at
+      FROM payout_ledger l
+      LEFT JOIN parcels p ON p.id = l.parcel_id
+      WHERE l.entry_type = 'COMPANY_COMMISSION'
+      ORDER BY l.id DESC
+      LIMIT ? OFFSET ?
+    `).all(limit, offset);
+
+    return res.status(HTTP_STATUS.OK).json({
+      success: true,
+      totals: {
+        totalCommissionPaise: totals.total_commission_paise,
+        entryCount: totals.entry_count,
+      },
+      pagination: { limit, offset, total: totals.entry_count, hasMore: offset + rows.length < totals.entry_count },
+      entries: rows,
+    });
   },
 );
 
@@ -980,6 +1344,100 @@ router.patch(
     return res.status(HTTP_STATUS.OK).json({
       success: true, entryId: entry.id, status: "APPROVED",
       message: "Ledger entry approved. This does not mean money has been transferred.",
+    });
+  },
+);
+
+
+router.patch(
+  "/payout-ledger/:id/settlement",
+  requireAuth,
+  allowRoles(USER_ROLES.OWNER),
+  (req, res) => {
+    const id = z.coerce.number().int().positive().safeParse(req.params.id);
+    const parsed = payoutSettlementSchema.safeParse(req.body);
+    if (!id.success || !parsed.success) {
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({
+        success: false,
+        message: "Invalid payout settlement details. Enter a valid transfer reference.",
+      });
+    }
+
+    const entry = db.prepare(
+      "SELECT id, user_id, entry_type, amount_paise, status FROM payout_ledger WHERE id = ?",
+    ).get(id.data);
+    if (!entry) {
+      return res.status(HTTP_STATUS.NOT_FOUND).json({
+        success: false,
+        message: "Payout ledger entry not found.",
+      });
+    }
+    if (!["SELLER_EARNING", "DELIVERY_EARNING"].includes(entry.entry_type)) {
+      return res.status(HTTP_STATUS.CONFLICT).json({
+        success: false,
+        message: "Only Seller and Delivery Partner earning entries can be settled here.",
+      });
+    }
+    if (entry.status !== "APPROVED") {
+      return res.status(HTTP_STATUS.CONFLICT).json({
+        success: false,
+        message: "Only approved payout entries can be marked paid.",
+        currentStatus: entry.status,
+      });
+    }
+
+    const settle = db.transaction(() => {
+      const duplicate = db.prepare(
+        "SELECT id FROM payout_ledger WHERE settlement_reference = ? AND id <> ?",
+      ).get(parsed.data.transferReference, entry.id);
+      if (duplicate) return "DUPLICATE_REFERENCE";
+
+      const changed = db.prepare(`
+        UPDATE payout_ledger
+        SET status = 'PAID', settled_at = datetime('now'),
+            settlement_reference = ?, settled_by = ?
+        WHERE id = ? AND status = 'APPROVED'
+          AND settlement_reference IS NULL AND settled_at IS NULL
+      `).run(parsed.data.transferReference, req.auth.userId, entry.id);
+      if (changed.changes !== 1) return "CHANGED";
+
+      db.prepare(`
+        INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details_json, ip_address)
+        VALUES (?, 'PAYOUT_LEDGER_SETTLED', 'PAYOUT_LEDGER', ?, ?, ?)
+      `).run(
+        req.auth.userId,
+        String(entry.id),
+        JSON.stringify({
+          userId: entry.user_id,
+          entryType: entry.entry_type,
+          amountPaise: entry.amount_paise,
+          transferReference: parsed.data.transferReference,
+        }),
+        req.ip || null,
+      );
+      return "SETTLED";
+    });
+
+    const result = settle();
+    if (result === "DUPLICATE_REFERENCE") {
+      return res.status(HTTP_STATUS.CONFLICT).json({
+        success: false,
+        message: "This transfer reference is already recorded against another payout.",
+      });
+    }
+    if (result !== "SETTLED") {
+      return res.status(HTTP_STATUS.CONFLICT).json({
+        success: false,
+        message: "Payout entry changed. Refresh the ledger and try again.",
+      });
+    }
+
+    return res.status(HTTP_STATUS.OK).json({
+      success: true,
+      entryId: entry.id,
+      status: "PAID",
+      settlementReference: parsed.data.transferReference,
+      message: "External transfer reference recorded and audited. This API does not send money.",
     });
   },
 );

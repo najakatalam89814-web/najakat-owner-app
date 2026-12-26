@@ -82,21 +82,85 @@ test("Owner can record pending payout amounts only after paid delivery, without 
   const body = await response.json();
   assert.equal(response.status, 201);
   assert.equal(body.success, true);
-  assert.equal(body.entries.length, 2);
-  assert.ok(body.entries.every((entry) => entry.amountPaise > 0));
+  assert.equal(body.entries.length, 3);
+  assert.equal(body.entries.find((entry) => entry.entryType === "COMPANY_COMMISSION").amountPaise, 5000);
 
   const rows = db.prepare(
     "SELECT user_id, entry_type, amount_paise, status FROM payout_ledger WHERE parcel_id = (SELECT id FROM parcels WHERE tracking_id = ?)",
   ).all(trackingId);
-  assert.equal(rows.length, 2);
+  assert.equal(rows.length, 3);
   assert.equal(rows.find((row) => row.entry_type === "SELLER_EARNING").amount_paise, 3000);
   assert.equal(rows.find((row) => row.entry_type === "DELIVERY_EARNING").amount_paise, 2000);
-  assert.ok(rows.every((row) => row.status === "PENDING"));
+  assert.equal(rows.find((row) => row.entry_type === "COMPANY_COMMISSION").amount_paise, 5000);
+  assert.equal(rows.find((row) => row.entry_type === "COMPANY_COMMISSION").user_id, ownerId);
+  assert.equal(rows.find((row) => row.entry_type === "COMPANY_COMMISSION").status, "APPROVED");
+  assert.ok(rows.filter((row) => row.entry_type !== "COMPANY_COMMISSION").every((row) => row.status === "PENDING"));
 
   const duplicate = await allocate(trackingId, {
     sellerEarningPaise: 3000, deliveryEarningPaise: 2000, note: "Duplicate allocation attempt",
   });
   assert.equal(duplicate.status, 409);
+});
+
+test("Owner payout ledger returns stable totals and filtered pagination metadata", async () => {
+  const baseline = db.prepare(`
+    SELECT
+      COALESCE(SUM(CASE WHEN status = 'PENDING' THEN amount_paise ELSE 0 END), 0) AS pending_paise,
+      COALESCE(SUM(CASE WHEN status = 'PAID' THEN amount_paise ELSE 0 END), 0) AS paid_paise
+    FROM payout_ledger
+    WHERE entry_type IN ('SELLER_EARNING', 'DELIVERY_EARNING')
+  `).get();
+  db.prepare(
+    "INSERT INTO payout_ledger (user_id, entry_type, amount_paise, status) VALUES (?, 'SELLER_EARNING', 4100, 'PENDING')",
+  ).run(sellerId);
+  db.prepare(
+    "INSERT INTO payout_ledger (user_id, entry_type, amount_paise, status) VALUES (?, 'DELIVERY_EARNING', 2200, 'PAID')",
+  ).run(deliveryId);
+
+  const headers = { Authorization: `Bearer ${tokenFor(ownerId, "OWNER")}` };
+  const response = await fetch(`${baseUrl}/api/v1/owner/payout-ledger?status=PAID&limit=1&offset=0`, { headers });
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.ok(body.entries.every((entry) => entry.status === "PAID"));
+  assert.equal(body.totals.pendingPaise, Number(baseline.pending_paise) + 4100);
+  assert.equal(body.totals.paidPaise, Number(baseline.paid_paise) + 2200);
+  assert.equal(body.pagination.limit, 1);
+  assert.equal(body.pagination.offset, 0);
+  assert.equal(body.pagination.total, 1);
+  assert.equal(body.pagination.hasMore, false);
+
+  const invalid = await fetch(`${baseUrl}/api/v1/owner/payout-ledger?status=FAILED`, { headers });
+  assert.equal(invalid.status, 400);
+});
+
+test("simultaneous Owner payout allocation requests create only one ledger allocation", async () => {
+  const trackingId = "NRK-2026-000705";
+  createParcel({ trackingId });
+  const body = {
+    sellerEarningPaise: 2500,
+    deliveryEarningPaise: 1500,
+    note: "Concurrent allocation protection",
+  };
+
+  const responses = await Promise.all([
+    allocate(trackingId, body),
+    allocate(trackingId, body),
+  ]);
+  const statuses = responses.map((response) => response.status).sort((a, b) => a - b);
+  assert.deepEqual(statuses, [201, 409]);
+
+  const rows = db.prepare(
+    "SELECT entry_type, amount_paise FROM payout_ledger WHERE parcel_id = (SELECT id FROM parcels WHERE tracking_id = ?)",
+  ).all(trackingId);
+  assert.equal(rows.length, 3);
+  assert.equal(rows.find((row) => row.entry_type === "SELLER_EARNING").amount_paise, 2500);
+  assert.equal(rows.find((row) => row.entry_type === "DELIVERY_EARNING").amount_paise, 1500);
+  assert.equal(rows.find((row) => row.entry_type === "COMPANY_COMMISSION").amount_paise, 6000);
+
+  const auditCount = db.prepare(
+    "SELECT COUNT(*) AS count FROM audit_logs WHERE action = 'PARCEL_PAYOUT_ALLOCATION_CREATED' AND entity_id = (SELECT CAST(id AS TEXT) FROM parcels WHERE tracking_id = ?)",
+  ).get(trackingId).count;
+  assert.equal(auditCount, 1);
 });
 
 test("Owner cannot allocate payouts for unpaid or undelivered parcels", async () => {
@@ -123,10 +187,143 @@ test("Customer-originated parcel records Delivery earning without inventing Sell
   });
   const body = await response.json();
   assert.equal(response.status, 201);
-  assert.equal(body.entries.length, 1);
-  assert.equal(body.entries[0].entryType, "DELIVERY_EARNING");
+  assert.equal(body.entries.length, 2);
+  assert.equal(body.entries.find((entry) => entry.entryType === "DELIVERY_EARNING").amountPaise, 1500);
+  assert.equal(body.entries.find((entry) => entry.entryType === "COMPANY_COMMISSION").amountPaise, 8500);
 });
  
+
+test("Seller and Delivery earnings endpoints expose only the signed-in partner's own ledger", async () => {
+  const otherSellerId = Number(db.prepare(
+    "INSERT INTO users (full_name, phone, role) VALUES ('Other Seller', '9110000705', 'SELLER')",
+  ).run().lastInsertRowid);
+  const otherDeliveryId = Number(db.prepare(
+    "INSERT INTO users (full_name, phone, role) VALUES ('Other Delivery', '9110000706', 'DELIVERY')",
+  ).run().lastInsertRowid);
+
+  db.prepare(
+    "INSERT INTO payout_ledger (user_id, entry_type, amount_paise, status, reference_note) VALUES (?, 'SELLER_EARNING', 3200, 'PENDING', 'Seller own record')",
+  ).run(sellerId);
+  db.prepare(
+    "INSERT INTO payout_ledger (user_id, entry_type, amount_paise, status, reference_note) VALUES (?, 'SELLER_EARNING', 9900, 'PAID', 'Private other Seller record')",
+  ).run(otherSellerId);
+  db.prepare(
+    "INSERT INTO payout_ledger (user_id, entry_type, amount_paise, status, reference_note) VALUES (?, 'DELIVERY_EARNING', 1800, 'APPROVED', 'Delivery own record')",
+  ).run(deliveryId);
+  db.prepare(
+    "INSERT INTO payout_ledger (user_id, entry_type, amount_paise, status, reference_note) VALUES (?, 'DELIVERY_EARNING', 8800, 'PAID', 'Private other Delivery record')",
+  ).run(otherDeliveryId);
+
+  const sellerResponse = await fetch(`${baseUrl}/api/v1/parcels/seller-payments?limit=10&offset=0`, {
+    headers: { Authorization: `Bearer ${tokenFor(sellerId, "SELLER")}` },
+  });
+  const sellerBody = await sellerResponse.json();
+  assert.equal(sellerResponse.status, 200);
+  assert.ok(sellerBody.entries.some((entry) => entry.reference_note === "Seller own record"));
+  assert.ok(sellerBody.entries.every((entry) => entry.entry_type === "SELLER_EARNING"));
+  assert.ok(sellerBody.totals.pendingPaise >= 3200);
+  assert.equal(JSON.stringify(sellerBody).includes("Private other Seller record"), false);
+
+  const deliveryResponse = await fetch(`${baseUrl}/api/v1/parcels/delivery-earnings?limit=10&offset=0`, {
+    headers: { Authorization: `Bearer ${tokenFor(deliveryId, "DELIVERY")}` },
+  });
+  const deliveryBody = await deliveryResponse.json();
+  assert.equal(deliveryResponse.status, 200);
+  assert.ok(deliveryBody.entries.some((entry) => entry.reference_note === "Delivery own record"));
+  assert.ok(deliveryBody.entries.every((entry) => entry.entry_type === "DELIVERY_EARNING"));
+  assert.ok(deliveryBody.totals.approvedPaise >= 1800);
+  assert.equal(JSON.stringify(deliveryBody).includes("Private other Delivery record"), false);
+
+  const ownerOnSellerEndpoint = await fetch(`${baseUrl}/api/v1/parcels/seller-payments`, {
+    headers: { Authorization: `Bearer ${tokenFor(ownerId, "OWNER")}` },
+  });
+  assert.equal(ownerOnSellerEndpoint.status, 403);
+  const customerOnDeliveryEndpoint = await fetch(`${baseUrl}/api/v1/parcels/delivery-earnings`, {
+    headers: { Authorization: `Bearer ${tokenFor(customerId, "CUSTOMER")}` },
+  });
+  assert.equal(customerOnDeliveryEndpoint.status, 403);
+});
+
+test("partner earnings endpoints validate filters and keep totals independent of the page filter", async () => {
+  const headers = { Authorization: `Bearer ${tokenFor(sellerId, "SELLER")}` };
+  db.prepare(
+    "INSERT INTO payout_ledger (user_id, entry_type, amount_paise, status, reference_note) VALUES (?, 'SELLER_EARNING', 5100, 'PENDING', 'Pagination pending record')",
+  ).run(sellerId);
+  db.prepare(
+    "INSERT INTO payout_ledger (user_id, entry_type, amount_paise, status, reference_note) VALUES (?, 'SELLER_EARNING', 6200, 'PAID', 'Pagination paid record')",
+  ).run(sellerId);
+
+  const filtered = await fetch(
+    `${baseUrl}/api/v1/parcels/seller-payments?status=PENDING&limit=1&offset=0`,
+    { headers },
+  );
+  const filteredBody = await filtered.json();
+  assert.equal(filtered.status, 200);
+  assert.ok(filteredBody.entries.every((entry) => entry.status === "PENDING"));
+  assert.equal(filteredBody.pagination.limit, 1);
+  assert.equal(filteredBody.pagination.offset, 0);
+  assert.equal(filteredBody.pagination.hasMore, true);
+  assert.ok(filteredBody.totals.paidPaise >= 6200);
+  assert.ok(filteredBody.totals.pendingPaise >= 5100);
+
+  const invalidStatus = await fetch(
+    `${baseUrl}/api/v1/parcels/seller-payments?status=REVERSED`,
+    { headers },
+  );
+  assert.equal(invalidStatus.status, 400);
+
+  const excessiveLimit = await fetch(
+    `${baseUrl}/api/v1/parcels/seller-payments?limit=101`,
+    { headers },
+  );
+  assert.equal(excessiveLimit.status, 400);
+
+  const secondPage = await fetch(
+    `${baseUrl}/api/v1/parcels/seller-payments?status=PENDING&limit=1&offset=1`,
+    { headers },
+  );
+  const secondPageBody = await secondPage.json();
+  assert.equal(secondPage.status, 200);
+  assert.equal(secondPageBody.pagination.offset, 1);
+  assert.equal(
+    secondPageBody.pagination.hasMore,
+    secondPageBody.pagination.offset + secondPageBody.entries.length < secondPageBody.pagination.total,
+  );
+
+  const deliveryHeaders = { Authorization: `Bearer ${tokenFor(deliveryId, "DELIVERY")}` };
+  db.prepare(
+    "INSERT INTO payout_ledger (user_id, entry_type, amount_paise, status, reference_note) VALUES (?, 'DELIVERY_EARNING', 7300, 'PENDING', 'Delivery pagination pending')",
+  ).run(deliveryId);
+  db.prepare(
+    "INSERT INTO payout_ledger (user_id, entry_type, amount_paise, status, reference_note) VALUES (?, 'DELIVERY_EARNING', 8400, 'PAID', 'Delivery pagination paid')",
+  ).run(deliveryId);
+  const deliveryFiltered = await fetch(
+    `${baseUrl}/api/v1/parcels/delivery-earnings?status=PENDING&limit=1&offset=0`,
+    { headers: deliveryHeaders },
+  );
+  const deliveryFilteredBody = await deliveryFiltered.json();
+  assert.equal(deliveryFiltered.status, 200);
+  assert.ok(deliveryFilteredBody.entries.every((entry) => entry.status === "PENDING"));
+  assert.equal(
+    deliveryFilteredBody.pagination.hasMore,
+    deliveryFilteredBody.pagination.offset + deliveryFilteredBody.entries.length < deliveryFilteredBody.pagination.total,
+  );
+  assert.ok(deliveryFilteredBody.totals.paidPaise >= 8400);
+  assert.ok(deliveryFilteredBody.totals.pendingPaise >= 7300);
+
+  const invalidDeliveryStatus = await fetch(
+    `${baseUrl}/api/v1/parcels/delivery-earnings?status=UNKNOWN`,
+    { headers: deliveryHeaders },
+  );
+  assert.equal(invalidDeliveryStatus.status, 400);
+
+  const unknownFilter = await fetch(
+    `${baseUrl}/api/v1/parcels/seller-payments?status=PENDING&unexpected=true`,
+    { headers },
+  );
+  assert.equal(unknownFilter.status, 400);
+});
+
 test.after(() => {
   server.close();
   closeDatabase();

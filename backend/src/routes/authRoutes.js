@@ -1,5 +1,6 @@
 import { Router } from "express";
 import jwt from "jsonwebtoken";
+import rateLimit from "express-rate-limit";
 import { z } from "zod";
 
 import { db } from "../config/database.js";
@@ -9,7 +10,37 @@ import { hashPassword, verifyPassword } from "../services/passwordService.js";
 
 const router = Router();
 
+// Apply a stricter per-IP limit to password login attempts in addition to the API-wide limit.
+const loginRateLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: "Too many login attempts. Please try again in 15 minutes.",
+  },
+});
+
+ // Share one registration bucket across customer, seller, and delivery sign-up endpoints.
+const registrationRateLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: "Too many registration attempts. Please try again in 15 minutes.",
+  },
+});
+
 const phoneSchema = z.string().trim().regex(/^[6-9]\d{9}$/, "Enter a valid 10-digit Indian mobile number.");
+const serviceAreaSchema = z.enum([
+  "Purnia East, Purnia", "Kasba, Purnia", "Amour, Purnia", "Baisa, Purnia",
+  "Baisi, Purnia", "Banmankhi, Purnia", "Barhara Kothi, Purnia", "Bhawanipur, Purnia",
+  "Dagarua, Purnia", "Dhamdaha, Purnia", "Jalalgarh, Purnia", "Krityanand Nagar, Purnia",
+  "Rupauli, Purnia", "Srinagar, Purnia",
+]);
 const registerSchema = z.object({
   fullName: z.string().trim().min(2).max(80),
   phone: phoneSchema,
@@ -19,13 +50,13 @@ const registerSchema = z.object({
 const sellerRegistrationSchema = registerSchema.extend({
   businessName: z.string().trim().min(2).max(120),
   pickupAddress: z.string().trim().min(8).max(500),
-  serviceArea: z.string().trim().min(2).max(120),
+  serviceArea: serviceAreaSchema,
 }).strict();
 
 const deliveryRegistrationSchema = registerSchema.extend({
   vehicleType: z.enum(["TWO_WHEELER", "THREE_WHEELER", "FOUR_WHEELER"]),
   vehicleNumber: z.string().trim().max(20).optional(),
-  serviceArea: z.string().trim().min(2).max(120),
+  serviceArea: serviceAreaSchema,
 }).strict();
 
 const loginSchema = z.object({
@@ -67,7 +98,7 @@ function publicUser(user) {
 
 // Public self-registration is CUSTOMER only.
 // Seller and delivery accounts require owner review and are created through controlled onboarding.
-router.post("/register", async (req, res, next) => {
+router.post("/register", registrationRateLimit, async (req, res, next) => {
   try {
     const parsed = registerSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -106,12 +137,19 @@ router.post("/register", async (req, res, next) => {
       expiresIn: process.env.JWT_EXPIRES_IN || "1d",
     });
   } catch (error) {
+    // Concurrent requests can both pass the pre-insert lookup; SQLite remains authoritative.
+    if (error?.code === "SQLITE_CONSTRAINT_UNIQUE" && error?.message?.includes("users.phone")) {
+      return res.status(HTTP_STATUS.CONFLICT).json({
+        success: false,
+        message: "An account with this mobile number already exists.",
+      });
+    }
     return next(error);
   }
 });
 
 // Seller self-registration creates an inactive account until Owner approval.
-router.post("/register-seller", async (req, res, next) => {
+router.post("/register-seller", registrationRateLimit, async (req, res, next) => {
   try {
     const parsed = sellerRegistrationSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -148,12 +186,19 @@ router.post("/register-seller", async (req, res, next) => {
       loginEnabled: false,
     });
   } catch (error) {
+    // Concurrent requests can both pass the pre-insert lookup; SQLite remains authoritative.
+    if (error?.code === "SQLITE_CONSTRAINT_UNIQUE" && error?.message?.includes("users.phone")) {
+      return res.status(HTTP_STATUS.CONFLICT).json({
+        success: false,
+        message: "An account with this mobile number already exists.",
+      });
+    }
     return next(error);
   }
 });
 
 // Delivery Partner self-registration creates an inactive account until Owner approval.
-router.post("/register-delivery", async (req, res, next) => {
+router.post("/register-delivery", registrationRateLimit, async (req, res, next) => {
   try {
     const parsed = deliveryRegistrationSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -190,11 +235,18 @@ router.post("/register-delivery", async (req, res, next) => {
       loginEnabled: false,
     });
   } catch (error) {
+    // Concurrent requests can both pass the pre-insert lookup; SQLite remains authoritative.
+    if (error?.code === "SQLITE_CONSTRAINT_UNIQUE" && error?.message?.includes("users.phone")) {
+      return res.status(HTTP_STATUS.CONFLICT).json({
+        success: false,
+        message: "An account with this mobile number already exists.",
+      });
+    }
     return next(error);
   }
 });
 
-router.post("/login", async (req, res, next) => {
+router.post("/login", loginRateLimit, async (req, res, next) => {
   try {
     const parsed = loginSchema.safeParse(req.body);
     if (!parsed.success) {
