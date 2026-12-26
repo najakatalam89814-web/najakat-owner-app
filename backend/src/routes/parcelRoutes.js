@@ -4,6 +4,7 @@ import { z } from "zod";
 import rateLimit from "express-rate-limit";
 
 import { db } from "../config/database.js";
+import { sendDeliveryOtpSms } from "../services/smsNotificationService.js";
 import {
   DEFAULT_PAGINATION,
   HTTP_STATUS,
@@ -53,7 +54,7 @@ router.post(
   "/:trackingId/delivery-otp",
   requireAuth,
   allowRoles(USER_ROLES.OWNER),
-  (req, res) => {
+  async (req, res) => {
     const tracking = trackingSchema.safeParse(req.params.trackingId);
     if (!tracking.success) {
       return res.status(HTTP_STATUS.BAD_REQUEST).json({ success: false, message: "Invalid tracking ID format." });
@@ -80,12 +81,30 @@ router.post(
       ).run(req.auth.userId, String(parcel.id), JSON.stringify({ trackingId: parcel.tracking_id, expiresInMinutes: 10 }), req.ip);
     });
     save();
+    let sms;
+    try {
+      sms = await sendDeliveryOtpSms({ phone: parcel.receiver_phone, otp });
+    } catch {
+      sms = { status: "NOT_CONFIGURED" };
+    }
+    if (sms.status === "SUBMITTED" && sms.providerMessageId) {
+      db.prepare(
+        "INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details_json, ip_address) VALUES (?, 'DELIVERY_OTP_SMS_SUBMITTED', 'PARCEL', ?, ?, ?)",
+      ).run(req.auth.userId, String(parcel.id), JSON.stringify({ trackingId: parcel.tracking_id, provider: "MSG91", providerMessageId: sms.providerMessageId }), req.ip);
+    } else if (sms.status === "FAILED" || sms.status === "NOT_SENT") {
+      db.prepare(
+        "INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details_json, ip_address) VALUES (?, 'DELIVERY_OTP_SMS_FAILED', 'PARCEL', ?, ?, ?)",
+      ).run(req.auth.userId, String(parcel.id), JSON.stringify({ trackingId: parcel.tracking_id, reason: sms.reason || sms.status }), req.ip);
+    }
     return res.status(HTTP_STATUS.OK).json({
       success: true,
       trackingId: parcel.tracking_id,
       otp,
       expiresInMinutes: 10,
-      message: "Share this OTP with the receiver. It is shown only to the Owner and expires in 10 minutes.",
+      smsStatus: sms.status,
+      message: sms.status === "SUBMITTED"
+        ? "OTP SMS was accepted by the messaging provider. Delivery to the handset is not yet confirmed."
+        : "OTP is ready for the Owner. SMS was not sent; share it securely with the receiver.",
     });
   },
 );
