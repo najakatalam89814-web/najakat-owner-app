@@ -13,7 +13,7 @@ on:
         type: string
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: najakat-production-release-${{ github.ref }}
@@ -45,6 +45,8 @@ jobs:
     needs: verify
     # Signing secrets must never be exposed to a manually selected feature/PR branch.
     if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
     environment: production
     runs-on: ubuntu-latest
     steps:
