@@ -236,6 +236,21 @@ test("Seller and Delivery registrations stay inactive until Owner approval", asy
   assert.equal(assignmentBody.status, "PICKUP_ASSIGNED");
   assert.equal(assignmentBody.deliveryPartner.id, delivery.userId);
 
+  const duplicateAssignment = await fetch(`${baseUrl}/api/v1/owner/parcels/${sellerBookingBody.trackingId}/assign-delivery`, {
+    method: "PATCH",
+    headers: ownerHeaders,
+    body: JSON.stringify({ deliveryPartnerId: delivery.userId }),
+  });
+  assert.equal(duplicateAssignment.status, 409);
+  const assignmentEventCount = db.prepare(
+    "SELECT COUNT(*) AS count FROM parcel_events WHERE parcel_id = (SELECT id FROM parcels WHERE tracking_id = ?) AND event_type = 'PICKUP_ASSIGNED'",
+  ).get(sellerBookingBody.trackingId);
+  assert.equal(assignmentEventCount.count, 1);
+  const assignmentAuditCount = db.prepare(
+    "SELECT COUNT(*) AS count FROM audit_logs WHERE action = 'PARCEL_PICKUP_ASSIGNED' AND entity_id = (SELECT CAST(id AS TEXT) FROM parcels WHERE tracking_id = ?)",
+  ).get(sellerBookingBody.trackingId);
+  assert.equal(assignmentAuditCount.count, 1);
+
   const deliveryTasks = await fetch(baseUrl + "/api/v1/parcels", {
     headers: { Authorization: `Bearer ${deliverySession.accessToken}` },
   });
