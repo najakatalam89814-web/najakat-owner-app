@@ -18,7 +18,7 @@ The four app identities are Android product flavors in one Android module. They 
 
 Workflow: `.github/workflows/android-release.yml`
 
-It can be started only manually from GitHub Actions. Automatic version-tag triggers are intentionally disabled so an unreviewed tag cannot start a workflow that has access to the Android signing secrets. The operator must enter both `version_code` and `version_name` explicitly. The workflow first runs backend syntax checks and the complete backend test suite, then builds all four Release APKs and all four Play Store AAB bundles. It verifies artifact counts and signatures and writes SHA-256 checksums. It uploads a signed release-candidate artifact; it does not automatically publish to Google Play or deploy the backend.
+It can be started only manually from GitHub Actions. Automatic version-tag triggers are intentionally disabled so an unreviewed tag cannot start a workflow that has access to the Android signing secrets. The operator must enter both `version_code` and `version_name` explicitly. The workflow first runs backend syntax checks and the complete backend test suite, then builds all four Release APKs and all four Play Store AAB bundles. It verifies artifact counts and signatures and writes SHA-256 checksums. It uploads a 90-day Actions artifact and also creates a GitHub Draft Release containing the APKs, AABs, release information, and checksums. The draft is not automatically published to the public release page or Google Play, and the workflow does not deploy the backend. Draft-release assets remain attached until the draft/release is deleted; repository access controls still apply.
 
 The workflow deliberately fails closed unless the production API URL and all Android upload-signing secrets are configured.
 
@@ -43,9 +43,10 @@ Create the upload keystore offline on a trusted computer and keep an encrypted o
 2. Configure the variable and four secrets above.
 3. Confirm the release versionCode is greater than the last uploaded Play Store versionCode and record the intended version name.
 4. Open GitHub Actions -> NAJAKAT EXPRESS Production Android Release -> Run workflow. Enter both version inputs explicitly; automatic tag-triggered releases are disabled.
-5. Download the artifact named `NAJAKAT-EXPRESS-SIGNED-RELEASE-...`.
-6. Verify `SHA256SUMS.txt`, install each APK on test devices, and test all role workflows against the production-like environment before public distribution.
-7. Upload the matching AABs to Google Play internal testing first. Do not start public rollout until the release gate below is signed off.
+5. Open the repository Releases page and confirm the new `candidate-...` Draft Release exists. It contains four signed APKs, four AABs, `RELEASE-INFO.txt`, and `SHA256SUMS.txt`. Do not publish the draft until the Owner has reviewed and approved it.
+6. The matching Actions artifact `NAJAKAT-EXPRESS-SIGNED-RELEASE-...` is a temporary 90-day convenience copy. Download it if needed, but use the Draft Release as the longer-lived repository copy. Also keep an encrypted offline backup of the final signed files and signing-key recovery material.
+7. Verify `SHA256SUMS.txt`, install each APK on test devices, and test all role workflows against the production-like environment before public distribution.
+8. Upload the matching AABs to Google Play internal testing first. Do not publish the GitHub Draft Release or start public rollout until the release gate below is signed off.
 
 ## Production blockers to close before public launch
 
