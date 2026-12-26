@@ -953,7 +953,7 @@ class MainActivity : Activity() {
         }
         page.addView(address, itemParams())
         page.addView(makeText("सेवा क्षेत्र", 15, navy, true))
-        val areas = listOf("Kasba, Purnia", "Amour, Purnia", "Jalalgarh, Purnia", "Purnia")
+        val areas = listOf("पूर्णिया पूर्व, Purnia", "कसबा, Purnia", "अमौर, Purnia", "बैसा, Purnia", "बैसी, Purnia", "बनमनखी, Purnia", "बरहरा कोठी, Purnia", "भवानीपुर, Purnia", "डगरुआ, Purnia", "धमदाहा, Purnia", "जलालगढ़, Purnia", "कृत्यानंद नगर, Purnia", "रूपौली, Purnia", "श्रीनगर, Purnia")
         val area = Spinner(this).apply {
             adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, areas)
         }
@@ -1366,7 +1366,7 @@ class MainActivity : Activity() {
             page.addView(makeText("सेवा क्षेत्र चुनें", 14, navy, true))
             registrationServiceArea = Spinner(this).apply {
                 adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item,
-                    listOf("Kasba, Purnia", "Amour, Purnia", "Jalalgarh, Purnia", "Purnia"))
+                    listOf("पूर्णिया पूर्व, Purnia", "कसबा, Purnia", "अमौर, Purnia", "बैसा, Purnia", "बैसी, Purnia", "बनमनखी, Purnia", "बरहरा कोठी, Purnia", "भवानीपुर, Purnia", "डगरुआ, Purnia", "धमदाहा, Purnia", "जलालगढ़, Purnia", "कृत्यानंद नगर, Purnia", "रूपौली, Purnia", "श्रीनगर, Purnia"))
                 setPadding(dp(8), dp(8), dp(8), dp(8))
                 background = rounded(white, 10)
             }
@@ -1384,7 +1384,7 @@ class MainActivity : Activity() {
             page.addView(makeText("सेवा क्षेत्र चुनें", 14, navy, true))
             registrationServiceArea = Spinner(this).apply {
                 adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item,
-                    listOf("Kasba, Purnia", "Amour, Purnia", "Jalalgarh, Purnia", "Purnia"))
+                    listOf("पूर्णिया पूर्व, Purnia", "कसबा, Purnia", "अमौर, Purnia", "बैसा, Purnia", "बैसी, Purnia", "बनमनखी, Purnia", "बरहरा कोठी, Purnia", "भवानीपुर, Purnia", "डगरुआ, Purnia", "धमदाहा, Purnia", "जलालगढ़, Purnia", "कृत्यानंद नगर, Purnia", "रूपौली, Purnia", "श्रीनगर, Purnia"))
                 setPadding(dp(8), dp(8), dp(8), dp(8))
                 background = rounded(white, 10)
             }
