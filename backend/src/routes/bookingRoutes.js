@@ -122,8 +122,9 @@ router.post(
       });
     }
 
+    let approvedSellerProfile = null;
     if (req.auth.role === USER_ROLES.SELLER) {
-      const sellerProfile = db.prepare(
+      approvedSellerProfile = db.prepare(
         "SELECT pickup_address, service_area, approval_status FROM seller_profiles WHERE user_id = ?",
       ).get(bookingUser.id);
       const approvedArea = {
@@ -144,10 +145,10 @@ router.post(
       }[parsed.data.pickupArea];
       const normalizeAddress = (value) => value.trim().replace(/\s+/g, " ").toLocaleLowerCase("en-IN");
       if (
-        !sellerProfile ||
-        sellerProfile.approval_status !== "APPROVED" ||
-        sellerProfile.service_area !== approvedArea ||
-        normalizeAddress(sellerProfile.pickup_address) !== normalizeAddress(parsed.data.pickupAddress)
+        !approvedSellerProfile ||
+        approvedSellerProfile.approval_status !== "APPROVED" ||
+        approvedSellerProfile.service_area !== approvedArea ||
+        normalizeAddress(approvedSellerProfile.pickup_address) !== normalizeAddress(parsed.data.pickupAddress)
       ) {
         return res.status(HTTP_STATUS.FORBIDDEN).json({
           success: false,
@@ -158,6 +159,30 @@ router.post(
 
     const year = new Date().getFullYear();
     const createBooking = db.transaction((data) => {
+      // Account access or Seller approval can be revoked after initial checks.
+      // Recheck them while holding the same write lock as parcel creation.
+      const currentBookingUser = db.prepare(
+        "SELECT is_active FROM users WHERE id = ? AND role = ?",
+      ).get(bookingUser.id, req.auth.role);
+      if (!currentBookingUser || currentBookingUser.is_active !== 1) {
+        return { bookingUnavailable: true };
+      }
+      if (req.auth.role === USER_ROLES.SELLER) {
+        const currentSellerProfile = db.prepare(
+          "SELECT pickup_address, service_area, approval_status FROM seller_profiles WHERE user_id = ?",
+        ).get(bookingUser.id);
+        const normalizeAddress = (value) => value.trim().replace(/\\s+/g, " ").toLocaleLowerCase("en-IN");
+        if (
+          !currentSellerProfile ||
+          currentSellerProfile.approval_status !== "APPROVED" ||
+          currentSellerProfile.service_area !== approvedSellerProfile.service_area ||
+          normalizeAddress(currentSellerProfile.pickup_address) !== normalizeAddress(approvedSellerProfile.pickup_address) ||
+          normalizeAddress(currentSellerProfile.pickup_address) !== normalizeAddress(data.pickupAddress)
+        ) {
+          return { bookingUnavailable: true };
+        }
+      }
+
       // Coverage can be deactivated after the initial form validation. Recheck
       // both endpoints under the same SQLite write lock as parcel creation.
       const currentPickupCoverage = activeCoverage.all(
@@ -250,6 +275,12 @@ router.post(
     });
 
     const bookingResult = createBooking(parsed.data);
+    if (bookingResult.bookingUnavailable) {
+      return res.status(HTTP_STATUS.FORBIDDEN).json({
+        success: false,
+        message: "Account or Seller approval changed during booking. Please refresh and try again.",
+      });
+    }
     if (bookingResult.coverageInvalid) {
       return res.status(HTTP_STATUS.UNPROCESSABLE_ENTITY).json({
         success: false,
