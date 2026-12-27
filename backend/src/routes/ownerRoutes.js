@@ -985,9 +985,37 @@ router.patch(
     }
 
     const update = db.transaction(() => {
+      // Revalidate both sides under the write lock. Approval or service-area
+      // eligibility may have changed since the initial UI read.
+      const currentParcel = db.prepare(
+        "SELECT status, payment_status, final_amount_paise, delivery_partner_id, pickup_area FROM parcels WHERE id = ?",
+      ).get(parcel.id);
+      const currentPartner = db.prepare(`
+        SELECT u.id, u.full_name, u.is_active, d.service_area, d.approval_status
+        FROM users u
+        INNER JOIN delivery_profiles d ON d.user_id = u.id
+        WHERE u.id = ? AND u.role = 'DELIVERY'
+      `).get(partner.id);
+      const currentPartnerArea = String(currentPartner?.service_area || "").trim().toLowerCase();
+      const currentAcceptedAreas = expectedServiceArea
+        ? [expectedServiceArea.toLowerCase(), `${expectedServiceArea}, purnia`.toLowerCase()]
+        : [];
+      if (
+        !currentParcel ||
+        currentParcel.status !== PARCEL_STATUSES.BOOKED ||
+        currentParcel.payment_status !== "PAID" ||
+        currentParcel.final_amount_paise === null ||
+        currentParcel.delivery_partner_id !== null ||
+        currentParcel.pickup_area !== parcel.pickup_area ||
+        !currentPartner ||
+        currentPartner.is_active !== 1 ||
+        currentPartner.approval_status !== "APPROVED" ||
+        (currentParcel.pickup_area && !currentAcceptedAreas.includes(currentPartnerArea))
+      ) return false;
+
       const assigned = db.prepare(
         "UPDATE parcels SET delivery_partner_id = ?, status = ?, updated_at = datetime('now') WHERE id = ? AND status = ? AND delivery_partner_id IS NULL AND payment_status = 'PAID' AND final_amount_paise IS NOT NULL",
-      ).run(partner.id, PARCEL_STATUSES.PICKUP_ASSIGNED, parcel.id, PARCEL_STATUSES.BOOKED);
+      ).run(currentPartner.id, PARCEL_STATUSES.PICKUP_ASSIGNED, parcel.id, PARCEL_STATUSES.BOOKED);
       if (assigned.changes !== 1) return false;
 
       db.prepare(
@@ -1004,12 +1032,12 @@ router.patch(
         actorId: req.auth.userId,
         action: "PARCEL_PICKUP_ASSIGNED",
         parcelId: parcel.id,
-        details: { trackingId: parcel.tracking_id, deliveryPartnerId: partner.id },
+        details: { trackingId: parcel.tracking_id, deliveryPartnerId: currentPartner.id },
         ip: req.ip,
       });
       return true;
     });
-    if (!update()) {
+    if (!update.immediate()) {
       return res.status(HTTP_STATUS.CONFLICT).json({
         success: false,
         message: "Parcel assignment was already changed. Refresh the parcel before trying again.",
