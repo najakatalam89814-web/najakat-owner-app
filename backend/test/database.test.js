@@ -211,6 +211,28 @@ test("catalog inventory reservations and movements are linked, idempotent and ap
   assert.equal(db.prepare(
     "SELECT status FROM catalog_inventory_reservations WHERE id = ?",
   ).get(reservationId).status, "RELEASED");
+
+  assert.throws(() => db.prepare(`
+    INSERT INTO catalog_inventory_movements (
+      product_id, seller_id, catalog_order_id, order_item_id, reservation_id,
+      movement_type, quantity_delta, idempotency_key, reason
+    ) VALUES (?, ?, ?, ?, ?, 'RELEASED', 1, 'release-inventory-wrong-quantity', 'Wrong release amount')
+  `).run(productId, sellerId, orderId, itemId, reservationId), /must match a released inventory reservation/);
+
+  db.prepare(`
+    INSERT INTO catalog_inventory_movements (
+      product_id, seller_id, catalog_order_id, order_item_id, reservation_id,
+      movement_type, quantity_delta, idempotency_key, reason
+    ) VALUES (?, ?, ?, ?, ?, 'RELEASED', 2, 'release-inventory-1', 'Release held stock')
+  `).run(productId, sellerId, orderId, itemId, reservationId);
+
+  assert.throws(() => db.prepare(`
+    INSERT INTO catalog_inventory_movements (
+      product_id, seller_id, catalog_order_id, order_item_id, reservation_id,
+      movement_type, quantity_delta, idempotency_key, reason
+    ) VALUES (?, ?, ?, ?, ?, 'RELEASED', 2, 'release-inventory-duplicate', 'Duplicate release')
+  `).run(productId, sellerId, orderId, itemId, reservationId), /UNIQUE constraint failed/);
+
   assert.throws(() => db.prepare(`
     UPDATE catalog_inventory_reservations SET status = 'CONSUMED',
       released_at = NULL, consumed_at = datetime('now') WHERE id = ?
@@ -229,6 +251,10 @@ test("catalog inventory reservations and movements are linked, idempotent and ap
     "SELECT COUNT(*) AS count FROM schema_migrations WHERE version = 4 AND name = 'catalog_inventory_reservation_and_movement_foundation'",
   ).get();
   assert.equal(migration.count, 1);
+  const integrityMigration = db.prepare(
+    "SELECT COUNT(*) AS count FROM schema_migrations WHERE version = 5 AND name = 'catalog_inventory_movement_state_and_quantity_integrity'",
+  ).get();
+  assert.equal(integrityMigration.count, 1);
 });
 
 test("pricing tariff requires a valid Owner and bounded commission", () => {
