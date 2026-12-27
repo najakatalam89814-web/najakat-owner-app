@@ -177,9 +177,10 @@ internal class CustomerCatalogScreen(
             val subtotal = cart.optLong("subtotalPaise", 0L) / 100.0
             page.addView(text("कुल: ₹" + String.format(java.util.Locale.ROOT, "%.2f", subtotal), 17, navy, true))
             if (cart.optBoolean("hasUnavailableItems")) {
-                page.addView(label("कुछ सामान उपलब्ध नहीं है या स्टॉक से अधिक है। आगे बढ़ने से पहले Cart ठीक करें।"))
+                page.addView(label("कुछ सामान उपलब्ध नहीं है या स्टॉक से अधिक है। ऐसे सामान का मूल्य कुल में शामिल नहीं है। आगे बढ़ने से पहले Cart ठीक करें।"))
             }
-            page.addView(label("Checkout अभी तैयार किया जा रहा है। अभी कोई भुगतान या ऑर्डर नहीं बनाया जाएगा।"))
+            page.addView(button("कीमत और स्टॉक फिर से जाँचें") { loadCart() }, itemParams())
+            page.addView(label("ऑर्डर बनाने से पहले कीमत और स्टॉक सर्वर से फिर जाँचें। Checkout अभी तैयार किया जा रहा है; अभी कोई भुगतान या ऑर्डर नहीं बनाया जाएगा।"))
         }
         page.addView(button("कैटलॉग पर वापस जाएँ") { loadCatalog() }, itemParams())
         activity.setContentView(wrap(page))
