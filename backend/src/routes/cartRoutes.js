@@ -238,11 +238,19 @@ router.post("/customer/checkout/preflight", requireAuth, allowRoles(USER_ROLES.C
     SELECT ci.product_id, ci.quantity, p.name, p.category, p.price_paise,
       p.stock_quantity, p.status AS product_status, p.weight_grams,
       p.seller_id, u.is_active AS seller_active, sp.business_name,
-      sp.approval_status AS seller_approval, sp.pickup_address, sp.service_area
+      sp.approval_status AS seller_approval, sp.pickup_address, sp.service_area,
+      spl.id AS approved_pickup_location_id, spl.address_line AS verified_pickup_address,
+      sl.id AS verified_pickup_locality_id, sl.locality_name AS pickup_locality,
+      sl.block_name AS pickup_block, sl.post_office_name AS pickup_post_office,
+      sl.pincode AS pickup_pincode
     FROM customer_cart_items ci
     LEFT JOIN catalog_products p ON p.id = ci.product_id
     LEFT JOIN users u ON u.id = p.seller_id
     LEFT JOIN seller_profiles sp ON sp.user_id = p.seller_id
+    LEFT JOIN seller_pickup_locations spl
+      ON spl.seller_id = p.seller_id AND spl.is_current = 1 AND spl.status = 'APPROVED'
+    LEFT JOIN serviceable_localities sl
+      ON sl.id = spl.serviceable_locality_id AND sl.status = 'ACTIVE'
     WHERE ci.customer_id = ?
     ORDER BY p.seller_id, ci.product_id
   `).all(req.auth.userId);
@@ -273,8 +281,15 @@ router.post("/customer/checkout/preflight", requireAuth, allowRoles(USER_ROLES.C
         businessName: row.business_name || "Seller",
         pickupAddressOnFile: Boolean(row.pickup_address),
         approved: row.seller_active === 1 && row.seller_approval === "APPROVED",
-        exactPickupLocalityVerified: false,
-        blockers: ["SELLER_PICKUP_LOCALITY_NOT_VERIFIED"],
+        exactPickupLocalityVerified: Boolean(row.approved_pickup_location_id && row.verified_pickup_locality_id),
+        pickupAddress: row.verified_pickup_address || null,
+        pickupLocality: row.pickup_locality || null,
+        pickupBlock: row.pickup_block || null,
+        pickupPostOffice: row.pickup_post_office || null,
+        pickupPincode: row.pickup_pincode || null,
+        blockers: row.approved_pickup_location_id && row.verified_pickup_locality_id
+          ? []
+          : ["SELLER_PICKUP_LOCALITY_NOT_VERIFIED"],
       });
     }
     return {
@@ -299,9 +314,9 @@ router.post("/customer/checkout/preflight", requireAuth, allowRoles(USER_ROLES.C
     code: "UNSUPPORTED_PRODUCT_CATEGORY",
     message: "Some catalog categories are not approved for parcel delivery.",
   });
-  if (sellers.size) blockers.push({
+  if ([...sellers.values()].some((seller) => !seller.exactPickupLocalityVerified)) blockers.push({
     code: "SELLER_PICKUP_DETAILS_NOT_VERIFIED",
-    message: "Seller pickup address text is not an exact verified locality record; each Seller pickup must be verified before checkout.",
+    message: "Each Seller needs a current Owner-approved pickup address linked to an active verified locality.",
   });
   blockers.push({
     code: "SHIPPING_QUOTE_NOT_AVAILABLE",
