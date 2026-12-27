@@ -1699,7 +1699,7 @@ class MainActivity : Activity() {
         fun loadApplications() {
             status.text = "लंबित आवेदन लोड हो रहे हैं..."
             ApiClient.request("owner/approvals?status=PENDING&limit=100&offset=0", accessToken = accessToken) { result ->
-                page.removeViews(6, (page.childCount - 6).coerceAtLeast(0))
+                page.removeViews(5, (page.childCount - 5).coerceAtLeast(0))
                 result.fold(
                     onSuccess = { response ->
                         val key = if (showSellers) "sellers" else "deliveryPartners"
@@ -2661,7 +2661,7 @@ class MainActivity : Activity() {
             val totals = response.optJSONObject("totals") ?: JSONObject()
             val entries = response.optJSONArray("entries")
             val pagination = response.optJSONObject("pagination")
-            page.removeViews(5, (page.childCount - 5).coerceAtLeast(0))
+            page.removeViews(6, (page.childCount - 6).coerceAtLeast(0))
             addMetric("लंबित Seller कमाई", money(totals.optLong("pendingPaise")))
             addMetric("मंजूर भुगतान", money(totals.optLong("approvedPaise")))
             addMetric("भुगतान हो चुका", money(totals.optLong("paidPaise")))
@@ -3655,7 +3655,7 @@ class MainActivity : Activity() {
         setContentView(scroll)
         fun render(json: JSONObject) {
             val parcels = json.optJSONArray("parcels")
-            page.removeViews(4, (page.childCount - 4).coerceAtLeast(0))
+            page.removeViews(5, (page.childCount - 5).coerceAtLeast(0))
             if (parcels == null || parcels.length() == 0) {
                 status.text = "अभी कोई पार्सल बुकिंग नहीं है।"
                 return
