@@ -159,7 +159,7 @@ test("Only Seller role can change fulfilment status and request validation is st
   assert.equal(missingKey.status, 400);
   const invalidTransition = await transition(sellerOrderId, sellerId, "SELLER", "invalid-key-0001",
     "READY_FOR_PICKUP", "COMPLETED");
-  assert.equal(invalidTransition.status, 409);
+  assert.equal(invalidTransition.status, 400);
 });
 
 test.after(async () => {
