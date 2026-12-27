@@ -168,6 +168,11 @@ class MainActivity : Activity() {
                     "यहाँ दुकानदार और घर से काम करने वाले Seller का रजिस्ट्रेशन, पता और Owner approval प्रबंधित होगा।"
                 ),
                 MenuItem(
+                    "Seller Pickup Review",
+                    "Seller के दुकान/घर के Pickup पते की मंजूरी।",
+                    "सिर्फ सक्रिय सत्यापित locality से जुड़े नए Pickup पते देखें। जाँच का कारण लिखकर मंजूर या अस्वीकार करें; हर निर्णय का ऑडिट रिकॉर्ड बनेगा।"
+                ),
+                MenuItem(
                     "Delivery Management",
                     "Delivery Partner और कार्यों का प्रबंधन।",
                     "यहाँ Delivery Partner की जानकारी, सौंपे गए पार्सल, डिलीवरी स्थिति और OTP पुष्टि का प्रबंधन होगा।"
