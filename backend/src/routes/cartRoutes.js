@@ -146,6 +146,33 @@ router.patch("/customer/cart/items/:productId", requireAuth, allowRoles(USER_ROL
   return res.status(HTTP_STATUS.OK).json({ success: true, cart: readCart(req.auth.userId), message: "Cart quantity updated." });
 });
 
+// Clear only the authenticated Customer's cart. Each removed line gets an
+// audit event in the same transaction so a partial clear cannot be recorded.
+router.delete("/customer/cart/items", requireAuth, allowRoles(USER_ROLES.CUSTOMER), (req, res) => {
+  const removedCount = db.transaction(() => {
+    const rows = db.prepare(
+      "SELECT product_id, quantity FROM customer_cart_items WHERE customer_id = ?",
+    ).all(req.auth.userId);
+    if (rows.length === 0) return 0;
+    db.prepare("DELETE FROM customer_cart_items WHERE customer_id = ?").run(req.auth.userId);
+    const audit = db.prepare(`
+      INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details_json, ip_address)
+      VALUES (?, 'CUSTOMER_CART_ITEM_REMOVED', 'CUSTOMER_CART', ?, ?, ?)
+    `);
+    for (const row of rows) {
+      audit.run(req.auth.userId, String(row.product_id),
+        JSON.stringify({ quantity: row.quantity, reason: "CUSTOMER_CLEARED_CART" }), req.ip || null);
+    }
+    return rows.length;
+  }).immediate();
+  return res.status(HTTP_STATUS.OK).json({
+    success: true,
+    removedCount,
+    cart: readCart(req.auth.userId),
+    message: removedCount ? "Cart cleared." : "Cart was already empty.",
+  });
+});
+
 router.delete("/customer/cart/items/:productId", requireAuth, allowRoles(USER_ROLES.CUSTOMER), (req, res) => {
   const id = z.coerce.number().int().positive().safeParse(req.params.productId);
   if (!id.success) return res.status(HTTP_STATUS.BAD_REQUEST).json({ success: false, message: "Invalid product ID." });
