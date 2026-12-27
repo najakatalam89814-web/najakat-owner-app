@@ -1,3 +1,12 @@
+## Verified four-app test build #1574 and payout allocation hardening — 2026-12-28
+
+- GitHub Actions run [52165817657](https://github.com/najakatalam89814-web/najakat-owner-app/actions/runs/52165817657) completed successfully on branch commit `d63710d45fbfebb50a92cff658369a281a726f87`. Both backend-test and Android build jobs passed, including backend syntax/tests, production-container build, all four Android Debug/Test APK builds, manifest/checksum generation, and artifact upload.
+- Artifact `Najakat-Express-Test-APKs` (ID `17998566520`, 10,568,718 bytes; GitHub SHA-256 `aba3628cc099b720750c3012104da6099f215e8b2dfb1a7ddd270cc0135f3c75`) was downloaded and ZIP integrity checked. All four APK hashes independently matched `SHA256SUMS.txt`.
+- APK SHA-256: Customer `2bcb40acb97988c4b0f4e25f6bddc5733159967f35ad51c4f97a956838097f0f`; Delivery `dcee0c778ba8082daea5f4047afca6a453c812c205deda5ab459b5b94fab99af`; Owner `e41797de1d5d8d75c8c1d57f35ab645ec8acb7cd93b2564dd3c716897dd97c7c`; Seller `4df4fc11187eb9b16d5f9cc6f66ac569cbdb0b832a6c7c505165156db5f53c7f`.
+- Manifest identifies all four as Debug/Test APKs, not production-signed releases. No live deployment, paid provider activation, payment collection, or Play Store publication occurred.
+- Follow-up security hardening committed as `6c300f47f2e132ac3b92f57a7e6408719a931544`: payout allocation now takes an immediate SQLite write transaction and rechecks paid/delivered parcel state, final amount, Seller/Delivery assignment and account roles, plus existing allocation rows before writing ledger entries. This prevents stale preflight state from authorizing a payout to a changed assignment and serializes duplicate allocation attempts. The existing payout-allocation regression suite includes concurrent duplicate-request coverage. CI for this follow-up commit is pending; do not treat it as build-verified yet.
+- PR #14 remains Draft, open, and unmerged. Production release gates and physical-device acceptance remain outstanding.
+
 ## Latest verified four-app test build — 2026-12-28 (Build #1573)
 
 - GitHub Actions PR validation run [52165471146](https://github.com/najakatalam89814-web/najakat-owner-app/actions/runs/52165471146) completed successfully for PR #14 head `95b578ea109c5f4324b438d0a1797cc6ba9e1629`. Both `backend-test` and Android `build` jobs completed with success.
