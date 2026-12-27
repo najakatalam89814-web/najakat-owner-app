@@ -563,6 +563,82 @@ export function initializeDatabase() {
     }).immediate();
   }
 
+
+  // Version 3 records catalog-order payment attempts without enabling any
+  // payment provider or automatic settlement. Only an active Owner can mark
+  // a catalog payment as paid after independently checking CASH/UPI receipt.
+  const catalogPaymentMigrationVersion = 3;
+  const catalogPaymentMigrationApplied = db.prepare(
+    "SELECT 1 FROM schema_migrations WHERE version = ?",
+  ).get(catalogPaymentMigrationVersion);
+
+  if (!catalogPaymentMigrationApplied) {
+    db.transaction(() => {
+      db.exec(`
+        CREATE TABLE catalog_order_payments (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          catalog_order_id INTEGER NOT NULL REFERENCES catalog_orders(id) ON DELETE RESTRICT,
+          idempotency_key TEXT NOT NULL,
+          method TEXT NOT NULL CHECK (method IN ('CASH', 'UPI')),
+          amount_paise INTEGER NOT NULL CHECK (amount_paise > 0),
+          status TEXT NOT NULL DEFAULT 'PENDING'
+            CHECK (status IN ('PENDING', 'PAID', 'FAILED', 'REFUNDED')),
+          transaction_reference TEXT UNIQUE,
+          verified_by INTEGER REFERENCES users(id) ON DELETE RESTRICT,
+          verified_at TEXT,
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          UNIQUE(catalog_order_id, idempotency_key),
+          CHECK (
+            (status = 'PAID' AND verified_by IS NOT NULL AND verified_at IS NOT NULL)
+            OR status <> 'PAID'
+          )
+        );
+
+        CREATE INDEX idx_catalog_order_payments_order
+          ON catalog_order_payments(catalog_order_id, created_at DESC, id DESC);
+
+        CREATE TRIGGER catalog_order_payment_paid_owner_guard
+        BEFORE INSERT ON catalog_order_payments
+        WHEN NEW.status = 'PAID'
+          AND NOT EXISTS (
+            SELECT 1 FROM users
+            WHERE id = NEW.verified_by AND role = 'OWNER' AND is_active = 1
+          )
+        BEGIN
+          SELECT RAISE(ABORT, 'Only an active Owner can verify catalog order payment');
+        END;
+
+        CREATE TRIGGER catalog_order_payment_paid_update_guard
+        BEFORE UPDATE OF status, verified_by, verified_at ON catalog_order_payments
+        WHEN NEW.status = 'PAID'
+          AND NOT EXISTS (
+            SELECT 1 FROM users
+            WHERE id = NEW.verified_by AND role = 'OWNER' AND is_active = 1
+          )
+        BEGIN
+          SELECT RAISE(ABORT, 'Only an active Owner can verify catalog order payment');
+        END;
+
+        CREATE TRIGGER catalog_order_payment_financial_snapshot_no_update
+        BEFORE UPDATE OF catalog_order_id, idempotency_key, method,
+          amount_paise, transaction_reference, created_at
+        ON catalog_order_payments
+        BEGIN
+          SELECT RAISE(ABORT, 'Catalog payment financial snapshots are immutable');
+        END;
+
+        CREATE TRIGGER catalog_order_payment_no_delete
+        BEFORE DELETE ON catalog_order_payments
+        BEGIN
+          SELECT RAISE(ABORT, 'Catalog payment records cannot be deleted');
+        END;
+
+        INSERT INTO schema_migrations (version, name)
+        VALUES (3, 'catalog_order_cash_upi_payment_verification_foundation');
+      `);
+    }).immediate();
+  }
+
   return db;
 }
 
