@@ -97,6 +97,12 @@ test("checkout preflight is read-only and never says Place Order is ready", asyn
     item.blockers.includes("INSUFFICIENT_STOCK")));
   assert.ok(body.blockers.some((item) => item.code === "SHIPPING_QUOTE_NOT_AVAILABLE"));
   assert.ok(body.blockers.some((item) => item.code === "SELLER_PICKUP_DETAILS_NOT_VERIFIED"));
+  assert.equal(body.sellers.length, 1);
+  assert.equal(body.sellers[0].sellerId, sellerId);
+  assert.equal(body.sellers[0].pickupAddressOnFile, true);
+  assert.equal(body.sellers[0].approved, true);
+  assert.equal(body.sellers[0].exactPickupLocalityVerified, false);
+  assert.ok(body.sellers[0].blockers.includes("SELLER_PICKUP_LOCALITY_NOT_VERIFIED"));
   assert.ok(body.blockers.some((item) => item.code === "UNSUPPORTED_PRODUCT_CATEGORY"));
 
   const afterCart = db.prepare(
