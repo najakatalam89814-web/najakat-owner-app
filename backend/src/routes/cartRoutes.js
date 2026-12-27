@@ -190,3 +190,135 @@ router.delete("/customer/cart/items/:productId", requireAuth, allowRoles(USER_RO
 });
 
 export default router;
+
+// Read-only checkout readiness check. This endpoint never creates an order,
+// reserves/decrements stock, clears the cart, or records a payment.
+const checkoutPreflightSchema = z.object({
+  deliveryLocality: z.string().trim().min(2).max(120),
+  deliveryBlock: z.string().trim().min(2).max(120),
+  deliveryPostOffice: z.string().trim().min(2).max(120),
+  deliveryPincode: z.string().regex(/^[0-9]{6}$/),
+}).strict();
+
+const catalogParcelCategory = {
+  GROCERY_PACKAGED: "PACKAGED_FOOD",
+  SPICES: "SPICES_MASALA",
+  PERSONAL_CARE: "PERSONAL_CARE",
+  HOME_CLEANING: "HOME_CLEANING",
+  STATIONERY: "STATIONERY",
+  MOBILE_ACCESSORIES: "ELECTRONICS_ACCESSORIES",
+  ELECTRONICS_ACCESSORIES: "ELECTRONICS_ACCESSORIES",
+  HARDWARE: "HARDWARE_UTENSILS",
+  KITCHEN_UTENSILS: "HARDWARE_UTENSILS",
+};
+
+router.post("/customer/checkout/preflight", requireAuth, allowRoles(USER_ROLES.CUSTOMER), (req, res) => {
+  const parsed = checkoutPreflightSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(HTTP_STATUS.BAD_REQUEST).json({
+      success: false,
+      message: "Enter the complete delivery locality, block, post office and six-digit PIN.",
+      errors: parsed.error.issues.map(({ path, message }) => ({ field: path.join("."), message })),
+    });
+  }
+
+  const destination = parsed.data;
+  const localityMatches = db.prepare(`
+    SELECT id FROM serviceable_localities
+    WHERE locality_name = ? COLLATE NOCASE
+      AND block_name = ? COLLATE NOCASE
+      AND post_office_name = ? COLLATE NOCASE
+      AND pincode = ? AND status = 'ACTIVE'
+    LIMIT 2
+  `).all(destination.deliveryLocality, destination.deliveryBlock,
+    destination.deliveryPostOffice, destination.deliveryPincode);
+  const destinationVerified = localityMatches.length === 1;
+
+  const rows = db.prepare(`
+    SELECT ci.product_id, ci.quantity, p.name, p.category, p.price_paise,
+      p.stock_quantity, p.status AS product_status, p.weight_grams,
+      p.seller_id, u.is_active AS seller_active, sp.business_name,
+      sp.approval_status AS seller_approval, sp.pickup_address, sp.service_area
+    FROM customer_cart_items ci
+    LEFT JOIN catalog_products p ON p.id = ci.product_id
+    LEFT JOIN users u ON u.id = p.seller_id
+    LEFT JOIN seller_profiles sp ON sp.user_id = p.seller_id
+    WHERE ci.customer_id = ?
+    ORDER BY p.seller_id, ci.product_id
+  `).all(req.auth.userId);
+
+  const blockers = [];
+  if (rows.length === 0) blockers.push({ code: "EMPTY_CART", message: "Your cart is empty." });
+  if (!destinationVerified) blockers.push({
+    code: "DELIVERY_LOCALITY_NOT_VERIFIED",
+    message: "The exact delivery locality, block, post office and PIN are not in the active verified service-area list.",
+  });
+
+  const sellers = new Map();
+  const items = rows.map((row) => {
+    const available = Boolean(row.name && row.product_status === "ACTIVE" &&
+      row.stock_quantity >= row.quantity && row.seller_active === 1 &&
+      row.seller_approval === "APPROVED");
+    const parcelCategory = catalogParcelCategory[row.category] || null;
+    const itemBlockers = [];
+    if (!row.name || row.product_status !== "ACTIVE") itemBlockers.push("PRODUCT_UNAVAILABLE");
+    if (row.name && row.stock_quantity < row.quantity) itemBlockers.push("INSUFFICIENT_STOCK");
+    if (row.seller_active !== 1 || row.seller_approval !== "APPROVED") itemBlockers.push("SELLER_NOT_APPROVED");
+    if (!parcelCategory) itemBlockers.push("CATEGORY_NOT_SUPPORTED_FOR_PARCEL");
+    if (row.seller_id !== null && row.seller_id !== undefined) {
+      if (!sellers.has(row.seller_id)) sellers.set(row.seller_id, {
+        sellerId: row.seller_id,
+        businessName: row.business_name || "Seller",
+        pickupAddressOnFile: Boolean(row.pickup_address),
+        approved: row.seller_active === 1 && row.seller_approval === "APPROVED",
+        exactPickupLocalityVerified: false,
+        blockers: ["SELLER_PICKUP_LOCALITY_NOT_VERIFIED"],
+      });
+    }
+    return {
+      productId: row.product_id,
+      productName: row.name || "Unavailable product",
+      sellerId: row.seller_id ?? null,
+      quantity: row.quantity,
+      unitPricePaise: row.price_paise ?? null,
+      currentStock: row.stock_quantity ?? 0,
+      weightGrams: row.weight_grams ?? null,
+      parcelCategory,
+      available,
+      blockers: itemBlockers,
+    };
+  });
+
+  if (items.some((item) => !item.available)) blockers.push({
+    code: "CART_ITEMS_REQUIRE_ATTENTION",
+    message: "One or more cart items are unavailable, out of stock, or not eligible for parcel delivery.",
+  });
+  if (items.some((item) => !item.parcelCategory)) blockers.push({
+    code: "UNSUPPORTED_PRODUCT_CATEGORY",
+    message: "Some catalog categories are not approved for parcel delivery.",
+  });
+  if (sellers.size) blockers.push({
+    code: "SELLER_PICKUP_DETAILS_NOT_VERIFIED",
+    message: "Seller pickup address text is not an exact verified locality record; each Seller pickup must be verified before checkout.",
+  });
+  blockers.push({
+    code: "SHIPPING_QUOTE_NOT_AVAILABLE",
+    message: "A confirmed per-Seller delivery quote is not available yet. No delivery fee has been assumed.",
+  });
+
+  const subtotalPaise = items.reduce((sum, item) =>
+    sum + (item.available ? item.unitPricePaise * item.quantity : 0), 0);
+  return res.status(HTTP_STATUS.OK).json({
+    success: true,
+    preflightOnly: true,
+    canPlaceOrder: false,
+    destination: { ...destination, verified: destinationVerified },
+    items,
+    sellers: [...sellers.values()],
+    subtotalPaise,
+    deliveryFeePaise: null,
+    totalPaise: null,
+    blockers,
+    message: "Readiness check only. No order, stock, cart, parcel or payment data was changed.",
+  });
+});
