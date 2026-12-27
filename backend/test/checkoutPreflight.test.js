@@ -37,11 +37,16 @@ const unsupportedProductId = Number(db.prepare(`
     seller_id, name, description, category, price_paise, stock_quantity, weight_grams, status
   ) VALUES (?, 'Cotton Shirt', 'Cotton shirt product description.', 'CLOTHING', 50000, 4, 250, 'ACTIVE')
 `).run(sellerId).lastInsertRowid);
+const lowStockProductId = Number(db.prepare(`
+  INSERT INTO catalog_products (
+    seller_id, name, description, category, price_paise, stock_quantity, weight_grams, status
+  ) VALUES (?, 'Spice Jar', 'Sealed spice jar for parcel tests.', 'SPICES', 9000, 1, 150, 'ACTIVE')
+`).run(sellerId).lastInsertRowid);
 
 db.prepare(`
   INSERT INTO customer_cart_items (customer_id, product_id, quantity)
-  VALUES (?, ?, 2), (?, ?, 1)
-`).run(customerId, supportedProductId, customerId, unsupportedProductId);
+  VALUES (?, ?, 2), (?, ?, 1), (?, ?, 2)
+`).run(customerId, supportedProductId, customerId, unsupportedProductId, customerId, lowStockProductId);
 
 db.prepare(`
   INSERT INTO serviceable_localities (
@@ -87,7 +92,9 @@ test("checkout preflight is read-only and never says Place Order is ready", asyn
   assert.equal(body.destination.verified, true);
   assert.equal(body.deliveryFeePaise, null);
   assert.equal(body.totalPaise, null);
-  assert.equal(body.items.length, 2);
+  assert.equal(body.items.length, 3);
+  assert.ok(body.items.some((item) => item.productId === lowStockProductId &&
+    item.blockers.includes("INSUFFICIENT_STOCK")));
   assert.ok(body.blockers.some((item) => item.code === "SHIPPING_QUOTE_NOT_AVAILABLE"));
   assert.ok(body.blockers.some((item) => item.code === "SELLER_PICKUP_DETAILS_NOT_VERIFIED"));
   assert.ok(body.blockers.some((item) => item.code === "UNSUPPORTED_PRODUCT_CATEGORY"));
