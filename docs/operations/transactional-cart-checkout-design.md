@@ -215,3 +215,13 @@ This gate is a prerequisite, not a declaration that the Seller pickup workflow i
 - Customer checkout preflight now recognizes a pickup only when the current record is Owner-approved and its linked locality remains active. A regression test checks both approved and rejected states.
 - This is still not an order checkout implementation: preflight is read-only, delivery quote remains unavailable, `canPlaceOrder` remains false, and no stock, cart, payment, order or parcel is changed.
 - CI run `52143903735` passed backend tests and all four Android Debug/Test builds for the initial pickup workflow commit. The follow-up regression-test and documentation commits are awaiting their own CI run; do not mark those latest commits verified until that run succeeds.
+
+
+## Seller fulfilment transition implementation (2026-12-28)
+
+- SQLite migration v7 adds an append-only `seller_fulfilment_events` ledger with per-Seller-order idempotency keys, before/after states, required notes, actor identity and timestamp. Database guards prevent event rewrite/deletion and reject Seller/order ownership mismatches.
+- Seller-only `PATCH /api/v1/seller/orders/:orderId/fulfilment` now supports only `AWAITING_CONFIRMATION -> ACCEPTED/CANCELLED`, `ACCEPTED -> PACKING`, and `PACKING -> READY_FOR_PICKUP`.
+- Each action requires an expected current status, an idempotency key and a reason note. State changes, event insert and general audit log are committed in one immediate transaction. Duplicate identical requests replay safely; stale state and key reuse with different content are rejected.
+- The READY_FOR_PICKUP transition requires the Seller's current Owner-approved pickup location and an active serviceable locality, plus at least one verified order item line. It does not create a parcel or tracking ID.
+- Seller cannot modify another Seller's suborder; Customer and other roles are denied. No terminal-state override, parcel creation, Delivery Partner assignment, stock decrement/restock, payment receipt, or payout is exposed by this endpoint.
+- This is a controlled fulfilment foundation, not an end-to-end checkout or delivery release. Keep Place Order disabled until real shipping quotes, atomic stock reservation/decrement/release, cancellation/restock, parcel workflow integration, and payment reconciliation are complete and verified by tests.
