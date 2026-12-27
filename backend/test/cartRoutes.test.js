@@ -191,6 +191,27 @@ test("Cart endpoints require an authenticated Customer and do not expose another
   });
   assert.equal((await otherCart.json()).cart.itemCount, 0);
 
+  // A second Customer must not mutate or remove the first Customer's cart line.
+  const crossCustomerUpdate = await fetch(`${baseUrl}/api/v1/customer/cart/items/${productId}`, {
+    method: "PATCH",
+    headers: headers(otherCustomerId, "CUSTOMER"),
+    body: JSON.stringify({ quantity: 1 }),
+  });
+  assert.equal(crossCustomerUpdate.status, 404);
+
+  const crossCustomerDelete = await fetch(`${baseUrl}/api/v1/customer/cart/items/${productId}`, {
+    method: "DELETE",
+    headers: headers(otherCustomerId, "CUSTOMER"),
+  });
+  assert.equal(crossCustomerDelete.status, 404);
+
+  const originalCustomerCart = await fetch(`${baseUrl}/api/v1/customer/cart`, {
+    headers: headers(customerId, "CUSTOMER"),
+  });
+  const originalCartBody = await originalCustomerCart.json();
+  assert.equal(originalCartBody.cart.itemCount, 2);
+  assert.equal(originalCartBody.cart.items[0].productId, productId);
+
   const auditCount = db.prepare(
     "SELECT COUNT(*) AS count FROM audit_logs WHERE actor_user_id = ? AND entity_type = 'CUSTOMER_CART' AND entity_id = ?",
   ).get(customerId, String(productId)).count;
