@@ -81,6 +81,32 @@ test("Seller pickup submission is pending and requires Owner review", async () =
   assert.equal(db.prepare("SELECT status FROM seller_pickup_locations WHERE id = ?").get(body.pickupLocationId).status, "PENDING");
 });
 
+test("Owner pickup review queue returns the exact fields required by the Android review screen", async () => {
+  const response = await fetch(`${baseUrl}/api/v1/owner/seller-pickup-locations?status=PENDING&limit=50&offset=0`, {
+    headers: headers(ownerId, "OWNER"),
+  });
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.success, true);
+  assert.ok(Array.isArray(body.pickupLocations));
+  const item = body.pickupLocations.find((row) => row.seller_id === sellerId);
+  assert.ok(item);
+  assert.equal(item.business_name, "Pickup Store");
+  assert.equal(item.seller_name, "Pickup Seller");
+  assert.equal(item.seller_phone, "9430000002");
+  assert.equal(item.address_line, pickup.addressLine);
+  assert.equal(item.landmark, pickup.landmark);
+  assert.equal(item.locality_name, "Kasba Ward 2");
+  assert.equal(item.block_name, "Kasba");
+  assert.equal(item.post_office_name, "Kasba S.O");
+  assert.equal(item.pincode, "854330");
+
+  const denied = await fetch(`${baseUrl}/api/v1/owner/seller-pickup-locations?status=PENDING`, {
+    headers: headers(customerId, "CUSTOMER"),
+  });
+  assert.equal(denied.status, 403);
+});
+
 test("Owner approval is role-protected, audited, and only applies to current pending location", async () => {
   const submitted = db.prepare("SELECT id FROM seller_pickup_locations WHERE seller_id = ? AND is_current = 1").get(sellerId);
   const denied = await fetch(`${baseUrl}/api/v1/owner/seller-pickup-locations/${submitted.id}/review`, {
