@@ -146,7 +146,26 @@ internal class CustomerCatalogScreen(
                         background = rounded(Color.WHITE, 10)
                     }
                     card.addView(text(item.optString("name"), 15, navy, true))
-                    card.addView(text("मात्रा: " + item.optInt("quantity"), 13, muted, false))
+                    val quantity = item.optInt("quantity")
+                    val unitPricePaise = item.optLong("unitPricePaise", -1L)
+                    val lineTotalPaise = item.optLong("lineTotalPaise", -1L)
+                    if (unitPricePaise >= 0L) {
+                        val unitPrice = unitPricePaise / 100.0
+                        card.addView(text(
+                            "प्रति इकाई: ₹" + String.format(java.util.Locale.ROOT, "%.2f", unitPrice),
+                            13, muted, false
+                        ))
+                    } else {
+                        card.addView(text("कीमत उपलब्ध नहीं", 13, Color.RED, true))
+                    }
+                    card.addView(text("मात्रा: $quantity", 13, muted, false))
+                    if (lineTotalPaise >= 0L) {
+                        val lineTotal = lineTotalPaise / 100.0
+                        card.addView(text(
+                            "इस सामान का कुल: ₹" + String.format(java.util.Locale.ROOT, "%.2f", lineTotal),
+                            14, navy, true
+                        ))
+                    }
                     val available = item.optBoolean("available") && item.optBoolean("quantityAvailable")
                     card.addView(text(if (available) "उपलब्ध" else "स्टॉक/उत्पाद की जाँच जरूरी", 13, if (available) Color.rgb(30, 120, 70) else Color.RED, true))
                     val productId = item.optInt("productId")
