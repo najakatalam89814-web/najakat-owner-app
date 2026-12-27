@@ -892,6 +892,56 @@ export function initializeDatabase() {
     }).immediate();
   }
 
+
+  // Version 7 stores immutable, idempotent Seller fulfilment state-change events.
+  const sellerFulfilmentEventsVersion = 7;
+  const sellerFulfilmentEventsApplied = db.prepare(
+    "SELECT 1 FROM schema_migrations WHERE version = ?",
+  ).get(sellerFulfilmentEventsVersion);
+
+  if (!sellerFulfilmentEventsApplied) {
+    db.transaction(() => {
+      db.exec(`
+        CREATE TABLE seller_fulfilment_events (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          seller_order_id INTEGER NOT NULL REFERENCES seller_fulfilment_orders(id) ON DELETE RESTRICT,
+          seller_id INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+          idempotency_key TEXT NOT NULL CHECK (length(idempotency_key) BETWEEN 8 AND 120),
+          from_status TEXT NOT NULL,
+          to_status TEXT NOT NULL,
+          note TEXT NOT NULL CHECK (length(note) BETWEEN 5 AND 300),
+          actor_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          UNIQUE(seller_order_id, idempotency_key)
+        );
+        CREATE INDEX idx_seller_fulfilment_events_order
+          ON seller_fulfilment_events(seller_order_id, created_at DESC, id DESC);
+        CREATE TRIGGER seller_fulfilment_event_no_update
+        BEFORE UPDATE ON seller_fulfilment_events
+        BEGIN
+          SELECT RAISE(ABORT, 'Seller fulfilment events are immutable');
+        END;
+        CREATE TRIGGER seller_fulfilment_event_no_delete
+        BEFORE DELETE ON seller_fulfilment_events
+        BEGIN
+          SELECT RAISE(ABORT, 'Seller fulfilment events cannot be deleted');
+        END;
+        CREATE TRIGGER seller_fulfilment_event_owner_guard
+        BEFORE INSERT ON seller_fulfilment_events
+        WHEN NOT EXISTS (
+          SELECT 1 FROM seller_fulfilment_orders so
+          WHERE so.id = NEW.seller_order_id AND so.seller_id = NEW.seller_id
+        )
+        OR NEW.actor_user_id <> NEW.seller_id
+        BEGIN
+          SELECT RAISE(ABORT, 'Seller fulfilment event ownership mismatch');
+        END;
+        INSERT INTO schema_migrations (version, name)
+        VALUES (7, 'seller_fulfilment_idempotent_audit_events');
+      `);
+    }).immediate();
+  }
+
   return db;
 }
 
