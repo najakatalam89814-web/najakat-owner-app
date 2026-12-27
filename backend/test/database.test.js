@@ -204,10 +204,6 @@ test("catalog inventory reservations and movements are linked, idempotent and ap
       movement_type, quantity_delta, idempotency_key, reason
     ) VALUES (?, ?, ?, ?, ?, 'RESERVED', -2, 'reserve-inventory-1', 'Duplicate reservation')
   `).run(productId, sellerId, orderId, itemId, reservationId), /UNIQUE constraint failed/);
-  assert.throws(() => db.prepare(`
-    UPDATE catalog_inventory_reservations SET status = 'CONSUMED',
-      consumed_at = datetime('now') WHERE id = ?
-  `).run(reservationId), /Invalid inventory reservation state transition/);
   db.prepare(`
     UPDATE catalog_inventory_reservations SET status = 'RELEASED',
       released_at = datetime('now') WHERE id = ?
@@ -215,6 +211,10 @@ test("catalog inventory reservations and movements are linked, idempotent and ap
   assert.equal(db.prepare(
     "SELECT status FROM catalog_inventory_reservations WHERE id = ?",
   ).get(reservationId).status, "RELEASED");
+  assert.throws(() => db.prepare(`
+    UPDATE catalog_inventory_reservations SET status = 'CONSUMED',
+      released_at = NULL, consumed_at = datetime('now') WHERE id = ?
+  `).run(reservationId), /Invalid inventory reservation state transition/);
   assert.throws(() => db.prepare(
     "UPDATE catalog_inventory_movements SET quantity_delta = -1 WHERE id = 1",
   ).run(), /append-only/);
