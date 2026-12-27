@@ -618,3 +618,15 @@ The following are not safe to invent in source code or legal documents. They mus
 - The test suite now accepts the API's documented safe rejection status (400 or 409) for a superseded delivery OTP. The regression test verifies that the old OTP cannot complete delivery after Owner reissues a new OTP.
 - Artifact downloaded from this run. CI reports both jobs successful; this does not establish physical-device acceptance or production signing.
 - These are Debug/Test APKs, not production-signed releases. PR #14 remains Draft, open, and unmerged. No production deployment, paid provider, payment gateway, signing secret, or Play Store publication was activated.
+
+
+## Verified Build — 2026-12-27 (latest contextual-help refresh fix)
+
+- Source commit: `35c5879b7fd17ac8420543e60523aaa1ac1bae39` on `work/owner-delivery-finance-operations`.
+- GitHub Actions run [52135706402](https://github.com/najakatalam89814-web/najakat-owner-app/actions/runs/52135706402) completed successfully.
+- Backend-test job passed JavaScript syntax checks, the complete backend test suite, and the production-container build.
+- Android build job passed for all four Owner, Customer, Seller, and Delivery Debug/Test APKs. APK manifest/checksum generation and artifact upload also succeeded.
+- Artifact: `Najakat-Express-Test-APKs`, ID `17986561351`, archive size 10,519,011 bytes, GitHub SHA-256 `e48be5ad823946fbab1e663b4f069c8393b65f4c25db8fb571ad17917dacd0f2`; expires 2027-03-27.
+- This build includes the corrected dynamic row refresh boundaries after contextual help buttons were added.
+- This is a Debug/Test artifact, not a production-signed release. The artifact listing confirms upload but does not itself prove physical-device installation or independently verify each APK checksum.
+- PR #14 remains Draft, open, and unmerged. Checkout remains design-only; production deployment, paid providers, live payment collection, and Play Store publication remain disabled pending their release gates and explicit Owner approval.
