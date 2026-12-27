@@ -259,7 +259,9 @@ router.post("/customer/checkout/preflight", requireAuth, allowRoles(USER_ROLES.C
     const available = Boolean(row.name && row.product_status === "ACTIVE" &&
       row.stock_quantity >= row.quantity && row.seller_active === 1 &&
       row.seller_approval === "APPROVED");
-    const parcelCategory = catalogParcelCategory[row.category] || null;
+    const parcelCategory = Object.hasOwn(catalogParcelCategory, row.category)
+      ? catalogParcelCategory[row.category]
+      : null;
     const itemBlockers = [];
     if (!row.name || row.product_status !== "ACTIVE") itemBlockers.push("PRODUCT_UNAVAILABLE");
     if (row.name && row.stock_quantity < row.quantity) itemBlockers.push("INSUFFICIENT_STOCK");
