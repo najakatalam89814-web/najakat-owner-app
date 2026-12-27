@@ -905,6 +905,7 @@ class MainActivity : Activity() {
         }
         scroll.addView(page)
         addHeader(page, if (isOwner) "Support Cases" else "Help & Support")
+        addContextualHelp(page, "सहायता और शिकायत", "समस्या बताते समय Tracking ID, समस्या का समय और स्पष्ट विवरण दें। OTP, पासवर्ड, UPI PIN या पूरा Aadhaar नंबर कभी न भेजें। भुगतान विवाद में बैंक/UPI का सुरक्षित संदर्भ दें; संवेदनशील जानकारी छिपाकर रखें।")
 
         page.addView(
             makeText(
@@ -1307,6 +1308,7 @@ class MainActivity : Activity() {
         }
         scroll.addView(page)
         addHeader(page, "Packing & Weight")
+        addContextualHelp(page, "Seller पैकिंग और वजन", "हर पार्सल की Tracking ID मिलाएँ। सामान और मात्रा जाँचें, सुरक्षित पैकिंग करें, वास्तविक वजन और माप सही दर्ज करें। सभी जरूरी checklist पूरे होने पर ही रिकॉर्ड सेव करें। प्रतिबंधित या जल्दी खराब होने वाला सामान स्वीकार न करें।")
         page.addView(makeText("अपने Seller खाते के पार्सल में से चुनें। पैकिंग रिकॉर्ड सर्वर पर सेव होगा।", 15, muted, false))
         val status = makeText("आपकी बुकिंग लोड हो रही हैं...", 14, muted, false).apply {
             setPadding(0, dp(14), 0, dp(12))
@@ -2631,6 +2633,7 @@ class MainActivity : Activity() {
         }
         scroll.addView(page)
         addHeader(page, "Seller Payments")
+        addContextualHelp(page, "Seller भुगतान हिसाब", "यहाँ केवल सर्वर के ledger में दर्ज सत्यापित कमाई दिखाई जाती है। लंबित, मंजूर और भुगतान हो चुके रिकॉर्ड अलग-अलग देखें। मंजूरी का अर्थ बैंक से पैसा भेजना नहीं है; भुगतान मिलने की पुष्टि अपने बैंक या UPI रिकॉर्ड से करें।")
         val status = makeText("आपका भुगतान हिसाब लोड हो रहा है...", 14, muted, false).apply {
             setPadding(0, dp(14), 0, dp(12))
         }
@@ -2781,6 +2784,7 @@ class MainActivity : Activity() {
         }
         scroll.addView(page)
         addHeader(page, "Delivery Partner Earnings")
+        addContextualHelp(page, "Delivery Partner कमाई", "हर Tracking ID और रकम जाँचें। लंबित, मंजूर और भुगतान हो चुके रिकॉर्ड अलग-अलग देखें। किसी रकम को प्राप्त मानने से पहले अपने बैंक या UPI रिकॉर्ड से मिलान करें। गलती हो तो Support में Tracking ID सहित शिकायत भेजें।")
         val status = makeText("आपका भुगतान हिसाब लोड हो रहा है...", 14, muted, false).apply {
             setPadding(0, dp(14), 0, dp(12))
         }
@@ -4421,6 +4425,7 @@ class MainActivity : Activity() {
         }
         scroll.addView(page)
         addHeader(page, "Owner Payout Review")
+        addContextualHelp(page, "Owner भुगतान मंजूरी", "Seller और Delivery Partner की ledger entry, Tracking ID, रकम और नोट जाँचें। मंजूरी केवल रिकॉर्ड की स्थिति बदलती है; इससे बैंक या UPI ट्रांसफर नहीं होता। वास्तविक भुगतान अलग से पूरा और सत्यापित करके ही Paid दर्ज करें।")
         val status = makeText("भुगतान रिकॉर्ड लोड हो रहा है...", 14, muted, false)
         page.addView(status)
         setContentView(scroll)
@@ -4616,6 +4621,7 @@ class MainActivity : Activity() {
         val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(22), dp(20), dp(30)) }
         scroll.addView(page)
         addHeader(page, "Payment Register")
+        addContextualHelp(page, "Owner भुगतान रजिस्टर", "Cash और UPI के रिकॉर्ड फ़िल्टर करके देखें। रकम, Tracking ID, स्थिति और लेन-देन संदर्भ का मिलान करें। केवल स्क्रीनशॉट को भुगतान का अंतिम प्रमाण न मानें। यह रजिस्टर रिपोर्ट है; इससे अपने-आप पैसा ट्रांसफर या रिफंड नहीं होता।")
         val status = makeText("भुगतान रिकॉर्ड लोड हो रहे हैं...", 14, muted, false)
         page.addView(status, itemParams())
         val totals = makeText("", 15, navy, true).apply { setPadding(dp(12), dp(12), dp(12), dp(12)); background = rounded(white, 10) }
