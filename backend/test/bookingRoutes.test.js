@@ -190,6 +190,8 @@ test("Booking rejects invalid PIN, unsupported service area and restricted parce
 });
 
 test("Booking rejects a locality or post office that does not exactly match verified coverage", async () => {
+  const parcelsBefore = db.prepare("SELECT COUNT(*) AS count FROM parcels").get().count;
+  const sequencesBefore = db.prepare("SELECT COUNT(*) AS count FROM tracking_sequences").get().count;
   const wrongPostOffice = await requestBooking(customerId, "CUSTOMER", {
     ...validBooking,
     pickupPostOffice: "Different S.O",
@@ -201,6 +203,12 @@ test("Booking rejects a locality or post office that does not exactly match veri
     deliveryLocality: "Unverified Village",
   });
   assert.equal(wrongLocality.status, 422);
+
+  db.prepare("UPDATE serviceable_localities SET status = 'INACTIVE' WHERE locality_name = 'Purnia'").run();
+  const inactiveCoverage = await requestBooking(customerId, "CUSTOMER");
+  assert.equal(inactiveCoverage.status, 422);
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM parcels").get().count, parcelsBefore);
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM tracking_sequences").get().count, sequencesBefore);
 });
 
 test("Booking requires authentication and Customer or Seller role", async () => {
