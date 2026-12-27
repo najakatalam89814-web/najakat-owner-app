@@ -22,6 +22,7 @@ object ApiClient {
         method: String = "GET",
         accessToken: String? = null,
         body: JSONObject? = null,
+        headers: Map<String, String> = emptyMap(),
         callback: (Result<JSONObject>) -> Unit
     ) {
         executor.execute {
@@ -43,6 +44,7 @@ object ApiClient {
                     connectTimeout = 10000
                     readTimeout = 15000
                     setRequestProperty("Accept", "application/json")
+                    headers.forEach { (name, value) -> setRequestProperty(name, value) }
                     if (accessToken != null) {
                         setRequestProperty("Authorization", "Bearer $accessToken")
                     }
