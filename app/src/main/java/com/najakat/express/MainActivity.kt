@@ -696,6 +696,10 @@ class MainActivity : Activity() {
             showOwnerServiceableLocalitiesScreen()
             return
         }
+        if (BuildConfig.APP_ROLE == "owner" && item.title == "Seller Pickup Review") {
+            showOwnerSellerPickupReviewScreen()
+            return
+        }
         if (BuildConfig.APP_ROLE == "owner" && item.title == "Owner Activity Log") {
             showOwnerActivityLogScreen()
             return
@@ -1117,9 +1121,21 @@ class MainActivity : Activity() {
         val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(22), dp(20), dp(30)) }
         scroll.addView(page)
         addHeader(page, "Seller Pickup Address")
-        page.addView(makeText("दुकान या घर का Pickup पता", 17, navy, true))
+        page.addView(makeText(
+            "अपना दुकान या घर का सही Pickup पता भरें। नीचे केवल Owner द्वारा सत्यापित सक्रिय इलाके चुनने के लिए मिलेंगे। नया या बदला हुआ पता Owner की मंजूरी मिलने तक Parcel Checkout के लिए मान्य नहीं होगा।",
+            14, muted, false
+        ).apply { setPadding(0, dp(12), 0, dp(14)) })
+
+        page.addView(makeText("सत्यापित सेवा क्षेत्र", 15, navy, true))
+        val options = mutableListOf<PickupLocalityOption>()
+        val locality = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, options)
+        }
+        page.addView(locality, itemParams())
+
+        page.addView(makeText("पूरा Pickup पता", 15, navy, true).apply { setPadding(0, dp(12), 0, dp(4)) })
         val address = EditText(this).apply {
-            hint = "मकान/दुकान, मोहल्ला, सड़क, कस्बा और जिला"
+            hint = "दुकान/मकान नंबर, सड़क, मोहल्ला और पहचान"
             minLines = 3
             gravity = Gravity.TOP
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
@@ -1127,58 +1143,106 @@ class MainActivity : Activity() {
             background = rounded(white, 10)
         }
         page.addView(address, itemParams())
-        page.addView(makeText("सेवा क्षेत्र", 15, navy, true))
-        val areas = purniaServiceAreas
-        val area = Spinner(this).apply {
-            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, areas)
+
+        page.addView(makeText("पास की पहचान (वैकल्पिक)", 15, navy, true).apply { setPadding(0, dp(10), 0, dp(4)) })
+        val landmark = EditText(this).apply {
+            hint = "जैसे: मुख्य बाजार के पास"
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            background = rounded(white, 10)
         }
-        page.addView(area, itemParams())
-        val status = makeText("सर्वर से Seller का मौजूदा पता लोड हो रहा है...", 14, muted, false).apply { setPadding(0, dp(12), 0, dp(12)) }
+        page.addView(landmark, itemParams())
+        val status = makeText("सत्यापित इलाके लोड हो रहे हैं...", 14, muted, false).apply { setPadding(0, dp(12), 0, dp(12)) }
         page.addView(status)
-        val save = Button(this).apply {
-            text = "पता Owner की जाँच के लिए भेजें"
+
+        val submit = Button(this).apply {
+            text = "पता Owner की मंजूरी के लिए भेजें"
+            isAllCaps = false
+            setTextColor(white)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
             setOnClickListener {
                 val token = accessToken
-                val enteredAddress = address.text.toString().trim()
-                if (token.isNullOrBlank()) { status.text = "लॉगिन समाप्त हो गया है। दोबारा लॉगिन करें।"; return@setOnClickListener }
-                if (enteredAddress.length < 8) { status.text = "पूरा Pickup पता कम से कम 8 अक्षरों में लिखें।"; return@setOnClickListener }
+                val selected = locality.selectedItem as? PickupLocalityOption
+                val addressText = address.text.toString().trim()
+                if (token.isNullOrBlank()) { status.text = "लॉगिन समाप्त है। दोबारा लॉगिन करें।"; return@setOnClickListener }
+                if (selected == null) { status.text = "पहले सूची से सत्यापित इलाका चुनें।"; return@setOnClickListener }
+                if (addressText.length < 8) { status.text = "पूरा Pickup पता कम से कम 8 अक्षरों में लिखें।"; return@setOnClickListener }
                 isEnabled = false
-                status.text = "पता सर्वर पर भेजा जा रहा है..."
-                val body = JSONObject().put("pickupAddress", enteredAddress).put("serviceArea", (area.selectedItem as? ServiceAreaOption)?.value.orEmpty())
-                ApiClient.request("seller/profile/pickup-address", method = "PATCH", accessToken = token, body = body) { result ->
+                status.text = "पता Owner को भेजा जा रहा है..."
+                val body = JSONObject()
+                    .put("serviceableLocalityId", selected.id)
+                    .put("addressLine", addressText)
+                    .put("landmark", landmark.text.toString().trim())
+                ApiClient.request("seller/pickup-location", method = "POST", accessToken = token, body = body) { result ->
                     isEnabled = true
                     result.fold(
                         onSuccess = { response ->
-                            status.text = response.optString("message", "पता जमा हो गया है।")
-                            if (response.optBoolean("changed")) {
-                                AlertDialog.Builder(this@MainActivity)
-                                    .setTitle("Owner की मंजूरी जरूरी")
-                                    .setMessage("पता बदलने के बाद Seller account अस्थायी रूप से बंद हो गया है। Owner के दोबारा APPROVED करने पर ही लॉगिन चालू होगा।")
-                                    .setPositiveButton("ठीक है") { _, _ -> accessToken = null; SessionStore.clear(this@MainActivity); showLoginScreen() }
-                                    .show()
-                            }
+                            status.text = response.optString("message", "पता Owner की जाँच के लिए भेजा गया।")
+                            address.text.clear()
+                            landmark.text.clear()
                         },
-                        onFailure = { error -> status.text = error.message ?: "पता सेव नहीं हो सका।" }
+                        onFailure = { error -> status.text = error.message ?: "पता जमा नहीं हो सका।" }
                     )
                 }
             }
         }
-        page.addView(save, itemParams())
-        val back = Button(this).apply { text = "मुख्य पेज पर वापस जाएँ"; setOnClickListener { showHome() } }
-        page.addView(back, itemParams())
+        page.addView(submit, itemParams())
+        val refresh = Button(this).apply {
+            text = "सत्यापित इलाकों की सूची Refresh करें"
+            isAllCaps = false
+            setOnClickListener { loadPickupLocalities(options, locality, status, submit) }
+        }
+        page.addView(refresh, itemParams())
+        page.addView(Button(this).apply { text = "मुख्य पेज पर वापस जाएँ"; setOnClickListener { showHome() } }, itemParams())
         setContentView(scroll)
+
+        if (accessToken.isNullOrBlank() || !ApiClient.isConfigured()) {
+            status.text = "Seller लॉगिन और HTTPS Backend जरूरी है।"
+            submit.isEnabled = false
+        } else {
+            loadPickupLocalities(options, locality, status, submit)
+        }
+    }
+
+    private data class PickupLocalityOption(val id: Int, val label: String) {
+        override fun toString(): String = label
+    }
+
+    private fun loadPickupLocalities(
+        options: MutableList<PickupLocalityOption>,
+        spinner: Spinner,
+        status: TextView,
+        submit: Button
+    ) {
         val token = accessToken
-        if (token.isNullOrBlank()) { status.text = "पहले Seller account में लॉगिन करें।"; save.isEnabled = false; return }
-        ApiClient.request("seller/profile", accessToken = token) { result ->
+        if (token.isNullOrBlank()) { status.text = "Seller लॉगिन जरूरी है।"; submit.isEnabled = false; return }
+        submit.isEnabled = false
+        status.text = "सत्यापित इलाके लोड हो रहे हैं..."
+        ApiClient.request("seller/pickup-localities?limit=100&offset=0", accessToken = token) { result ->
             result.fold(
                 onSuccess = { response ->
-                    val profile = response.optJSONObject("profile") ?: JSONObject()
-                    address.setText(profile.optString("pickup_address"))
-                    val selected = areas.indexOfFirst { it.value.equals(profile.optString("service_area"), true) }
-                    if (selected >= 0) area.setSelection(selected)
-                    status.text = "मंजूरी की स्थिति: " + profile.optString("approval_status", "UNKNOWN")
+                    options.clear()
+                    val rows = response.optJSONArray("localities")
+                    if (rows != null) {
+                        for (i in 0 until rows.length()) {
+                            val row = rows.optJSONObject(i) ?: continue
+                            val id = row.optInt("id")
+                            if (id <= 0) continue
+                            val label = "${row.optString("locality_name")} • ${row.optString("block_name")} • ${row.optString("post_office_name")} • ${row.optString("pincode")}"
+                            options.add(PickupLocalityOption(id, label))
+                        }
+                    }
+                    (spinner.adapter as? ArrayAdapter<PickupLocalityOption>)?.notifyDataSetChanged()
+                    submit.isEnabled = options.isNotEmpty()
+                    status.text = if (options.isEmpty()) {
+                        "अभी कोई सत्यापित सक्रिय इलाका उपलब्ध नहीं है। Owner से इलाके की जाँच पूरी करवाएँ।"
+                    } else {
+                        "${options.size} सत्यापित इलाके उपलब्ध हैं। पता जमा करने के बाद Owner की मंजूरी जरूरी होगी।"
+                    }
                 },
-                onFailure = { error -> status.text = error.message ?: "पता लोड नहीं हो सका।" }
+                onFailure = { error ->
+                    submit.isEnabled = false
+                    status.text = error.message ?: "सत्यापित इलाके लोड नहीं हुए।"
+                }
             )
         }
     }
@@ -4043,6 +4107,124 @@ class MainActivity : Activity() {
                 }
             )
         }
+    }
+
+
+    private fun showOwnerSellerPickupReviewScreen() {
+        if (BuildConfig.APP_ROLE != "owner") { showHome(); return }
+        val scroll = ScrollView(this).apply { setBackgroundColor(backgroundColor); isFillViewport = true }
+        val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(22), dp(20), dp(30)) }
+        scroll.addView(page)
+        addHeader(page, "Seller Pickup Review")
+        page.addView(makeText(
+            "Seller के नए Pickup पते की जाँच करें। दुकान/घर का पता और चुना गया सत्यापित इलाका देखकर ही मंजूरी दें। मंजूरी या अस्वीकृति का कारण लिखना जरूरी है।",
+            14, muted, false
+        ).apply { setPadding(0, dp(12), 0, dp(12)) })
+        val status = makeText("लंबित पते लोड हो रहे हैं...", 14, muted, false).apply { setPadding(0, dp(8), 0, dp(10)) }
+        page.addView(status)
+        val records = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        page.addView(records)
+        var selectedStatus = "PENDING"
+        fun load() {
+            status.text = "पिकअप पते लोड हो रहे हैं..."
+            records.removeAllViews()
+            ApiClient.request("owner/seller-pickup-locations?status=$selectedStatus&limit=50&offset=0", accessToken = accessToken) { result ->
+                result.fold(
+                    onSuccess = { response ->
+                        records.removeAllViews()
+                        val rows = response.optJSONArray("pickupLocations")
+                        if (rows == null || rows.length() == 0) {
+                            status.text = "इस स्थिति में कोई पिकअप पता नहीं मिला।"
+                            return@fold
+                        }
+                        status.text = "कुल ${response.optJSONObject("pagination")?.optInt("total", rows.length()) ?: rows.length()} रिकॉर्ड"
+                        for (i in 0 until rows.length()) {
+                            val item = rows.optJSONObject(i) ?: continue
+                            val id = item.optInt("id")
+                            val card = LinearLayout(this@MainActivity).apply {
+                                orientation = LinearLayout.VERTICAL
+                                setPadding(dp(14), dp(14), dp(14), dp(14))
+                                background = rounded(white, 12)
+                                elevation = dp(1).toFloat()
+                            }
+                            card.addView(makeText(item.optString("business_name", "Seller"), 16, navy, true))
+                            card.addView(makeText(
+                                "Seller: ${item.optString("seller_name")}\nमोबाइल: ${item.optString("seller_phone")}\nपता: ${item.optString("address_line")}\nपहचान: ${item.optString("landmark").ifBlank { "नहीं दी गई" }}\nइलाका: ${item.optString("locality_name")}, ${item.optString("block_name")}\nPost Office: ${item.optString("post_office_name")} • PIN: ${item.optString("pincode")}\nस्थिति: ${item.optString("status")}",
+                                14, muted, false
+                            ).apply { setPadding(0, dp(8), 0, dp(10)) })
+                            if (selectedStatus == "PENDING") {
+                                val approve = Button(this@MainActivity).apply {
+                                    text = "पता मंजूर करें"
+                                    isAllCaps = false
+                                    setOnClickListener { reviewSellerPickup(id, "APPROVED", status) { load() } }
+                                }
+                                val reject = Button(this@MainActivity).apply {
+                                    text = "पता अस्वीकार करें"
+                                    isAllCaps = false
+                                    setOnClickListener { reviewSellerPickup(id, "REJECTED", status) { load() } }
+                                }
+                                card.addView(approve, itemParams())
+                                card.addView(reject, itemParams())
+                            }
+                            records.addView(card, itemParams())
+                        }
+                    },
+                    onFailure = { error -> status.text = error.message ?: "रिकॉर्ड लोड नहीं हुए।" }
+                )
+            }
+        }
+        val filters = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        listOf("PENDING", "APPROVED", "REJECTED").forEach { value ->
+            filters.addView(Button(this).apply {
+                text = when (value) { "PENDING" -> "लंबित"; "APPROVED" -> "मंजूर"; else -> "अस्वीकृत" }
+                isAllCaps = false
+                setOnClickListener { selectedStatus = value; load() }
+            }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        }
+        page.addView(filters, itemParams())
+        page.addView(Button(this).apply { text = "Refresh"; setOnClickListener { load() } }, itemParams())
+        page.addView(Button(this).apply { text = "मुख्य पेज पर वापस जाएँ"; setOnClickListener { showHome() } }, itemParams())
+        setContentView(scroll)
+        if (accessToken.isNullOrBlank() || !ApiClient.isConfigured()) status.text = "Owner लॉगिन और HTTPS Backend जरूरी है।"
+        else load()
+    }
+
+    private fun reviewSellerPickup(
+        id: Int,
+        decision: String,
+        status: TextView,
+        refresh: () -> Unit
+    ) {
+        if (id <= 0 || accessToken.isNullOrBlank()) { status.text = "Owner लॉगिन या पता पहचान उपलब्ध नहीं है।"; return }
+        val note = EditText(this).apply {
+            hint = "जाँच का कारण कम से कम 5 अक्षर लिखें"
+            minLines = 2
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+        }
+        AlertDialog.Builder(this)
+            .setTitle(if (decision == "APPROVED") "Pickup पता मंजूर करें" else "Pickup पता अस्वीकार करें")
+            .setMessage("पहले Seller का पता और इलाका स्वयं जाँचें। यह निर्णय रिकॉर्ड और Checkout पात्रता को प्रभावित करेगा।")
+            .setView(note)
+            .setNegativeButton("वापस", null)
+            .setPositiveButton("निर्णय सेव करें", null)
+            .create().also { dialog ->
+                dialog.setOnShowListener {
+                    dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                        val reason = note.text.toString().trim()
+                        if (reason.length < 5) { note.error = "कम से कम 5 अक्षर लिखें"; return@setOnClickListener }
+                        dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = false
+                        status.text = "Owner का निर्णय सुरक्षित किया जा रहा है..."
+                        val body = JSONObject().put("status", decision).put("note", reason)
+                        ApiClient.request("owner/seller-pickup-locations/$id/review", method = "PATCH", accessToken = accessToken, body = body) { result ->
+                            result.fold(
+                                onSuccess = { response -> status.text = response.optString("message", "निर्णय सेव हो गया।"); dialog.dismiss(); refresh() },
+                                onFailure = { error -> status.text = error.message ?: "निर्णय सेव नहीं हुआ।"; dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = true }
+                            )
+                        }
+                    }
+                }
+                dialog.show()
+            }
     }
 
     private fun showOwnerServiceableLocalitiesScreen() {
