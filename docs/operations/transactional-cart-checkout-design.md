@@ -133,3 +133,29 @@ Additional release blockers confirmed by the current code:
 - No catalog checkout write route is mounted. No order-linked parcel, payment collection, payout, cancellation or restock action is enabled.
 
 Therefore, do not expose a Place Order button or represent inventory as reserved until the conditional stock update, verified locality and shipping quote, idempotent checkout, payment-pending semantics, and cancellation/restock rules are implemented and tested together. Keep CASH and UPI QR as the only intended launch methods; neither selection itself marks an order paid.
+
+## Seller fulfilment state machine and action rules (2026-12-27)
+
+The database currently permits these Seller fulfilment labels: `AWAITING_CONFIRMATION`, `ACCEPTED`, `PACKING`, `READY_FOR_PICKUP`, `PARCEL_CREATED`, `COMPLETED`, and `CANCELLED`. The labels alone do not enforce a safe workflow. The future service must enforce the following directed transitions; clients must not submit arbitrary target states.
+
+| Current state | Allowed next state | Required server-side checks |
+| --- | --- | --- |
+| AWAITING_CONFIRMATION | ACCEPTED | Authenticated, active, Owner-approved Seller owns this fulfilment; parent order is confirmed and payment policy permits processing. |
+| AWAITING_CONFIRMATION | CANCELLED | Seller rejection reason required; parent order recalculated; inventory release is atomic and only if a hold actually exists. |
+| ACCEPTED | PACKING | Same Seller ownership; order not cancelled/refund-blocked; action audited. |
+| PACKING | READY_FOR_PICKUP | All lines still valid; packed quantity equals ordered quantity; parcel category/weight/packaging checks pass; action audited. |
+| READY_FOR_PICKUP | PARCEL_CREATED | Only after the parcel service accepts a valid, serviceable pickup/delivery request and returns a real tracking ID; link the parcel exactly once. |
+| PARCEL_CREATED | COMPLETED | Only after parcel delivery is confirmed by the parcel workflow; Seller cannot self-assert delivery. |
+| Any terminal state | No direct transition | Corrections require a separate Owner-authorized, reasoned and audited exception workflow; never overwrite history. |
+
+Additional invariants for the future implementation:
+
+- A Seller can act only on their own `seller_fulfilment_orders`; Customer address/phone are exposed only to the Seller responsible for those lines and only while needed for fulfilment.
+- Multi-Seller orders are independent suborders. Parent status is derived from all suborders and payment/refund state; one Seller completing their package must not mark the entire Customer order fulfilled.
+- Repeated requests must be idempotent. Use a client action key and a conditional state update inside one immediate transaction; append an audit event only when the state actually changes.
+- Seller rejection/cancellation must not release stock unless the matching reservation is HELD. A release movement and stock increment must be committed together exactly once. No automatic restock after a parcel has been handed to the hub or delivery network.
+- Payment status is separate from fulfilment status. CASH is collected only at the configured operational collection point and reconciled by an authorized role; UPI is marked PAID only after verified transaction evidence/reconciliation. Choosing CASH or UPI never marks payment as received.
+- Seller transitions must not create or alter a parcel directly in SQLite. The parcel booking/quote/assignment workflow remains authoritative for tracking, serviceability, pickup, delivery, and delivery-partner assignment.
+- Owner overrides require an explicit reason, actor identity, before/after values, timestamp, and audit record. No silent edits to historic order items, financial snapshots, or movement records.
+
+These are implementation requirements, not active API capabilities. The current Seller order endpoints remain read-only until transition, stock, parcel-linking, and concurrency tests are implemented.
