@@ -285,7 +285,7 @@ test("customer refund requests enforce remaining balance and one active request 
   const excessive = await fetch(baseUrl + "/api/v1/payments/parcel/NRK-2026-000881/refunds", {
     method: "POST",
     headers: { ...auth(customerId, "CUSTOMER"), "Content-Type": "application/json" },
-    body: JSON.stringify({ isolatedPaymentId, amountPaise: 4000, reason: "Another partial refund" }),
+    body: JSON.stringify({ paymentId: isolatedPaymentId, amountPaise: 4000, reason: "Another partial refund" }),
   });
   assert.equal(excessive.status, 409);
   const excessiveBody = await excessive.json();
@@ -294,7 +294,7 @@ test("customer refund requests enforce remaining balance and one active request 
   const duplicate = await fetch(baseUrl + "/api/v1/payments/parcel/NRK-2026-000881/refunds", {
     method: "POST",
     headers: { ...auth(customerId, "CUSTOMER"), "Content-Type": "application/json" },
-    body: JSON.stringify({ isolatedPaymentId, amountPaise: 1000, reason: "Duplicate refund request" }),
+    body: JSON.stringify({ paymentId: isolatedPaymentId, amountPaise: 1000, reason: "Duplicate refund request" }),
   });
   assert.equal(duplicate.status, 409);
   assert.equal(
