@@ -44,6 +44,33 @@ function headers(userId, role) {
 }
 const pickup = { serviceableLocalityId: localityId, addressLine: "Shop 4, Main Road, Kasba", landmark: "Near market" };
 
+test("Seller locality picker returns only active verified localities and rejects other roles", async () => {
+  const inactiveId = Number(db.prepare(`
+    INSERT INTO serviceable_localities (locality_name, block_name, post_office_name, pincode, created_by)
+    VALUES ('Not Active Area', 'Kasba', 'Pending PO', '854332', ?)
+  `).run(ownerId).lastInsertRowid);
+
+  const allowed = await fetch(`${baseUrl}/api/v1/seller/pickup-localities?limit=10&offset=0`, {
+    headers: headers(sellerId, "SELLER"),
+  });
+  assert.equal(allowed.status, 200);
+  const body = await allowed.json();
+  assert.ok(body.localities.some((row) => row.id === localityId));
+  assert.ok(!body.localities.some((row) => row.id === inactiveId));
+  assert.equal(body.pagination.total, 1);
+  assert.equal(body.pagination.hasMore, false);
+
+  const denied = await fetch(`${baseUrl}/api/v1/seller/pickup-localities`, {
+    headers: headers(customerId, "CUSTOMER"),
+  });
+  assert.equal(denied.status, 403);
+
+  const invalid = await fetch(`${baseUrl}/api/v1/seller/pickup-localities?limit=1000`, {
+    headers: headers(sellerId, "SELLER"),
+  });
+  assert.equal(invalid.status, 400);
+});
+
 test("Seller pickup submission is pending and requires Owner review", async () => {
   const response = await fetch(`${baseUrl}/api/v1/seller/pickup-location`, {
     method: "POST", headers: headers(sellerId, "SELLER"), body: JSON.stringify(pickup),
