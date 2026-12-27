@@ -2782,6 +2782,7 @@ class MainActivity : Activity() {
 
                             fun addTransitionButton(label: String, nextState: String, expectedState: String) {
                                 var pendingKey: String? = null
+                                var pendingNote: String? = null
                                 card.addView(Button(this@MainActivity).apply {
                                     text = label
                                     isAllCaps = false
@@ -2805,13 +2806,16 @@ class MainActivity : Activity() {
                                                     noteInput.error = "कम से कम 5 अक्षर लिखें"
                                                     return@setOnClickListener
                                                 }
-                                                if (pendingKey == null) pendingKey = java.util.UUID.randomUUID().toString()
+                                                if (pendingKey == null) {
+                                                    pendingKey = java.util.UUID.randomUUID().toString()
+                                                    pendingNote = note
+                                                }
                                                 isEnabled = false
                                                 status.text = "ऑर्डर की स्थिति सुरक्षित की जा रही है..."
                                                 val body = JSONObject()
                                                     .put("expectedStatus", expectedState)
                                                     .put("status", nextState)
-                                                    .put("note", note)
+                                                    .put("note", pendingNote ?: note)
                                                 ApiClient.request(
                                                     "seller/orders/$orderId/fulfilment",
                                                     method = "PATCH",
@@ -2822,6 +2826,7 @@ class MainActivity : Activity() {
                                                     updateResult.fold(
                                                         onSuccess = { updated ->
                                                             pendingKey = null
+                                                            pendingNote = null
                                                             status.text = updated.optString("message", "ऑर्डर अपडेट हो गया।")
                                                             dialog.dismiss()
                                                             loadOrders()
