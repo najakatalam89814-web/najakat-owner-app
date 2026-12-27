@@ -549,6 +549,33 @@ router.post(
       : PARCEL_STATUSES.OUT_FOR_DELIVERY;
 
     const saveScan = db.transaction(() => {
+      // Re-read dispatch prerequisites while holding SQLite's write lock. A prior
+      // read outside this transaction must never authorize dispatch after the
+      // latest hub inspection or delivery assignment has changed.
+      if (scanType === "HUB_DISPATCHED") {
+        const currentParcel = req.auth.role === USER_ROLES.DELIVERY
+          ? db.prepare("SELECT status, delivery_partner_id FROM parcels WHERE id = ? AND delivery_partner_id = ?")
+            .get(parcel.id, req.auth.userId)
+          : db.prepare("SELECT status, delivery_partner_id FROM parcels WHERE id = ?")
+            .get(parcel.id);
+        const currentScan = db.prepare(
+          "SELECT scan_type, package_condition FROM hub_scans WHERE parcel_id = ? ORDER BY id DESC LIMIT 1",
+        ).get(parcel.id);
+        if (
+          !currentParcel ||
+          !currentParcel.delivery_partner_id ||
+          currentParcel.status !== PARCEL_STATUSES.HUB_RECEIVED ||
+          !currentScan ||
+          currentScan.scan_type !== "HUB_RECEIVED" ||
+          currentScan.package_condition !== "GOOD" ||
+          packageCondition !== "GOOD"
+        ) {
+          const hold = new Error("Latest hub inspection or parcel assignment does not permit dispatch.");
+          hold.code = "HUB_DISPATCH_HOLD";
+          throw hold;
+        }
+      }
+
       // Compare-and-set the expected status inside the transaction. This prevents
       // two simultaneous scans from both advancing the same parcel.
       const expectedStatus = scanType === "HUB_RECEIVED"
@@ -600,6 +627,12 @@ router.post(
         return res.status(HTTP_STATUS.CONFLICT).json({
           success: false,
           message: "Parcel status changed during this scan. Refresh the parcel and try again.",
+        });
+      }
+      if (error.code === "HUB_DISPATCH_HOLD") {
+        return res.status(HTTP_STATUS.CONFLICT).json({
+          success: false,
+          message: "Latest hub inspection or parcel assignment does not permit dispatch. Keep the parcel on hold for Owner review.",
         });
       }
       throw error;
