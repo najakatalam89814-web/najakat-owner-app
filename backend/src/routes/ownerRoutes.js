@@ -1196,21 +1196,64 @@ router.post(
     }
 
     const createAllocation = db.transaction(() => {
+      // Revalidate the parcel and its assigned accounts while holding SQLite's
+      // write lock. A stale preflight read must never allocate earnings to a
+      // partner after the parcel was reassigned, refunded, or moved out of DELIVERED.
+      const currentParcel = db.prepare(
+        "SELECT seller_id, delivery_partner_id, final_amount_paise, payment_status, status FROM parcels WHERE id = ?",
+      ).get(parcel.id);
+      if (
+        !currentParcel ||
+        currentParcel.status !== PARCEL_STATUSES.DELIVERED ||
+        currentParcel.payment_status !== "PAID" ||
+        currentParcel.final_amount_paise !== parcel.final_amount_paise ||
+        currentParcel.seller_id !== parcel.seller_id ||
+        currentParcel.delivery_partner_id !== parcel.delivery_partner_id
+      ) {
+        const conflict = new Error("Parcel payment, delivery, or assignment changed before payout allocation.");
+        conflict.code = "PAYOUT_PARCEL_CHANGED";
+        throw conflict;
+      }
+
+      const duplicate = db.prepare(
+        "SELECT 1 FROM payout_ledger WHERE parcel_id = ? AND entry_type IN ('SELLER_EARNING', 'DELIVERY_EARNING', 'COMPANY_COMMISSION') LIMIT 1",
+      ).get(parcel.id);
+      if (duplicate) {
+        const conflict = new Error("Payout allocation already exists for this parcel.");
+        conflict.code = "PAYOUT_ALREADY_ALLOCATED";
+        throw conflict;
+      }
+
+      const currentDelivery = db.prepare(
+        "SELECT id, role FROM users WHERE id = ?",
+      ).get(currentParcel.delivery_partner_id);
+      const currentSeller = currentParcel.seller_id
+        ? db.prepare("SELECT id, role FROM users WHERE id = ?").get(currentParcel.seller_id)
+        : null;
+      if (
+        !currentDelivery || currentDelivery.role !== USER_ROLES.DELIVERY ||
+        (currentParcel.seller_id && (!currentSeller || currentSeller.role !== USER_ROLES.SELLER))
+      ) {
+        const conflict = new Error("Parcel Seller or Delivery Partner account changed before payout allocation.");
+        conflict.code = "PAYOUT_ACCOUNT_CHANGED";
+        throw conflict;
+      }
+
       const entries = [];
-      if (seller) {
+      if (currentSeller) {
         const result = db.prepare(
           "INSERT INTO payout_ledger (user_id, parcel_id, entry_type, amount_paise, status, reference_note) VALUES (?, ?, 'SELLER_EARNING', ?, 'PENDING', ?)",
-        ).run(seller.id, parcel.id, parsed.data.sellerEarningPaise, parsed.data.note);
+        ).run(currentSeller.id, parcel.id, parsed.data.sellerEarningPaise, parsed.data.note);
         entries.push({ id: Number(result.lastInsertRowid), entryType: "SELLER_EARNING", amountPaise: parsed.data.sellerEarningPaise });
       }
       const deliveryResult = db.prepare(
         "INSERT INTO payout_ledger (user_id, parcel_id, entry_type, amount_paise, status, reference_note) VALUES (?, ?, 'DELIVERY_EARNING', ?, 'PENDING', ?)",
-      ).run(delivery.id, parcel.id, parsed.data.deliveryEarningPaise, parsed.data.note);
+      ).run(currentDelivery.id, parcel.id, parsed.data.deliveryEarningPaise, parsed.data.note);
       entries.push({ id: Number(deliveryResult.lastInsertRowid), entryType: "DELIVERY_EARNING", amountPaise: parsed.data.deliveryEarningPaise });
 
       // Record the remainder as company commission so the collected parcel amount
       // is fully reconciled between Seller, Delivery Partner, and NAJAKAT EXPRESS.
-      const companyCommissionPaise = parcel.final_amount_paise
+      const companyCommissionPaise = currentParcel.final_amount_paise
         - parsed.data.sellerEarningPaise
         - parsed.data.deliveryEarningPaise;
       const commissionResult = db.prepare(
@@ -1234,7 +1277,7 @@ router.post(
     });
 
     try {
-      const entries = createAllocation();
+      const entries = createAllocation.immediate();
       return res.status(HTTP_STATUS.CREATED).json({
         success: true,
         trackingId: parcel.tracking_id,
@@ -1242,7 +1285,13 @@ router.post(
         message: "Owner-entered payout amounts were recorded as PENDING. No money was transferred.",
       });
     } catch (error) {
-      if (String(error?.message || "").includes("UNIQUE")) {
+      if (["PAYOUT_PARCEL_CHANGED", "PAYOUT_ACCOUNT_CHANGED"].includes(error?.code)) {
+        return res.status(HTTP_STATUS.CONFLICT).json({
+          success: false,
+          message: "Parcel payment, delivery status, or partner assignment changed. Refresh before allocating payouts.",
+        });
+      }
+      if (error?.code === "PAYOUT_ALREADY_ALLOCATED" || String(error?.message || "").includes("UNIQUE")) {
         return res.status(HTTP_STATUS.CONFLICT).json({ success: false, message: "Payout allocation already exists for this parcel." });
       }
       throw error;
