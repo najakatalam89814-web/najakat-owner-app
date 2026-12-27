@@ -447,6 +447,26 @@ class MainActivity : Activity() {
      * Role-scoped, contextual learning while approved video assets are being prepared.
      * No fake video URLs are shown and no video is autoplayed.
      */
+
+    private fun addContextualHelp(page: LinearLayout, title: String, message: String) {
+        val helpButton = Button(this).apply {
+            text = "इस पेज की मदद / निर्देश"
+            setTextColor(navy)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(gold)
+            setOnClickListener {
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle(title)
+                    .setMessage(message)
+                    .setNegativeButton("बंद करें", null)
+                    .setPositiveButton("निर्देश सुनें") { _, _ ->
+                        speakHelpText(message, "hi")
+                    }
+                    .show()
+            }
+        }
+        page.addView(helpButton, itemParams())
+    }
+
     private fun showContextualHelpScreen() {
         val role = BuildConfig.APP_ROLE.lowercase()
         val topics = when (role) {
@@ -1807,6 +1827,11 @@ class MainActivity : Activity() {
         scroll.addView(page)
         val isSellerBooking = BuildConfig.APP_ROLE == "seller"
         addHeader(page, if (isSellerBooking) "Seller Parcel Booking" else "Book a Parcel")
+        addContextualHelp(
+            page,
+            "पार्सल बुकिंग में सहायता",
+            "सही Pickup और Delivery क्षेत्र तथा PIN भरें। पार्सल का सही वजन, सामग्री और प्राप्तकर्ता का मोबाइल दर्ज करें। केवल अनुमत गैर-नाशवान सामान भेजें। कीमत Owner की पुष्टि के बाद तय होगी। भुगतान के लिए केवल CASH या कंपनी द्वारा दिखाया गया UPI QR उपयोग करें।"
+        )
         page.addView(makeText(
             if (isSellerBooking) "ग्राहक और पार्सल की सही जानकारी भरें। यह बुकिंग आपके Seller खाते से जुड़ेगी। कीमत Owner की पुष्टि के बाद बताई जाएगी।"
             else "सभी जानकारी सही भरें। कीमत Owner की पुष्टि के बाद बताई जाएगी。",
@@ -2193,6 +2218,11 @@ class MainActivity : Activity() {
         }
         scroll.addView(page)
         addHeader(page, "Booking History")
+        addContextualHelp(
+            page,
+            "बुकिंग और Tracking सहायता",
+            "हर पार्सल की NRK Tracking ID सुरक्षित रखें। सूची Refresh करके नवीनतम स्थिति देखें। भुगतान तभी पूरा मानें जब ऐप में पुष्टि दिखे। समस्या होने पर Help & Support में Tracking ID के साथ अनुरोध दर्ज करें।"
+        )
         val status = makeText("आपकी बुकिंग लोड हो रही हैं...", 14, muted, false).apply {
             setPadding(0, dp(16), 0, dp(12))
         }
@@ -2901,6 +2931,11 @@ class MainActivity : Activity() {
         }
         scroll.addView(page)
         addHeader(page, "My Delivery Tasks")
+        addContextualHelp(
+            page,
+            "Delivery Partner के लिए सहायता",
+            "केवल आपको सौंपे गए पार्सल का काम करें। Pickup पर Tracking ID और पैकेज की हालत मिलाएँ। हब स्कैन में सही वजन और पैकेज स्थिति दर्ज करें। ग्राहक को पार्सल देते समय ऐप के सत्यापन चरण पूरे करें। OTP किसी से चैट या फोन पर साझा न करें।"
+        )
         val statusView = makeText("आपके पार्सल लोड हो रहे हैं...", 14, muted, false).apply {
             setPadding(0, dp(16), 0, dp(12))
         }
@@ -3364,6 +3399,11 @@ class MainActivity : Activity() {
         }
         scroll.addView(page)
         addHeader(page, "Hub Management")
+        addContextualHelp(
+            page,
+            "हब संचालन सहायता",
+            "QR स्कैन से सही NRK Tracking ID खोलें। पार्सल की पहचान, वास्तविक वजन और पैकेज की स्थिति जाँचें। गलत, टूटा या संदिग्ध पैकेज हो तो उसे सामान्य dispatch में न भेजें; जाँच के लिए रोकें। स्कैन तभी सेव करें जब वास्तविक handover हुआ हो।"
+        )
         var refreshHubLists: (() -> Unit)? = null
         val qrScanButton = Button(this).apply {
             text = "पार्सल QR कैमरा से स्कैन करें"
@@ -3588,6 +3628,11 @@ class MainActivity : Activity() {
         val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(22), dp(20), dp(30)) }
         scroll.addView(page)
         addHeader(page, "Parcel Management")
+        addContextualHelp(
+            page,
+            "Owner पार्सल प्रबंधन सहायता",
+            "पहले Tracking ID और पार्सल की वर्तमान स्थिति जाँचें। Delivery Partner असाइन करने से पहले उसका सक्रिय और Owner-approved होना तथा सेवा क्षेत्र मिलाना जरूरी है। भुगतान की पुष्टि केवल वास्तविक Cash receipt या सत्यापित UPI रिकॉर्ड से करें। हर बदलाव का audit record सुरक्षित रखें।"
+        )
         val status = makeText("पार्सल लोड हो रहे हैं...", 14, muted, false).apply { setPadding(0, dp(14), 0, dp(12)) }
         page.addView(status)
         var reloadParcels: (() -> Unit)? = null
