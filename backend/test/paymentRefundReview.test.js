@@ -303,3 +303,15 @@ test("customer refund requests enforce remaining balance and one active request 
     1,
   );
 });
+
+
+test("Owner cannot approve a refund after its payment is no longer paid", async () => {
+  const id = createRefund(1200, "Payment state changed");
+  db.prepare("UPDATE payments SET status = 'FAILED' WHERE id = ?").run(paymentId);
+  const response = await review(id, "APPROVE");
+  assert.equal(response.status, 409);
+  const body = await response.json();
+  assert.equal(body.status, "PAYMENT_NOT_REFUNDABLE");
+  assert.equal(db.prepare("SELECT status FROM payment_refunds WHERE id = ?").get(id).status, "REQUESTED");
+  db.prepare("UPDATE payments SET status = 'PAID' WHERE id = ?").run(paymentId);
+});
