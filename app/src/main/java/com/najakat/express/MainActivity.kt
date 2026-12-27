@@ -382,6 +382,13 @@ class MainActivity : Activity() {
             }
         )
 
+        page.addView(Button(this).apply {
+            text = "वीडियो सहायता / ویڈیو مدد"
+            setTextColor(white)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
+            setOnClickListener { showContextualHelpScreen() }
+        }, itemParams())
+
         getMenu(role).forEachIndexed { index, item ->
             val card = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
@@ -434,6 +441,132 @@ class MainActivity : Activity() {
         page.addView(logoutButton, itemParams())
 
         setContentView(scroll)
+    }
+
+    /**
+     * Role-scoped, contextual learning while approved video assets are being prepared.
+     * No fake video URLs are shown and no video is autoplayed.
+     */
+    private fun showContextualHelpScreen() {
+        val role = BuildConfig.APP_ROLE.lowercase()
+        val topics = when (role) {
+            "owner" -> listOf(
+                "पार्सल प्रबंधन" to "Owner पार्सल की स्थिति, Tracking ID और लंबित काम जाँचें। किसी भी भुगतान या रिफंड का निर्णय करने से पहले विवरण और रिकॉर्ड मिलाएँ।",
+                "डिलीवरी पार्टनर" to "सिर्फ सक्रिय और Owner-मंजूर Delivery Partner को काम दें। सेवा क्षेत्र और सक्रिय पार्सल की संख्या देखकर असाइनमेंट करें।",
+                "हब संचालन" to "हब पर पार्सल का QR स्कैन करें, वजन और पैकेज की स्थिति दर्ज करें। समस्या वाले पार्सल को जाँच के लिए रोकें।",
+                "Cash और UPI मिलान" to "Cash प्राप्ति का रिकॉर्ड रखें। UPI भुगतान तभी प्राप्त मानें जब वास्तविक बैंक या अधिकृत भुगतान रिकॉर्ड से पुष्टि हो। स्क्रीनशॉट अकेला भुगतान प्रमाण नहीं है।",
+                "Seller मंजूरी" to "Seller का नाम, संपर्क और Pickup पता जाँचें। जरूरी जाँच पूरी होने के बाद ही खाता सक्रिय करें।"
+            )
+            "seller" -> listOf(
+                "Seller खाता और Pickup पता" to "अपना सही नाम, मोबाइल और Pickup पता दर्ज करें। Owner की मंजूरी से पहले Seller सुविधाएँ सीमित रह सकती हैं।",
+                "पार्सल बुकिंग" to "पार्सल का सही विवरण, वजन और पाने वाले का पता भरें। गलत या अधूरी जानकारी से देरी हो सकती है।",
+                "पैकिंग और हब" to "सामान को मजबूत पैकिंग में रखें, पुराना लेबल हटाएँ और पार्सल हब पर जमा करते समय स्कैन की पुष्टि लें।",
+                "भुगतान और हिसाब" to "ग्राहक से तय CASH या UPI QR माध्यम से भुगतान लें। भुगतान की पुष्टि और Seller की कमाई का रिकॉर्ड ऐप में जाँचें।"
+            )
+            "delivery" -> listOf(
+                "काम स्वीकार करना" to "सिर्फ ऐप में आपको सौंपे गए पार्सल का काम करें। पता और निर्देश ध्यान से पढ़ें।",
+                "Pickup और Hub Scan" to "पार्सल की Tracking ID मिलाएँ, पैकेज की हालत देखें और हब पर QR स्कैन/हैंडओवर की पुष्टि करें।",
+                "ग्राहक को डिलीवरी" to "सही प्राप्तकर्ता को पार्सल दें। ऐप के अधिकृत तरीके से OTP सत्यापित करें। ग्राहक से OTP किसी और को बताने के लिए न कहें।",
+                "समस्या और कमाई" to "पता न मिले या ग्राहक उपलब्ध न हो तो ऐप में सही कारण दर्ज करें। पूरी हुई डिलीवरी और भुगतान का हिसाब Earnings में देखें।",
+                "KYC सुरक्षा" to "अपना OTP, पासवर्ड या बायोमेट्रिक किसी कर्मचारी या चैट में साझा न करें। केवल ऐप में दिखाए गए स्वीकृत सुरक्षित सत्यापन चरण अपनाएँ।"
+            )
+            else -> listOf(
+                "खाता और पता" to "अपना सही मोबाइल और Pickup तथा Delivery पता भरें। सेवा उपलब्धता की पुष्टि ऐप करेगा।",
+                "पार्सल बुक करना" to "सही पार्सल विवरण, वजन और पाने वाले का पता दें। फिलहाल केवल अनुमत गैर-नाशवान सामान भेजें।",
+                "भुगतान" to "भुगतान के लिए केवल CASH या कंपनी द्वारा दिखाया गया UPI QR उपयोग करें। किसी निजी UPI ID पर भुगतान न करें।",
+                "Tracking और सहायता" to "बुकिंग के बाद NRK Tracking ID सुरक्षित रखें। पार्सल की स्थिति देखने और समस्या बताने के लिए ऐप के विकल्प उपयोग करें।",
+                "KYC और Aadhaar सुरक्षा" to "साधारण पार्सल बुकिंग के लिए Aadhaar अपने-आप जरूरी नहीं है। कोई भी Aadhaar OTP, पासवर्ड या बायोमेट्रिक किसी व्यक्ति या चैट में साझा न करें।"
+            )
+        }
+
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(22), dp(20), dp(28))
+            setBackgroundColor(backgroundColor)
+        }
+        addHeader(page, "Help & Learning")
+        page.addView(makeText(
+            "अपना काम चुनें। हर विषय के लिए आसान निर्देश और सुनने की सुविधा उपलब्ध है।",
+            14, muted, false
+        ).apply { setPadding(0, dp(12), 0, dp(14)) })
+
+        page.addView(makeText(
+            "वीडियो अभी तैयार किए जा रहे हैं। कोई नकली वीडियो लिंक नहीं दिखाया जाएगा। वीडियो उपलब्ध होने तक नीचे लिखित और आवाज़ में सहायता लें।",
+            14, navy, true
+        ).apply {
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            background = rounded(white, 12)
+        }, itemParams())
+
+        var selectedLanguage = "hi"
+        topics.forEach { topic ->
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(14), dp(12), dp(14), dp(12))
+                background = rounded(white, 12)
+            }
+            card.addView(makeText(topic.first, 16, navy, true))
+            card.addView(makeText(topic.second, 14, muted, false).apply {
+                setPadding(0, dp(7), 0, dp(8))
+            })
+            card.addView(Button(this).apply {
+                text = "निर्देश सुनें"
+                setOnClickListener { speakHelpText(topic.second, selectedLanguage) }
+            })
+            page.addView(card, itemParams())
+        }
+
+        page.addView(Button(this).apply {
+            text = "भाषा चुनें: हिंदी"
+            setOnClickListener {
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle("सहायता की भाषा")
+                    .setItems(arrayOf("हिंदी", "اردو")) { _, which ->
+                        selectedLanguage = if (which == 0) "hi" else "ur"
+                        text = if (which == 0) "भाषा चुनें: हिंदी" else "زبان منتخب کریں: اردو"
+                    }.show()
+            }
+        }, itemParams())
+        page.addView(Button(this).apply {
+            text = "मुख्य पेज पर वापस जाएँ"
+            setOnClickListener { showHome() }
+        }, itemParams())
+        setContentView(ScrollView(this).apply {
+            isFillViewport = true
+            addView(page)
+        })
+    }
+
+    private fun speakHelpText(message: String, language: String) {
+        val locale = if (language == "ur") Locale("ur", "IN") else Locale("hi", "IN")
+        val existing = tutorTts
+        if (existing != null && tutorTtsReady) {
+            val availability = existing.setLanguage(locale)
+            if (availability == TextToSpeech.LANG_MISSING_DATA ||
+                availability == TextToSpeech.LANG_NOT_SUPPORTED) {
+                Toast.makeText(this, "इस भाषा की आवाज़ आपके फोन में उपलब्ध नहीं है।", Toast.LENGTH_LONG).show()
+                return
+            }
+            existing.speak(message, TextToSpeech.QUEUE_FLUSH, null, "najakat-help")
+            return
+        }
+        tutorTts?.shutdown()
+        tutorTtsReady = false
+        tutorTts = TextToSpeech(this) { status ->
+            if (status == TextToSpeech.SUCCESS) {
+                val engine = tutorTts
+                val availability = engine?.setLanguage(locale) ?: TextToSpeech.LANG_NOT_SUPPORTED
+                if (availability == TextToSpeech.LANG_MISSING_DATA ||
+                    availability == TextToSpeech.LANG_NOT_SUPPORTED) {
+                    Toast.makeText(this, "इस भाषा की आवाज़ आपके फोन में उपलब्ध नहीं है।", Toast.LENGTH_LONG).show()
+                } else {
+                    tutorTtsReady = true
+                    engine?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "najakat-help")
+                }
+            } else {
+                Toast.makeText(this, "आवाज़ सहायता शुरू नहीं हो सकी। लिखित निर्देश पढ़ें।", Toast.LENGTH_LONG).show()
+            }
+        }
     }
 
     /**
