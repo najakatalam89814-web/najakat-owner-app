@@ -18,6 +18,7 @@ import catalogRoutes from "./routes/catalogRoutes.js";
 import cartRoutes from "./routes/cartRoutes.js";
 import paymentRoutes from "./routes/paymentRoutes.js";
 import catalogOrderRoutes from "./routes/catalogOrderRoutes.js";
+import pickupLocationRoutes from "./routes/pickupLocationRoutes.js";
 
 const app = express();
 const PORT = Number.parseInt(process.env.PORT || "3000", 10);
@@ -92,6 +93,7 @@ app.use(`${API_PREFIX}`, catalogRoutes);
 app.use(`${API_PREFIX}`, cartRoutes);
 app.use(`${API_PREFIX}`, catalogOrderRoutes);
 app.use(`${API_PREFIX}/payments`, paymentRoutes);
+app.use(`${API_PREFIX}`, pickupLocationRoutes);
 
 app.get(`${API_PREFIX}/health`, (_req, res) => {
   res.status(HTTP_STATUS.OK).json({
