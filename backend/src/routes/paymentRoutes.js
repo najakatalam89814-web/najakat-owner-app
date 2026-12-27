@@ -320,13 +320,17 @@ router.post(
     try {
       const outcome = db.transaction(() => {
         const refund = db.prepare(
-          `SELECT r.id, r.status, r.amount_paise, r.payment_id, py.amount_paise AS payment_amount_paise
+          `SELECT r.id, r.status, r.amount_paise, r.payment_id,
+             py.amount_paise AS payment_amount_paise, py.status AS payment_status
            FROM payment_refunds r JOIN payments py ON py.id = r.payment_id
            WHERE r.id = ?`,
         ).get(params.data.refundId);
         if (!refund) return { missing: true };
         if (refund.status !== "REQUESTED") return { conflict: true, status: refund.status };
         if (body.data.decision === "APPROVE") {
+          if (!["PAID", "PARTIALLY_REFUNDED"].includes(refund.payment_status)) {
+            return { conflict: true, status: "PAYMENT_NOT_REFUNDABLE" };
+          }
           const otherReserved = db.prepare(
             `SELECT COALESCE(SUM(amount_paise), 0) AS amount FROM payment_refunds
              WHERE payment_id = ? AND id <> ?
