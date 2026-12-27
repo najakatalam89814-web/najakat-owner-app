@@ -159,3 +159,16 @@ Additional invariants for the future implementation:
 - Owner overrides require an explicit reason, actor identity, before/after values, timestamp, and audit record. No silent edits to historic order items, financial snapshots, or movement records.
 
 These are implementation requirements, not active API capabilities. The current Seller order endpoints remain read-only until transition, stock, parcel-linking, and concurrency tests are implemented.
+
+## Repository implementation audit (2026-12-27, serviceability and catalogue compatibility)
+
+A further source review of `catalogRoutes.js`, `bookingRoutes.js`, `cartRoutes.js`, `catalogOrderRoutes.js`, and the database schema confirms these additional integration constraints:
+
+- Seller catalogue product categories currently include clothing, footwear, home living, books, toys, and OTHER, while the parcel booking API accepts only eight non-perishable parcel categories. A catalog checkout must not assume every catalog category is eligible for dispatch. Before launch, define an explicit, tested mapping from allowed catalog categories to parcel categories; reject unsupported or unmapped items rather than silently assigning a generic parcel category.
+- Parcel booking requires an exact active locality tuple (locality, block, post office, PIN) for both pickup and delivery. A PIN-format check or broad block selection is not sufficient.
+- Seller-originated parcel booking additionally requires the Seller's exact Owner-approved pickup address and service area. A multi-Seller cart therefore cannot be converted into one parcel or use the Customer's address as every Seller's pickup point.
+- The existing parcel booking endpoint creates a `QUOTE_PENDING` parcel with zero quoted amount and explicitly awaits Owner price confirmation. It does not provide a completed catalog shipping quote. Checkout must not present zero delivery fee or treat the parcel request as a confirmed shipment.
+- Cart APIs enforce current product/Seller availability and quantity against current stock when cart lines are changed, but cart contents can become stale afterward. Checkout must repeat all checks under its own immediate transaction and conditionally decrement product stock before writing reservation/movement records.
+- The existing catalog order detail API exposes delivery contact/address details to the Seller responsible for that Seller suborder. Any future fulfilment action must keep this Seller scoping and must not widen address visibility to other Sellers.
+
+**Next safe engineering gate:** build a read-only checkout preflight contract that reports product/Seller eligibility, stock changes, required delivery locality fields, Seller pickup readiness, category mapping, and whether a real shipment quote exists. It must not create orders, reserve/decrement stock, clear carts, mark payments paid, or create parcels. Only after this preflight and the missing pricing/coverage policy are verified should the atomic checkout write service be implemented.
