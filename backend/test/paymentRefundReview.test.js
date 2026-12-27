@@ -209,3 +209,35 @@ test("Owner payment register validates filters and paginates without changing al
   });
   assert.equal(unknown.status, 400);
 });
+
+
+test("customers cannot inspect or request refunds for another customer's parcel", async () => {
+  const otherCustomerId = Number(db.prepare(
+    "INSERT INTO users (full_name, phone, role) VALUES ('Other Refund Customer', '9210000099', 'CUSTOMER')",
+  ).run().lastInsertRowid);
+
+  const readResponse = await fetch(
+    baseUrl + "/api/v1/payments/parcel/NRK-2026-000881",
+    { headers: auth(otherCustomerId, "CUSTOMER") },
+  );
+  assert.equal(readResponse.status, 404);
+
+  const refundResponse = await fetch(
+    baseUrl + "/api/v1/payments/parcel/NRK-2026-000881/refunds",
+    {
+      method: "POST",
+      headers: { ...auth(otherCustomerId, "CUSTOMER"), "Content-Type": "application/json" },
+      body: JSON.stringify({
+        paymentId,
+        amountPaise: 1000,
+        reason: "Unauthorized refund request",
+      }),
+    },
+  );
+  assert.equal(refundResponse.status, 404);
+  assert.equal(
+    db.prepare("SELECT COUNT(*) AS count FROM payment_refunds WHERE payment_id = ? AND requested_by = ?")
+      .get(paymentId, otherCustomerId).count,
+    0,
+  );
+});
