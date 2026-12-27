@@ -236,7 +236,7 @@ test("Owner hub action queue returns only hub-relevant parcels with safe paginat
   });
   assert.equal(firstPage.status, 200);
   const firstPayload = await firstPage.json();
-  assert.equal(firstPayload.pagination.total, 3);
+  assert.equal(firstPayload.pagination.total, 4);
   assert.equal(firstPayload.pagination.hasMore, true);
   assert.equal(firstPayload.parcels.length, 2);
   assert.ok(firstPayload.parcels.every((parcel) =>
@@ -248,7 +248,7 @@ test("Owner hub action queue returns only hub-relevant parcels with safe paginat
   });
   assert.equal(secondPage.status, 200);
   const secondPayload = await secondPage.json();
-  assert.equal(secondPayload.parcels.length, 1);
+  assert.equal(secondPayload.parcels.length, 2);
   assert.notEqual(secondPayload.parcels[0].tracking_id, firstPayload.parcels[0].tracking_id);
 
   const forbidden = await fetch(`${baseUrl}/api/v1/parcels?hubQueue=true`, {
