@@ -179,6 +179,16 @@ internal class CustomerCatalogScreen(
             if (cart.optBoolean("hasUnavailableItems")) {
                 page.addView(label("कुछ सामान उपलब्ध नहीं है या स्टॉक से अधिक है। ऐसे सामान का मूल्य कुल में शामिल नहीं है। आगे बढ़ने से पहले Cart ठीक करें।"))
             }
+            if (items != null && items.length() > 0) {
+                page.addView(button("पूरा Cart खाली करें") {
+                    AlertDialog.Builder(activity)
+                        .setTitle("पूरा Cart खाली करें?")
+                        .setMessage("Cart के सभी सामान हट जाएँगे। यह कार्रवाई वापस नहीं होगी।")
+                        .setNegativeButton("रहने दें", null)
+                        .setPositiveButton("हाँ, Cart खाली करें") { _, _ -> clearCart() }
+                        .show()
+                }, itemParams())
+            }
             page.addView(button("कीमत और स्टॉक फिर से जाँचें") { loadCart() }, itemParams())
             page.addView(label("ऑर्डर बनाने से पहले कीमत और स्टॉक सर्वर से फिर जाँचें। Checkout अभी तैयार किया जा रहा है; अभी कोई भुगतान या ऑर्डर नहीं बनाया जाएगा।"))
         }
