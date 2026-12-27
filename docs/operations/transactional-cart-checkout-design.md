@@ -172,3 +172,11 @@ A further source review of `catalogRoutes.js`, `bookingRoutes.js`, `cartRoutes.j
 - The existing catalog order detail API exposes delivery contact/address details to the Seller responsible for that Seller suborder. Any future fulfilment action must keep this Seller scoping and must not widen address visibility to other Sellers.
 
 **Next safe engineering gate:** build a read-only checkout preflight contract that reports product/Seller eligibility, stock changes, required delivery locality fields, Seller pickup readiness, category mapping, and whether a real shipment quote exists. It must not create orders, reserve/decrement stock, clear carts, mark payments paid, or create parcels. Only after this preflight and the missing pricing/coverage policy are verified should the atomic checkout write service be implemented.
+
+## Read-only checkout preflight implementation (2026-12-27)
+
+A Customer-only `POST /api/v1/customer/checkout/preflight` endpoint is now implemented in `backend/src/routes/cartRoutes.js`. It validates the submitted destination against one exact ACTIVE verified locality tuple, re-reads the current cart/product/Seller/stock values, reports parcel-category compatibility, and identifies Seller pickup verification and shipping-quote blockers. The response is explicitly marked `preflightOnly: true` and `canPlaceOrder: false`; delivery fee and total remain null when no real quote exists.
+
+The endpoint is intentionally non-mutating: it does not create an order, payment, parcel, inventory reservation or movement; it does not decrement stock or clear cart lines. The new `backend/test/checkoutPreflight.test.js` checks verified and unverified destinations, unsupported catalog categories, authentication/role validation, and that cart quantities, product stock, orders and reservation counts remain unchanged.
+
+This is a readiness diagnostic, not checkout. Exact Seller pickup locality records and per-Seller shipping quotes are still missing; do not enable Place Order based on this endpoint. CI for the implementation commit must pass before considering the endpoint verified.
