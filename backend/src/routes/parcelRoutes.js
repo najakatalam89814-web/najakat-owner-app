@@ -69,6 +69,17 @@ router.post(
     const salt = randomBytes(16).toString("hex");
     const otpHash = createHmac("sha256", process.env.JWT_SECRET).update(`${salt}:${otp}`).digest("hex");
     const save = db.transaction(() => {
+      // Recheck the delivery state and assigned partner while holding the write
+      // lock. The parcel may have been reassigned or moved on since the initial read.
+      const currentParcel = db.prepare(
+        "SELECT status, delivery_partner_id FROM parcels WHERE id = ?",
+      ).get(parcel.id);
+      if (
+        !currentParcel ||
+        currentParcel.status !== PARCEL_STATUSES.OUT_FOR_DELIVERY ||
+        currentParcel.delivery_partner_id !== parcel.delivery_partner_id
+      ) return false;
+
       db.prepare(`
         INSERT INTO delivery_otp_challenges (parcel_id, otp_salt, otp_hash, expires_at, attempts, consumed_at)
         VALUES (?, ?, ?, datetime('now', '+10 minutes'), 0, NULL)
@@ -79,8 +90,14 @@ router.post(
       db.prepare(
         "INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details_json, ip_address) VALUES (?, 'DELIVERY_OTP_ISSUED', 'PARCEL', ?, ?, ?)",
       ).run(req.auth.userId, String(parcel.id), JSON.stringify({ trackingId: parcel.tracking_id, expiresInMinutes: 10 }), req.ip);
+      return true;
     });
-    save();
+    if (!save.immediate()) {
+      return res.status(HTTP_STATUS.CONFLICT).json({
+        success: false,
+        message: "Parcel assignment or delivery status changed. Refresh the parcel before issuing a delivery OTP.",
+      });
+    }
     let sms;
     try {
       sms = await sendDeliveryOtpSms({ phone: parcel.receiver_phone, otp });
