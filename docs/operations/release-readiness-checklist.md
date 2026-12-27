@@ -1,3 +1,12 @@
+## Latest verified test build — 2026-12-27 (run #1561)
+
+- GitHub Actions run `52164292280` completed successfully on commit `477414059f1aa0fcff6032c325c98e8c188e39d6` (PR #14 working branch).
+- Both `backend-test` and Android `build` jobs passed. The backend job completed its test suite and production-container build; Android built Owner, Customer, Seller and Delivery Debug/Test APKs.
+- Artifact `Najakat-Express-Test-APKs` (ID `17997253319`, 10,568,722 bytes) was created and remains available until `2027-03-27T20:06:14Z`. GitHub reports artifact digest `sha256:f3b8b34e28f3c56590367bc80e4c4240a218fb48f83a0762e95a433af1b330f5`.
+- The latest navigation change hides Customer Product Catalog & Cart and Seller Online Order Management from launch navigation while preserving their source code for possible future scope. The initial launch remains parcel-delivery focused.
+- This is a Debug/Test artifact, not a production-signed release. PR #14 remains open, Draft and unmerged. No production deployment, paid provider activation, payment collection, or public release was performed.
+- Remaining launch gates include physical-device acceptance for all four roles, production database persistence and tested encrypted backup/restore, final production HTTPS and proxy/rate-limit configuration, verified UPI reconciliation, lawful OTP/SMS setup and spending approval, privacy/store review, and explicit Owner release approval.
+
 ## Latest verified test build — 2026-12-27
 
 - GitHub Actions run `52130356496` completed successfully on commit `28700da7444a80aa4837971495bec84d28903864`. Both the complete backend test job (168 tests) and four-app Android test build job passed.
