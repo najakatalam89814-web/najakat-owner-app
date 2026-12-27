@@ -119,3 +119,17 @@ GitHub Actions run [52138291465](https://github.com/najakatalam89814-web/najakat
 
 These are schema and read-API foundations only. No checkout write endpoint, inventory decrement, cancellation/restock action, payment collection, parcel creation, or Seller fulfilment action is enabled. The next implementation stage must add one atomic checkout service and explicit cancellation/fulfilment state machine, with concurrency, rollback, serviceability and duplicate-action tests, before any Customer-facing Place Order control is exposed.
 
+## Repository implementation audit (2026-12-27, inventory v5 and checkout safety)
+
+Migration v5 adds database-level checks that a RESERVED movement must match a HELD reservation and carry the exact negative reserved quantity, and a RELEASED movement must match a RELEASED reservation and carry the exact positive release quantity. It also prevents duplicate RESERVED or RELEASED movements for the same reservation. The four-app Debug/Test workflow passed for the v5 commit.
+
+**Important implementation boundary:** these records currently provide an auditable reservation/movement *schema*, not a functioning stock reservation service. The current implementation does not yet decrement or otherwise reconcile `catalog_products.stock_quantity` when a reservation/movement is written. A checkout endpoint must not treat a reservation row alone as proof that stock has been held. The atomic service must update product stock conditionally in the same transaction, verify affected row counts, and ensure reservation, movement, order and cart updates either all commit or all roll back.
+
+Additional release blockers confirmed by the current code:
+
+- The parcel booking flow has a separate, verified-locality coverage check and a quote-pending workflow. Catalog checkout does not yet have a proven mapping from a Customer delivery address to an active serviceable locality, nor a multi-Seller pickup-to-delivery shipping quote.
+- Product prices and stock are available from the catalog, but delivery fees and Seller/company/Delivery Partner settlement rules for catalog orders are not yet configured as a complete server-side pricing contract.
+- Seller order history is read-only. No Seller accept/pack/ready-for-handover transition or Owner exception workflow is enabled.
+- No catalog checkout write route is mounted. No order-linked parcel, payment collection, payout, cancellation or restock action is enabled.
+
+Therefore, do not expose a Place Order button or represent inventory as reserved until the conditional stock update, verified locality and shipping quote, idempotent checkout, payment-pending semantics, and cancellation/restock rules are implemented and tested together. Keep CASH and UPI QR as the only intended launch methods; neither selection itself marks an order paid.
