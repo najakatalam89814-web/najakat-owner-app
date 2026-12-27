@@ -504,6 +504,65 @@ export function initializeDatabase() {
     }).immediate();
   }
 
+  // Version 2 protects order snapshots and enforces Seller/product ownership
+  // at the database boundary, even if a future route forgets a validation.
+  const orderIntegrityMigrationVersion = 2;
+  const orderIntegrityMigrationApplied = db.prepare(
+    "SELECT 1 FROM schema_migrations WHERE version = ?",
+  ).get(orderIntegrityMigrationVersion);
+
+  if (!orderIntegrityMigrationApplied) {
+    db.transaction(() => {
+      db.exec(`
+        CREATE TRIGGER catalog_order_item_owner_guard
+        BEFORE INSERT ON catalog_order_items
+        WHEN NOT EXISTS (
+          SELECT 1
+          FROM seller_fulfilment_orders so
+          JOIN catalog_products p ON p.id = NEW.product_id
+          WHERE so.id = NEW.seller_order_id
+            AND so.catalog_order_id = NEW.catalog_order_id
+            AND so.seller_id = NEW.seller_id
+            AND p.seller_id = NEW.seller_id
+        )
+        BEGIN
+          SELECT RAISE(ABORT, 'Catalog order item Seller ownership mismatch');
+        END;
+
+        CREATE TRIGGER catalog_order_item_snapshot_no_update
+        BEFORE UPDATE ON catalog_order_items
+        BEGIN
+          SELECT RAISE(ABORT, 'Catalog order item snapshots are immutable');
+        END;
+
+        CREATE TRIGGER catalog_order_item_snapshot_no_delete
+        BEFORE DELETE ON catalog_order_items
+        BEGIN
+          SELECT RAISE(ABORT, 'Catalog order item snapshots cannot be deleted');
+        END;
+
+        CREATE TRIGGER seller_fulfilment_identity_no_update
+        BEFORE UPDATE OF catalog_order_id, seller_id ON seller_fulfilment_orders
+        BEGIN
+          SELECT RAISE(ABORT, 'Seller fulfilment ownership is immutable');
+        END;
+
+        CREATE TRIGGER catalog_order_snapshot_no_update
+        BEFORE UPDATE OF order_number, customer_id, idempotency_key,
+          payment_method, currency, subtotal_paise, delivery_fee_paise,
+          total_paise, receiver_name, receiver_phone, delivery_address,
+          delivery_locality, delivery_pincode
+        ON catalog_orders
+        BEGIN
+          SELECT RAISE(ABORT, 'Catalog order financial and address snapshots are immutable');
+        END;
+
+        INSERT INTO schema_migrations (version, name)
+        VALUES (2, 'catalog_order_snapshot_and_ownership_integrity');
+      `);
+    }).immediate();
+  }
+
   return db;
 }
 
