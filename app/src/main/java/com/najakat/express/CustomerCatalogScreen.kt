@@ -196,6 +196,21 @@ internal class CustomerCatalogScreen(
         activity.setContentView(wrap(page))
     }
 
+    private fun clearCart() {
+        ApiClient.request("customer/cart/items", "DELETE", accessToken) { result ->
+            result.onSuccess { response ->
+                val removed = response.optInt("removedCount", 0)
+                AlertDialog.Builder(activity)
+                    .setTitle("Cart खाली हो गया")
+                    .setMessage("$removed सामान हटाए गए।")
+                    .setPositiveButton("ठीक है") { _, _ -> loadCart() }
+                    .show()
+            }.onFailure {
+                showError("Cart खाली नहीं हुआ", it.message ?: "कृपया दोबारा कोशिश करें।")
+            }
+        }
+    }
+
     private fun editQuantity(productId: Int, current: Int) {
         val input = EditText(activity).apply {
             inputType = android.text.InputType.TYPE_CLASS_NUMBER
