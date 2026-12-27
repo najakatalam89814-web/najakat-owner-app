@@ -420,6 +420,90 @@ export function initializeDatabase() {
     "CREATE UNIQUE INDEX IF NOT EXISTS idx_payout_ledger_settlement_reference ON payout_ledger(settlement_reference) WHERE settlement_reference IS NOT NULL",
   );
 
+  // Versioned catalog-order foundation. DDL and version marker commit together so
+  // an interrupted startup cannot leave a partially applied order schema.
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS schema_migrations (
+      version INTEGER PRIMARY KEY,
+      name TEXT NOT NULL,
+      applied_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+  `);
+
+  const orderMigrationVersion = 1;
+  const orderMigrationApplied = db.prepare(
+    "SELECT 1 FROM schema_migrations WHERE version = ?",
+  ).get(orderMigrationVersion);
+
+  if (!orderMigrationApplied) {
+    db.transaction(() => {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS catalog_orders (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          order_number TEXT NOT NULL UNIQUE,
+          customer_id INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+          idempotency_key TEXT NOT NULL,
+          status TEXT NOT NULL DEFAULT 'PENDING_PAYMENT'
+            CHECK (status IN ('PENDING_PAYMENT', 'PAYMENT_REVIEW', 'CONFIRMED', 'PROCESSING', 'PARTIALLY_FULFILLED', 'FULFILLED', 'CANCELLED', 'REFUND_REVIEW')),
+          payment_method TEXT NOT NULL CHECK (payment_method IN ('CASH', 'UPI')),
+          payment_status TEXT NOT NULL DEFAULT 'PENDING'
+            CHECK (payment_status IN ('PENDING', 'PAID', 'FAILED', 'REFUNDED', 'PARTIALLY_REFUNDED')),
+          currency TEXT NOT NULL DEFAULT 'INR' CHECK (currency = 'INR'),
+          subtotal_paise INTEGER NOT NULL CHECK (subtotal_paise >= 0),
+          delivery_fee_paise INTEGER NOT NULL DEFAULT 0 CHECK (delivery_fee_paise >= 0),
+          total_paise INTEGER NOT NULL CHECK (total_paise = subtotal_paise + delivery_fee_paise),
+          receiver_name TEXT NOT NULL CHECK (length(receiver_name) BETWEEN 2 AND 120),
+          receiver_phone TEXT NOT NULL CHECK (length(receiver_phone) BETWEEN 10 AND 15),
+          delivery_address TEXT NOT NULL CHECK (length(delivery_address) BETWEEN 5 AND 500),
+          delivery_locality TEXT NOT NULL CHECK (length(delivery_locality) BETWEEN 2 AND 120),
+          delivery_pincode TEXT NOT NULL CHECK (length(delivery_pincode) = 6 AND delivery_pincode NOT GLOB '*[^0-9]*'),
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+          UNIQUE(customer_id, idempotency_key)
+        );
+
+        CREATE TABLE IF NOT EXISTS seller_fulfilment_orders (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          catalog_order_id INTEGER NOT NULL REFERENCES catalog_orders(id) ON DELETE RESTRICT,
+          seller_id INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+          status TEXT NOT NULL DEFAULT 'AWAITING_CONFIRMATION'
+            CHECK (status IN ('AWAITING_CONFIRMATION', 'ACCEPTED', 'PACKING', 'READY_FOR_PICKUP', 'PARCEL_CREATED', 'COMPLETED', 'CANCELLED')),
+          subtotal_paise INTEGER NOT NULL CHECK (subtotal_paise >= 0),
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+          UNIQUE(catalog_order_id, seller_id)
+        );
+
+        CREATE TABLE IF NOT EXISTS catalog_order_items (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          catalog_order_id INTEGER NOT NULL REFERENCES catalog_orders(id) ON DELETE RESTRICT,
+          seller_order_id INTEGER NOT NULL REFERENCES seller_fulfilment_orders(id) ON DELETE RESTRICT,
+          product_id INTEGER NOT NULL REFERENCES catalog_products(id) ON DELETE RESTRICT,
+          seller_id INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+          product_name_snapshot TEXT NOT NULL CHECK (length(product_name_snapshot) BETWEEN 1 AND 120),
+          sku_snapshot TEXT,
+          unit_price_paise INTEGER NOT NULL CHECK (unit_price_paise > 0),
+          quantity INTEGER NOT NULL CHECK (quantity BETWEEN 1 AND 99),
+          line_total_paise INTEGER NOT NULL CHECK (line_total_paise = unit_price_paise * quantity),
+          weight_grams_snapshot INTEGER NOT NULL CHECK (weight_grams_snapshot > 0),
+          created_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_catalog_orders_customer_created
+          ON catalog_orders(customer_id, created_at DESC, id DESC);
+        CREATE INDEX IF NOT EXISTS idx_seller_fulfilment_orders_seller_status
+          ON seller_fulfilment_orders(seller_id, status, created_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_catalog_order_items_order
+          ON catalog_order_items(catalog_order_id, id);
+        CREATE INDEX IF NOT EXISTS idx_catalog_order_items_seller_order
+          ON catalog_order_items(seller_order_id, id);
+
+        INSERT INTO schema_migrations (version, name)
+        VALUES (1, 'catalog_orders_and_seller_fulfilment_foundation');
+      `);
+    }).immediate();
+  }
+
   return db;
 }
 
