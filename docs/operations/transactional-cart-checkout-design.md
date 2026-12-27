@@ -205,3 +205,13 @@ The next implementation step before any writable catalog checkout is a structure
 - Keep checkout preflight read-only until these checks and a real per-Seller delivery quote are complete. No stock reservation/decrement, order creation, payment capture, parcel creation, or payout is enabled by this gate.
 
 This gate is a prerequisite, not a declaration that the Seller pickup workflow is already implemented.
+
+## Seller pickup locality implementation audit (2026-12-28)
+
+- SQLite migration v6 adds `seller_pickup_locations`, linked to a Seller and an active `serviceable_localities` record. Legacy free-text Seller pickup addresses are not auto-approved.
+- Seller-only `POST /api/v1/seller/pickup-location` submits a pending structured location. Owner-only list and review endpoints allow an explicit APPROVED or REJECTED decision with a required note.
+- The current pickup record is unique per Seller. A replacement supersedes the prior current record and must be reviewed again. Submitted identity/address fields and history are protected against rewrite/deletion.
+- Submission and Owner decisions are audit logged. Approval is rejected if the linked locality is inactive.
+- Customer checkout preflight now recognizes a pickup only when the current record is Owner-approved and its linked locality remains active. A regression test checks both approved and rejected states.
+- This is still not an order checkout implementation: preflight is read-only, delivery quote remains unavailable, `canPlaceOrder` remains false, and no stock, cart, payment, order or parcel is changed.
+- CI run `52143903735` passed backend tests and all four Android Debug/Test builds for the initial pickup workflow commit. The follow-up regression-test and documentation commits are awaiting their own CI run; do not mark those latest commits verified until that run succeeds.
