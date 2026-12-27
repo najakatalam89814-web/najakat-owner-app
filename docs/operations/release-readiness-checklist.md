@@ -1,3 +1,10 @@
+## Latest verified test build — 2026-12-27
+
+- GitHub Actions run `52130356496` completed successfully on commit `28700da7444a80aa4837971495bec84d28903864`. Both the complete backend test job (168 tests) and four-app Android test build job passed.
+- The run produced the `Najakat-Express-Test-APKs` artifact (ID `17984162922`; 10,485,222 bytes), containing the four Owner, Customer, Seller and Delivery test APKs. It expires `2027-03-27T15:29:21Z`.
+- These are Debug/Test APKs, not production-signed release packages. The workflow did not deploy production, enable payment collection, configure paid OTP/SMS, or publish to Google Play.
+- PR #14 remains open, Draft and unmerged. Checkout remains design-only and disabled. Physical-device acceptance, persistent production database and backup/restore testing, verified UPI reconciliation, lawful OTP/notification setup, privacy/store review, and explicit Owner release approval remain outstanding.
+
 ## Release retention hardening and verified CI — 2026-12-26
 
 - Added a protected manual production release workflow. It runs backend syntax checks and the complete backend test suite, then (only on `main`, with a protected production environment and configured production URL/signing secrets) builds four signed Release APKs and four Play Store AABs, verifies signatures, and creates SHA-256 checksums.
