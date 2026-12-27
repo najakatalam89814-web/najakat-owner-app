@@ -135,3 +135,15 @@ Server-only environment variables:
 The API submits only the receiver's stored mobile number, OTP, and validity text. It records provider submission/failure in the Owner audit log without recording the OTP or auth key. A provider "success" means accepted for processing, not proof that the handset received the SMS. The Owner API response reports `smsStatus`; when SMS is not configured or fails, the Owner can still securely share the OTP manually. The OTP remains hashed in the database, expires after 10 minutes, locks after five wrong attempts, and is single-use.
 
 Before activation: complete MSG91 account KYC/billing review, obtain the company's applicable Indian DLT Principal Entity registration, map the approved sender ID and exact OTP template, verify the account's per-SMS price/limits, and get explicit Owner approval for a monthly spend cap. Do not enable until those checks are complete. SMS delivery is not active merely because this adapter exists.
+
+### Seller pickup locality submission and Owner review
+
+A Seller can submit a structured pickup location using:
+
+- `POST /api/v1/seller/pickup-location` — Seller-only. Body: `{"serviceableLocalityId":123,"addressLine":"Shop 4, Main Road, Kasba","landmark":"Near market"}`. The locality ID must point to one currently active verified `serviceable_localities` record. Submission is always `PENDING`; Seller approval alone does not approve a pickup address.
+- `GET /api/v1/owner/seller-pickup-locations?status=PENDING&limit=50&offset=0` — Owner-only review queue.
+- `PATCH /api/v1/owner/seller-pickup-locations/:id/review` — Owner-only. Body: `{"status":"APPROVED","note":"Physical shop address checked"}` or `REJECTED` with a required review note.
+
+Only the current pending pickup request can be reviewed. Approval is blocked if its serviceable locality is no longer active. Submission and review are audited; previous pickup-location records cannot be deleted or have their submitted identity/address rewritten. A new submission supersedes the previous current record and must be reviewed again. Existing legacy free-text Seller pickup addresses are not auto-approved.
+
+The Customer checkout preflight recognizes a pickup only when the current record is Owner-approved and its linked locality remains active. Even then, preflight remains read-only and `canPlaceOrder` remains false while a real per-Seller shipping quote is unavailable. These endpoints do not create orders, reserve/decrement stock, charge payment, or create parcels.
