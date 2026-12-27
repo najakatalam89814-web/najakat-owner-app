@@ -1699,7 +1699,7 @@ class MainActivity : Activity() {
         fun loadApplications() {
             status.text = "लंबित आवेदन लोड हो रहे हैं..."
             ApiClient.request("owner/approvals?status=PENDING&limit=100&offset=0", accessToken = accessToken) { result ->
-                page.removeViews(5, (page.childCount - 5).coerceAtLeast(0))
+                page.removeViews(6, (page.childCount - 6).coerceAtLeast(0))
                 result.fold(
                     onSuccess = { response ->
                         val key = if (showSellers) "sellers" else "deliveryPartners"
@@ -2812,7 +2812,7 @@ class MainActivity : Activity() {
             val totals = response.optJSONObject("totals") ?: JSONObject()
             val entries = response.optJSONArray("entries")
             val pagination = response.optJSONObject("pagination")
-            page.removeViews(4, (page.childCount - 4).coerceAtLeast(0))
+            page.removeViews(5, (page.childCount - 5).coerceAtLeast(0))
             addMetric("लंबित Delivery कमाई", money(totals.optLong("pendingPaise")))
             addMetric("मंजूर भुगतान", money(totals.optLong("approvedPaise")))
             addMetric("भुगतान हो चुका", money(totals.optLong("paidPaise")))
@@ -4444,7 +4444,7 @@ class MainActivity : Activity() {
             selectedStatus = filter
             selectedOffset = offset
             status.text = "${statusLabel(filter)} भुगतान रिकॉर्ड लोड हो रहे हैं..."
-            page.removeViews(9, (page.childCount - 9).coerceAtLeast(0))
+            page.removeViews(10, (page.childCount - 10).coerceAtLeast(0))
             ApiClient.request("owner/payout-ledger?status=$filter&limit=100&offset=$offset", accessToken = accessToken) { result ->
                 result.fold(
                     onSuccess = { response ->
