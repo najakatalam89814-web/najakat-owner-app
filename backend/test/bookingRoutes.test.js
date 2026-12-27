@@ -204,7 +204,7 @@ test("Booking rejects a locality or post office that does not exactly match veri
   });
   assert.equal(wrongLocality.status, 422);
 
-  db.prepare("UPDATE serviceable_localities SET status = 'INACTIVE' WHERE locality_name = 'Purnia'").run();
+  db.prepare("UPDATE serviceable_localities SET status = 'PAUSED' WHERE locality_name = 'Purnia'").run();
   const inactiveCoverage = await requestBooking(customerId, "CUSTOMER");
   assert.equal(inactiveCoverage.status, 422);
   assert.equal(db.prepare("SELECT COUNT(*) AS count FROM parcels").get().count, parcelsBefore);
