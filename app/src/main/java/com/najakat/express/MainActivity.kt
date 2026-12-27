@@ -246,11 +246,6 @@ class MainActivity : Activity() {
                     "आपके Seller खाते से बुक किए गए पार्सल और उनकी मौजूदा स्थिति यहाँ दिखाई जाएगी।"
                 ),
                 MenuItem(
-                    "Online Order Management",
-                    "ऑनलाइन ऑर्डर स्वीकार करें और पैकिंग स्थिति बदलें।",
-                    "Customer के catalog orders को स्वीकार, पैकिंग और pickup के लिए तैयार करें।"
-                ),
-                MenuItem(
                     "Parcel Tracking",
                     "NRK Tracking ID से स्थिति देखें।",
                     "हर पार्सल की स्थिति Tracking ID से देखी जा सकेगी।"
@@ -306,11 +301,6 @@ class MainActivity : Activity() {
             )
 
             else -> listOf(
-                MenuItem(
-                    "Product Catalog & Cart",
-                    "मंजूर दुकानदारों के उपलब्ध उत्पाद देखें और Cart में जोड़ें।",
-                    "उत्पाद की कीमत और उपलब्ध स्टॉक सर्वर से आएगा। Checkout अगला सुरक्षित चरण है।"
-                ),
                 MenuItem(
                     "Book a Parcel",
                     "अपने पार्सल की बुकिंग करें।",
