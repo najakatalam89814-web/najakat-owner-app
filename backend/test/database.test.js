@@ -114,6 +114,42 @@ test("catalog order schema is versioned, idempotent and keeps CASH/UPI-only snap
       product_name_snapshot, unit_price_paise, quantity, line_total_paise, weight_grams_snapshot
     ) VALUES (?, ?, ?, ?, 'Steel Box', 12500, 2, 24999, 350)
   `).run(orderId, sellerOrderId, productId, sellerId), /CHECK constraint failed/);
+
+  const otherSellerId = Number(insertUser.run("Other Order Seller", "9000000014", "SELLER").lastInsertRowid);
+  const otherProductId = Number(db.prepare(`
+    INSERT INTO catalog_products (
+      seller_id, name, description, category, price_paise, stock_quantity, weight_grams, status
+    ) VALUES (?, 'Other Steel Box', 'A second Seller product for ownership guard tests.', 'KITCHEN_UTENSILS', 12500, 5, 350, 'ACTIVE')
+  `).run(otherSellerId).lastInsertRowid);
+
+  assert.throws(() => db.prepare(`
+    INSERT INTO catalog_order_items (
+      catalog_order_id, seller_order_id, product_id, seller_id,
+      product_name_snapshot, unit_price_paise, quantity, line_total_paise, weight_grams_snapshot
+    ) VALUES (?, ?, ?, ?, 'Forged Seller Snapshot', 12500, 1, 12500, 350)
+  `).run(orderId, sellerOrderId, otherProductId, otherSellerId), /Seller ownership mismatch/);
+
+  assert.throws(() => db.prepare(`
+    UPDATE catalog_order_items SET product_name_snapshot = 'Changed historical name'
+    WHERE catalog_order_id = ?
+  `).run(orderId), /snapshots are immutable/);
+
+  assert.throws(() => db.prepare(`
+    DELETE FROM catalog_order_items WHERE catalog_order_id = ?
+  `).run(orderId), /snapshots cannot be deleted/);
+
+  assert.throws(() => db.prepare(`
+    UPDATE seller_fulfilment_orders SET seller_id = ? WHERE id = ?
+  `).run(otherSellerId, sellerOrderId), /Seller fulfilment ownership is immutable/);
+
+  assert.throws(() => db.prepare(`
+    UPDATE catalog_orders SET total_paise = 1 WHERE id = ?
+  `).run(orderId), /financial and address snapshots are immutable/);
+
+  const integrityMigration = db.prepare(
+    "SELECT COUNT(*) AS count FROM schema_migrations WHERE version = 2 AND name = 'catalog_order_snapshot_and_ownership_integrity'",
+  ).get();
+  assert.equal(integrityMigration.count, 1);
 });
 
 test("pricing tariff requires a valid Owner and bounded commission", () => {
