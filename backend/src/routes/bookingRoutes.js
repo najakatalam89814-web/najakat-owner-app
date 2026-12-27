@@ -158,6 +158,18 @@ router.post(
 
     const year = new Date().getFullYear();
     const createBooking = db.transaction((data) => {
+      // Coverage can be deactivated after the initial form validation. Recheck
+      // both endpoints under the same SQLite write lock as parcel creation.
+      const currentPickupCoverage = activeCoverage.all(
+        data.pickupLocality, data.pickupArea, data.pickupPostOffice, data.pickupPincode,
+      );
+      const currentDeliveryCoverage = activeCoverage.all(
+        data.deliveryLocality, data.deliveryArea, data.deliveryPostOffice, data.deliveryPincode,
+      );
+      if (currentPickupCoverage.length !== 1 || currentDeliveryCoverage.length !== 1) {
+        return { coverageInvalid: true };
+      }
+
       db.prepare(
         "INSERT INTO tracking_sequences (year, last_value) VALUES (?, 1) ON CONFLICT(year) DO UPDATE SET last_value = last_value + 1",
       ).run(year);
@@ -237,7 +249,14 @@ router.post(
       return { trackingId, publicTrackingToken };
     });
 
-    const { trackingId, publicTrackingToken } = createBooking(parsed.data);
+    const bookingResult = createBooking(parsed.data);
+    if (bookingResult.coverageInvalid) {
+      return res.status(HTTP_STATUS.UNPROCESSABLE_ENTITY).json({
+        success: false,
+        message: "Booking coverage changed during submission. Please refresh the verified locality list and try again.",
+      });
+    }
+    const { trackingId, publicTrackingToken } = bookingResult;
     return res.status(HTTP_STATUS.CREATED).json({
       success: true,
       message: req.auth.role === USER_ROLES.SELLER
