@@ -241,3 +241,35 @@ test("customers cannot inspect or request refunds for another customer's parcel"
     0,
   );
 });
+
+
+test("refund queue is Owner-only and unverified payments cannot receive refund requests", async () => {
+  const pendingPaymentId = Number(db.prepare(
+    "INSERT INTO payments (parcel_id, amount_paise, method, status, transaction_reference) VALUES (?, 1800, 'CASH', 'PENDING', 'PAY-REFUND-PENDING-881')",
+  ).run(parcelId).lastInsertRowid);
+
+  const customerQueue = await fetch(baseUrl + "/api/v1/payments/refunds/pending", {
+    headers: auth(customerId, "CUSTOMER"),
+  });
+  assert.equal(customerQueue.status, 403);
+
+  const sellerQueue = await fetch(baseUrl + "/api/v1/payments/refunds/pending", {
+    headers: auth(sellerId, "SELLER"),
+  });
+  assert.equal(sellerQueue.status, 403);
+
+  const refundRequest = await fetch(baseUrl + "/api/v1/payments/parcel/NRK-2026-000881/refunds", {
+    method: "POST",
+    headers: { ...auth(customerId, "CUSTOMER"), "Content-Type": "application/json" },
+    body: JSON.stringify({
+      paymentId: pendingPaymentId,
+      amountPaise: 500,
+      reason: "Request before payment",
+    }),
+  });
+  assert.equal(refundRequest.status, 409);
+  assert.equal(
+    db.prepare("SELECT COUNT(*) AS count FROM payment_refunds WHERE payment_id = ?").get(pendingPaymentId).count,
+    0,
+  );
+});
