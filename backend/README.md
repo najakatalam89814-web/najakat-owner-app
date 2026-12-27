@@ -148,3 +148,17 @@ A Seller can first load the approved locality choices for the pickup-address for
 Only the current pending pickup request can be reviewed. Approval is blocked if its serviceable locality is no longer active. Submission and review are audited; previous pickup-location records cannot be deleted or have their submitted identity/address rewritten. A new submission supersedes the previous current record and must be reviewed again. Existing legacy free-text Seller pickup addresses are not auto-approved.
 
 The Customer checkout preflight recognizes a pickup only when the current record is Owner-approved and its linked locality remains active. Even then, preflight remains read-only and `canPlaceOrder` remains false while a real per-Seller shipping quote is unavailable. These endpoints do not create orders, reserve/decrement stock, charge payment, or create parcels.
+
+
+### Seller fulfilment status actions (limited operational workflow)
+
+A Seller can update only their own Seller suborder using `PATCH /api/v1/seller/orders/:orderId/fulfilment`. The request requires an `Idempotency-Key` header (8–120 characters) and a strict body such as `{"expectedStatus":"AWAITING_CONFIRMATION","status":"ACCEPTED","note":"Seller accepts this order"}`.
+
+Allowed transitions are only:
+- `AWAITING_CONFIRMATION -> ACCEPTED` or `CANCELLED`
+- `ACCEPTED -> PACKING`
+- `PACKING -> READY_FOR_PICKUP`
+
+Each action requires a note, checks Seller ownership and expected current status inside an immediate SQLite transaction, and writes an immutable idempotent event plus an Owner-auditable log. Replaying the same key and same action returns the recorded result; reusing the key for a different action or sending a stale status returns a conflict. A Seller cannot mark an order ready unless the current pickup location is Owner-approved and its locality is active and the order has item lines.
+
+This limited workflow does **not** create a parcel or tracking ID, assign a Delivery Partner, decrement/release stock, collect or verify payment, or settle Seller payouts. `READY_FOR_PICKUP` is only a Seller preparation state; the parcel booking workflow remains authoritative. The Customer Place Order action must remain disabled until shipping quote, atomic stock handling, cancellation/restock, parcel creation and payment reconciliation are implemented and tested.
