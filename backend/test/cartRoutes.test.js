@@ -254,6 +254,9 @@ test("Cart re-reads the latest Seller price and hides items when Seller is inact
 });
 
 test("Customer can clear their entire cart without affecting another Customer and every removed line is audited", async () => {
+  // A preceding test deliberately deactivates the shared fixture Seller.
+  db.prepare("UPDATE users SET is_active = 1 WHERE id = ?").run(sellerId);
+  db.prepare("UPDATE seller_profiles SET approval_status = 'APPROVED' WHERE user_id = ?").run(sellerId);
   const firstProductId = await createApprovedProduct();
   const secondProductId = await createApprovedProduct();
   const otherCustomerId = addUser("Clear Cart Other Customer", "9400000006", "CUSTOMER");
