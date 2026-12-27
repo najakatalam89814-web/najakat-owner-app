@@ -209,6 +209,7 @@ test("Booking rejects a locality or post office that does not exactly match veri
   assert.equal(inactiveCoverage.status, 422);
   assert.equal(db.prepare("SELECT COUNT(*) AS count FROM parcels").get().count, parcelsBefore);
   assert.equal(db.prepare("SELECT COUNT(*) AS count FROM tracking_sequences").get().count, sequencesBefore);
+  db.prepare("UPDATE serviceable_localities SET status = 'ACTIVE' WHERE locality_name = 'Purnia'").run();
 });
 
 test("Booking requires authentication and Customer or Seller role", async () => {
