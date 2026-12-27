@@ -81,3 +81,25 @@ The client should show a server-generated final review before submission: item s
 ## Release gates
 
 Do not expose checkout to customers until schema migrations, rollback behavior, all tests, API/client integration, multi-Seller shipment handling, authoritative Purnia locality coverage, payment reconciliation, inventory cancellation policy, Owner/Seller screens, privacy review and physical-device acceptance are complete. Keep the existing catalog/cart read and edit functions available while checkout is disabled.
+
+## Repository implementation audit (2026-12-27)
+
+The current repository was inspected before implementation planning:
+
+- `customer_cart_items` and the Customer cart endpoints exist. Cart reads recalculate current catalog prices and availability; cart writes are Customer-scoped and transactional.
+- The current database schema does not yet define parent customer orders, Seller fulfilment orders, order-line snapshots, inventory reservations, or order idempotency records.
+- The current API server mounts catalog, cart, parcel booking, and payment routes; it does not mount a Customer checkout or order-history route.
+- Parcel booking is a separate operation with its own serviceability and parcel quote workflow. It must not be silently reused as a catalog checkout.
+- The `payments` table constrains launch methods to CASH and UPI. The separate `payment_attempts` table currently has a broader legacy method constraint (UPI, CARD, NET_BANKING, WALLET); no checkout should use that table to expose additional methods. A future migration must reconcile this schema with the CASH/UPI-only launch policy before any gateway integration.
+- Existing payment/refund records and payout ledger are parcel-linked. Catalog order settlement must not write to these ledgers until explicit order-linked ledger semantics and reconciliation tests exist.
+
+## Safe implementation sequence
+
+1. **Schema and migration foundation:** introduce versioned, restart-safe migrations for parent orders, Seller orders, immutable order lines/address snapshots, idempotency, inventory movement/reservation, and order-linked payment records. Add foreign keys, uniqueness constraints, and integer-paise checks. Do not modify existing parcel payment history.
+2. **Read-only order APIs:** add authenticated Customer-owned order list/detail and Seller-owned fulfilment list/detail. Test cross-account and cross-Seller isolation before any write endpoint.
+3. **Checkout transaction:** implement server-priced, idempotent checkout with conditional stock reservation and atomic cart clearing. Reject unapproved Sellers, unavailable products, changed stock, and unserviceable delivery addresses. Do not create a parcel until a real parcel quote and pickup/drop serviceability are confirmed.
+4. **Payment collection:** persist CASH/UPI as pending. Add audited Owner cash-collection confirmation and UPI reconciliation only after the exact operational workflow is defined. Screenshots and client-supplied paid flags never settle an order.
+5. **Fulfilment and accounting:** Seller packing, parcel creation, hub scans, delivery assignment, cancellation/restock, and append-only Seller/company/Delivery Partner ledger entries must each have state-transition and duplicate-action tests.
+6. **Mobile integration and release acceptance:** connect Customer, Seller, and Owner screens only after API tests pass; then run all four APK builds and the physical-device checklist. Keep checkout hidden until all release gates are met.
+
+This audit is a planning record, not evidence that checkout or order history is implemented. The current Customer cart remains available while checkout is disabled.
