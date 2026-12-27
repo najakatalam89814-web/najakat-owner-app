@@ -117,6 +117,41 @@ test("checkout preflight is read-only and never says Place Order is ready", asyn
   assert.equal(db.prepare("SELECT COUNT(*) AS count FROM catalog_inventory_reservations").get().count, 0);
 });
 
+
+test("preflight recognizes only a current Owner-approved Seller pickup locality", async () => {
+  const locality = db.prepare(`
+    SELECT id FROM serviceable_localities
+    WHERE locality_name = 'Kasba Ward 1' AND block_name = 'Kasba'
+      AND post_office_name = 'Kasba S.O' AND pincode = '854330' AND status = 'ACTIVE'
+  `).get();
+  const pickupId = Number(db.prepare(`
+    INSERT INTO seller_pickup_locations
+      (seller_id, serviceable_locality_id, address_line, status, is_current, reviewed_by, reviewed_at, review_note)
+    VALUES (?, ?, 'Shop 4, Main Road, Kasba', 'APPROVED', 1, ?, datetime('now'), 'Physical address reviewed')
+  `).run(sellerId, locality.id, ownerId).lastInsertRowid);
+
+  const response = await fetch(`${baseUrl}/api/v1/customer/checkout/preflight`, {
+    method: "POST", headers: headers(customerId, "CUSTOMER"), body: JSON.stringify(destination),
+  });
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.sellers[0].exactPickupLocalityVerified, true);
+  assert.equal(body.sellers[0].pickupLocality, "Kasba Ward 1");
+  assert.equal(body.sellers[0].pickupPincode, "854330");
+  assert.deepEqual(body.sellers[0].blockers, []);
+  assert.equal(body.blockers.some((item) => item.code === "SELLER_PICKUP_DETAILS_NOT_VERIFIED"), false);
+  assert.equal(body.blockers.some((item) => item.code === "SHIPPING_QUOTE_NOT_AVAILABLE"), true);
+  assert.equal(body.canPlaceOrder, false);
+
+  db.prepare("UPDATE seller_pickup_locations SET status = 'REJECTED', reviewed_by = ?, reviewed_at = datetime('now'), review_note = 'Recheck required' WHERE id = ?").run(ownerId, pickupId);
+  const rejected = await fetch(`${baseUrl}/api/v1/customer/checkout/preflight`, {
+    method: "POST", headers: headers(customerId, "CUSTOMER"), body: JSON.stringify(destination),
+  });
+  const rejectedBody = await rejected.json();
+  assert.equal(rejectedBody.sellers[0].exactPickupLocalityVerified, false);
+  assert.ok(rejectedBody.sellers[0].blockers.includes("SELLER_PICKUP_LOCALITY_NOT_VERIFIED"));
+});
+
 test("preflight rejects a delivery locality not in the active verified list", async () => {
   const response = await fetch(`${baseUrl}/api/v1/customer/checkout/preflight`, {
     method: "POST", headers: headers(customerId, "CUSTOMER"),
