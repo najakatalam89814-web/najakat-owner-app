@@ -784,6 +784,64 @@ export function initializeDatabase() {
     }).immediate();
   }
 
+
+  // Version 5 ties reservation movements to the reservation's actual state and
+  // quantity, and permits at most one reserve and one release movement per hold.
+  const inventoryMovementIntegrityVersion = 5;
+  const inventoryMovementIntegrityApplied = db.prepare(
+    "SELECT 1 FROM schema_migrations WHERE version = ?",
+  ).get(inventoryMovementIntegrityVersion);
+
+  if (!inventoryMovementIntegrityApplied) {
+    db.transaction(() => {
+      db.exec(`
+        CREATE UNIQUE INDEX idx_inventory_one_reserved_movement
+          ON catalog_inventory_movements(reservation_id)
+          WHERE reservation_id IS NOT NULL AND movement_type = 'RESERVED';
+        CREATE UNIQUE INDEX idx_inventory_one_released_movement
+          ON catalog_inventory_movements(reservation_id)
+          WHERE reservation_id IS NOT NULL AND movement_type = 'RELEASED';
+
+        CREATE TRIGGER catalog_inventory_reserve_movement_guard
+        BEFORE INSERT ON catalog_inventory_movements
+        WHEN NEW.movement_type = 'RESERVED'
+          AND NOT EXISTS (
+            SELECT 1 FROM catalog_inventory_reservations r
+            WHERE r.id = NEW.reservation_id
+              AND r.status = 'HELD'
+              AND r.quantity = -NEW.quantity_delta
+              AND r.product_id = NEW.product_id
+              AND r.seller_id = NEW.seller_id
+              AND r.catalog_order_id = NEW.catalog_order_id
+              AND r.order_item_id = NEW.order_item_id
+          )
+        BEGIN
+          SELECT RAISE(ABORT, 'Reserve movement must match a held inventory reservation');
+        END;
+
+        CREATE TRIGGER catalog_inventory_release_movement_guard
+        BEFORE INSERT ON catalog_inventory_movements
+        WHEN NEW.movement_type = 'RELEASED'
+          AND NOT EXISTS (
+            SELECT 1 FROM catalog_inventory_reservations r
+            WHERE r.id = NEW.reservation_id
+              AND r.status = 'RELEASED'
+              AND r.quantity = NEW.quantity_delta
+              AND r.product_id = NEW.product_id
+              AND r.seller_id = NEW.seller_id
+              AND r.catalog_order_id = NEW.catalog_order_id
+              AND r.order_item_id = NEW.order_item_id
+          )
+        BEGIN
+          SELECT RAISE(ABORT, 'Release movement must match a released inventory reservation');
+        END;
+
+        INSERT INTO schema_migrations (version, name)
+        VALUES (5, 'catalog_inventory_movement_state_and_quantity_integrity');
+      `);
+    }).immediate();
+  }
+
   return db;
 }
 
