@@ -1,3 +1,12 @@
+## Latest verified four-app test build — 2026-12-28 (Build #1573)
+
+- GitHub Actions PR validation run [52165471146](https://github.com/najakatalam89814-web/najakat-owner-app/actions/runs/52165471146) completed successfully for PR #14 head `95b578ea109c5f4324b438d0a1797cc6ba9e1629`. Both `backend-test` and Android `build` jobs completed with success.
+- Backend JavaScript syntax checks, the complete backend test suite, and production-container build passed. Android built all four Owner, Customer, Seller, and Delivery Debug/Test APKs; manifest/checksum generation and artifact upload passed.
+- Artifact `Najakat-Express-Test-APKs` (ID `17998341593`, 10,568,721 bytes; GitHub SHA-256 `706a6008512dd6be5533e31bfcf01eb2172203a02ad682468afa6c66248d26e1`) was downloaded. The ZIP opened successfully and all four APK SHA-256 entries independently matched `SHA256SUMS.txt`.
+- APK SHA-256: Customer `a908249e442fc2d7ce8de4077027a4db4f6d8c89edf28848d6cbc654a8a9e481`; Delivery `ab27e04d95d20bdd35a398fbac19c4ead7292dd0259c4a1854a29c284299f63f`; Owner `c305ea2d71d5e0128320c00aa05c3830873229ce20ff074f0a89de4659a811e8`; Seller `c68f7f851ae252c4d3b3def5aa7205cc8320b3fdd2587ea79f8789ff291f0cb5`.
+- The manifest records PR validation merge commit `0b441df8b2d9733e876bb1498156f0d6947ac376`; the GitHub workflow run is associated with PR head `95b578ea109c5f4324b438d0a1797cc6ba9e1629`. The manifest SHA is the CI merge-validation ref, not a merge of PR #14 into `main`.
+- These are Debug/Test APKs, not production-signed releases. Physical-device acceptance and all production no-go gates remain outstanding. PR #14 remains Draft, open, and unmerged; no production deployment, paid provider activation, payment collection, or public release occurred.
+
 ## Latest verified test build — 2026-12-27 (run #1561)
 
 - GitHub Actions run `52164292280` completed successfully on commit `477414059f1aa0fcff6032c325c98e8c188e39d6` (PR #14 working branch).
