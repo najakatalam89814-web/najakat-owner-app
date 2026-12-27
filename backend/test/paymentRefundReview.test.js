@@ -273,3 +273,30 @@ test("refund queue is Owner-only and unverified payments cannot receive refund r
     0,
   );
 });
+
+
+test("customer refund requests enforce remaining balance and one active request per payment", async () => {
+  const requested = createRefund(7000, "Customer requested partial refund");
+  assert.equal(db.prepare("SELECT status FROM payment_refunds WHERE id = ?").get(requested).status, "REQUESTED");
+
+  const excessive = await fetch(baseUrl + "/api/v1/payments/parcel/NRK-2026-000881/refunds", {
+    method: "POST",
+    headers: { ...auth(customerId, "CUSTOMER"), "Content-Type": "application/json" },
+    body: JSON.stringify({ paymentId, amountPaise: 4000, reason: "Another partial refund" }),
+  });
+  assert.equal(excessive.status, 409);
+  const excessiveBody = await excessive.json();
+  assert.equal(excessiveBody.remainingAmountPaise, 3000);
+
+  const duplicate = await fetch(baseUrl + "/api/v1/payments/parcel/NRK-2026-000881/refunds", {
+    method: "POST",
+    headers: { ...auth(customerId, "CUSTOMER"), "Content-Type": "application/json" },
+    body: JSON.stringify({ paymentId, amountPaise: 1000, reason: "Duplicate refund request" }),
+  });
+  assert.equal(duplicate.status, 409);
+  assert.equal(
+    db.prepare("SELECT COUNT(*) AS count FROM payment_refunds WHERE payment_id = ? AND requested_by = ?")
+      .get(paymentId, customerId).count,
+    1,
+  );
+});
