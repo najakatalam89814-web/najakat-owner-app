@@ -842,6 +842,56 @@ export function initializeDatabase() {
     }).immediate();
   }
 
+
+  // Version 6 records a Seller's exact, Owner-reviewed pickup locality separately
+  // from the legacy free-text profile address. Old addresses are never auto-approved.
+  const sellerPickupLocationVersion = 6;
+  const sellerPickupLocationApplied = db.prepare(
+    "SELECT 1 FROM schema_migrations WHERE version = ?",
+  ).get(sellerPickupLocationVersion);
+
+  if (!sellerPickupLocationApplied) {
+    db.transaction(() => {
+      db.exec(`
+        CREATE TABLE seller_pickup_locations (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          seller_id INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+          serviceable_locality_id INTEGER NOT NULL REFERENCES serviceable_localities(id) ON DELETE RESTRICT,
+          address_line TEXT NOT NULL CHECK (length(address_line) BETWEEN 8 AND 500),
+          landmark TEXT CHECK (landmark IS NULL OR length(landmark) <= 160),
+          status TEXT NOT NULL DEFAULT 'PENDING'
+            CHECK (status IN ('PENDING', 'APPROVED', 'REJECTED', 'SUPERSEDED')),
+          is_current INTEGER NOT NULL DEFAULT 1 CHECK (is_current IN (0, 1)),
+          submitted_at TEXT NOT NULL DEFAULT (datetime('now')),
+          reviewed_by INTEGER REFERENCES users(id) ON DELETE RESTRICT,
+          reviewed_at TEXT,
+          review_note TEXT,
+          CHECK (
+            (status = 'APPROVED' AND reviewed_by IS NOT NULL AND reviewed_at IS NOT NULL)
+            OR (status <> 'APPROVED')
+          )
+        );
+        CREATE UNIQUE INDEX idx_seller_pickup_one_current
+          ON seller_pickup_locations(seller_id) WHERE is_current = 1;
+        CREATE INDEX idx_seller_pickup_review_queue
+          ON seller_pickup_locations(status, submitted_at);
+        CREATE TRIGGER seller_pickup_location_identity_no_update
+        BEFORE UPDATE OF seller_id, serviceable_locality_id, address_line, landmark, submitted_at
+        ON seller_pickup_locations
+        BEGIN
+          SELECT RAISE(ABORT, 'Seller pickup location identity is immutable');
+        END;
+        CREATE TRIGGER seller_pickup_location_no_delete
+        BEFORE DELETE ON seller_pickup_locations
+        BEGIN
+          SELECT RAISE(ABORT, 'Seller pickup location history cannot be deleted');
+        END;
+        INSERT INTO schema_migrations (version, name)
+        VALUES (6, 'seller_pickup_location_owner_approval');
+      `);
+    }).immediate();
+  }
+
   return db;
 }
 
