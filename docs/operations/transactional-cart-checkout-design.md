@@ -103,3 +103,19 @@ The current repository was inspected before implementation planning:
 6. **Mobile integration and release acceptance:** connect Customer, Seller, and Owner screens only after API tests pass; then run all four APK builds and the physical-device checklist. Keep checkout hidden until all release gates are met.
 
 This audit is a planning record, not evidence that checkout or order history is implemented. The current Customer cart remains available while checkout is disabled.
+
+## Repository implementation audit (2026-12-27, follow-up)
+
+The first safe schema foundations have now been committed on the feature branch:
+
+- Migration v1 creates parent catalog orders, Seller fulfilment groups, and immutable order-line snapshots.
+- Migration v2 adds database guards for Seller/product ownership and historical order/address/financial snapshot immutability.
+- Migration v3 adds order-linked CASH/UPI payment records. New records remain PENDING; a database guard requires an active OWNER identity before a record can be marked PAID. Payment records cannot be deleted and their financial identity cannot be rewritten.
+- Migration v4 adds order-line-linked inventory reservations and append-only inventory movement records. Reservations have explicit HELD, RELEASED, and CONSUMED states with guarded one-way transitions. Movement keys are unique to prevent duplicate stock events.
+- Automated database tests cover reservation/order-line ownership, duplicate movement rejection, invalid state transitions, and append-only history.
+- Customer and Seller order-history read APIs are mounted and have account-isolation tests.
+
+GitHub Actions run [52138291465](https://github.com/najakatalam89814-web/najakat-owner-app/actions/runs/52138291465) completed successfully on 2026-12-27: backend tests and production-container build passed; all four Android Debug/Test APK builds and artifact upload passed.
+
+These are schema and read-API foundations only. No checkout write endpoint, inventory decrement, cancellation/restock action, payment collection, parcel creation, or Seller fulfilment action is enabled. The next implementation stage must add one atomic checkout service and explicit cancellation/fulfilment state machine, with concurrency, rollback, serviceability and duplicate-action tests, before any Customer-facing Place Order control is exposed.
+
