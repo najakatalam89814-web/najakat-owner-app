@@ -138,8 +138,9 @@ Before activation: complete MSG91 account KYC/billing review, obtain the company
 
 ### Seller pickup locality submission and Owner review
 
-A Seller can submit a structured pickup location using:
+A Seller can first load the approved locality choices for the pickup-address form, then submit a structured pickup location:
 
+- `GET /api/v1/seller/pickup-localities?limit=50&offset=0` — Seller-only. Returns only `ACTIVE` localities, with locality, block, post office, PIN and pagination metadata. Pending or paused localities are never offered as selectable options.
 - `POST /api/v1/seller/pickup-location` — Seller-only. Body: `{"serviceableLocalityId":123,"addressLine":"Shop 4, Main Road, Kasba","landmark":"Near market"}`. The locality ID must point to one currently active verified `serviceable_localities` record. Submission is always `PENDING`; Seller approval alone does not approve a pickup address.
 - `GET /api/v1/owner/seller-pickup-locations?status=PENDING&limit=50&offset=0` — Owner-only review queue.
 - `PATCH /api/v1/owner/seller-pickup-locations/:id/review` — Owner-only. Body: `{"status":"APPROVED","note":"Physical shop address checked"}` or `REJECTED` with a required review note.
