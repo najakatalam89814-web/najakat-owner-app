@@ -253,6 +253,57 @@ test("Cart re-reads the latest Seller price and hides items when Seller is inact
   assert.equal(inactiveCart.hasUnavailableItems, true);
 });
 
+test("Customer can clear their entire cart without affecting another Customer and every removed line is audited", async () => {
+  const firstProductId = await createApprovedProduct();
+  const secondProductId = await createApprovedProduct();
+  const otherCustomerId = addUser("Clear Cart Other Customer", "9400000006", "CUSTOMER");
+
+  for (const productId of [firstProductId, secondProductId]) {
+    const added = await fetch(`${baseUrl}/api/v1/customer/cart/items`, {
+      method: "POST",
+      headers: headers(customerId, "CUSTOMER"),
+      body: JSON.stringify({ productId, quantity: 1 }),
+    });
+    assert.equal(added.status, 200);
+  }
+  const otherAdded = await fetch(`${baseUrl}/api/v1/customer/cart/items`, {
+    method: "POST",
+    headers: headers(otherCustomerId, "CUSTOMER"),
+    body: JSON.stringify({ productId: firstProductId, quantity: 2 }),
+  });
+  assert.equal(otherAdded.status, 200);
+
+  const cleared = await fetch(`${baseUrl}/api/v1/customer/cart/items`, {
+    method: "DELETE",
+    headers: headers(customerId, "CUSTOMER"),
+  });
+  assert.equal(cleared.status, 200);
+  const body = await cleared.json();
+  assert.equal(body.removedCount, 2);
+  assert.equal(body.cart.itemCount, 0);
+  assert.equal(body.cart.items.length, 0);
+
+  const otherCart = await fetch(`${baseUrl}/api/v1/customer/cart`, {
+    headers: headers(otherCustomerId, "CUSTOMER"),
+  });
+  assert.equal((await otherCart.json()).cart.itemCount, 2);
+
+  const auditCount = db.prepare(
+    "SELECT COUNT(*) AS count FROM audit_logs WHERE actor_user_id = ? AND action = 'CUSTOMER_CART_ITEM_REMOVED' AND entity_type = 'CUSTOMER_CART'",
+  ).get(customerId).count;
+  assert.equal(auditCount, 2);
+
+  const clearAgain = await fetch(`${baseUrl}/api/v1/customer/cart/items`, {
+    method: "DELETE",
+    headers: headers(customerId, "CUSTOMER"),
+  });
+  assert.equal(clearAgain.status, 200);
+  assert.equal((await clearAgain.json()).removedCount, 0);
+
+  const noAuth = await fetch(`${baseUrl}/api/v1/customer/cart/items`, { method: "DELETE" });
+  assert.equal(noAuth.status, 401);
+});
+
 test.after(async () => {
   await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   closeDatabase();
