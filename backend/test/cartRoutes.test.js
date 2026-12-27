@@ -257,6 +257,7 @@ test("Customer can clear their entire cart without affecting another Customer an
   // A preceding test deliberately deactivates the shared fixture Seller.
   db.prepare("UPDATE users SET is_active = 1 WHERE id = ?").run(sellerId);
   db.prepare("UPDATE seller_profiles SET approval_status = 'APPROVED' WHERE user_id = ?").run(sellerId);
+  const clearCustomerId = addUser("Clear Cart Customer", "9400000007", "CUSTOMER");
   const firstProductId = await createApprovedProduct();
   const secondProductId = await createApprovedProduct();
   const otherCustomerId = addUser("Clear Cart Other Customer", "9400000006", "CUSTOMER");
@@ -264,7 +265,7 @@ test("Customer can clear their entire cart without affecting another Customer an
   for (const productId of [firstProductId, secondProductId]) {
     const added = await fetch(`${baseUrl}/api/v1/customer/cart/items`, {
       method: "POST",
-      headers: headers(customerId, "CUSTOMER"),
+      headers: headers(clearCustomerId, "CUSTOMER"),
       body: JSON.stringify({ productId, quantity: 1 }),
     });
     assert.equal(added.status, 200);
@@ -278,7 +279,7 @@ test("Customer can clear their entire cart without affecting another Customer an
 
   const cleared = await fetch(`${baseUrl}/api/v1/customer/cart/items`, {
     method: "DELETE",
-    headers: headers(customerId, "CUSTOMER"),
+    headers: headers(clearCustomerId, "CUSTOMER"),
   });
   assert.equal(cleared.status, 200);
   const body = await cleared.json();
@@ -293,12 +294,12 @@ test("Customer can clear their entire cart without affecting another Customer an
 
   const auditCount = db.prepare(
     "SELECT COUNT(*) AS count FROM audit_logs WHERE actor_user_id = ? AND action = 'CUSTOMER_CART_ITEM_REMOVED' AND entity_type = 'CUSTOMER_CART'",
-  ).get(customerId).count;
+  ).get(clearCustomerId).count;
   assert.equal(auditCount, 2);
 
   const clearAgain = await fetch(`${baseUrl}/api/v1/customer/cart/items`, {
     method: "DELETE",
-    headers: headers(customerId, "CUSTOMER"),
+    headers: headers(clearCustomerId, "CUSTOMER"),
   });
   assert.equal(clearAgain.status, 200);
   assert.equal((await clearAgain.json()).removedCount, 0);
