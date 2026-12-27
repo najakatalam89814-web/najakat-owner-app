@@ -68,6 +68,35 @@ router.post("/seller/pickup-location", requireAuth, allowRoles(USER_ROLES.SELLER
   });
 });
 
+router.get("/seller/pickup-localities", requireAuth, allowRoles(USER_ROLES.SELLER), (req, res) => {
+  const parsed = z.object({
+    limit: z.coerce.number().int().min(1).max(100).default(50),
+    offset: z.coerce.number().int().min(0).max(100000).default(0),
+  }).strict().safeParse(req.query);
+  if (!parsed.success) {
+    return res.status(HTTP_STATUS.BAD_REQUEST).json({ success: false, message: "Invalid locality list filters." });
+  }
+
+  const { limit, offset } = parsed.data;
+  const localities = db.prepare(`
+    SELECT id, locality_name, block_name, post_office_name, pincode
+    FROM serviceable_localities
+    WHERE status = 'ACTIVE'
+    ORDER BY block_name COLLATE NOCASE, locality_name COLLATE NOCASE, post_office_name COLLATE NOCASE, pincode
+    LIMIT ? OFFSET ?
+  `).all(limit, offset);
+  const total = db.prepare(
+    "SELECT COUNT(*) AS count FROM serviceable_localities WHERE status = 'ACTIVE'"
+  ).get().count;
+
+  return res.status(HTTP_STATUS.OK).json({
+    success: true,
+    localities,
+    pagination: { limit, offset, total, hasMore: offset + localities.length < total },
+    message: "केवल Owner द्वारा सक्रिय की गई सत्यापित localities दिखाई गई हैं।",
+  });
+});
+
 router.get("/owner/seller-pickup-locations", requireAuth, allowRoles(USER_ROLES.OWNER), (req, res) => {
   const parsed = z.object({
     status: z.enum(["PENDING", "APPROVED", "REJECTED"]).default("PENDING"),
