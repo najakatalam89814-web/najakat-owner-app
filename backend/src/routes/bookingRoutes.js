@@ -171,7 +171,7 @@ router.post(
         const currentSellerProfile = db.prepare(
           "SELECT pickup_address, service_area, approval_status FROM seller_profiles WHERE user_id = ?",
         ).get(bookingUser.id);
-        const normalizeAddress = (value) => value.trim().replace(/\\s+/g, " ").toLocaleLowerCase("en-IN");
+        const normalizeAddress = (value) => value.trim().replace(/\s+/g, " ").toLocaleLowerCase("en-IN");
         if (
           !currentSellerProfile ||
           currentSellerProfile.approval_status !== "APPROVED" ||
