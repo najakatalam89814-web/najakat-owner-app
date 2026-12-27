@@ -7,6 +7,8 @@
 - Follow-up security hardening committed as `6c300f47f2e132ac3b92f57a7e6408719a931544`: payout allocation now takes an immediate SQLite write transaction and rechecks paid/delivered parcel state, final amount, Seller/Delivery assignment and account roles, plus existing allocation rows before writing ledger entries. This prevents stale preflight state from authorizing a payout to a changed assignment and serializes duplicate allocation attempts. The existing payout-allocation regression suite includes concurrent duplicate-request coverage. CI for this follow-up commit is pending; do not treat it as build-verified yet.
 - PR #14 remains Draft, open, and unmerged. Production release gates and physical-device acceptance remain outstanding.
 
+- Additional assignment hardening committed as `bb94852b63f02025a3cf7740c8f204116d716263`: parcel pickup assignment now uses an immediate write transaction and rechecks that the parcel is still BOOKED, PAID, priced, unassigned, and in the same pickup block, while the selected Delivery Partner remains active, Owner-approved, and eligible for that block. The parcel status change, event, and audit record remain in one transaction. CI for this follow-up commit is pending; physical-device and end-to-end workflow checks remain required.
+
 ## Latest verified four-app test build — 2026-12-28 (Build #1573)
 
 - GitHub Actions PR validation run [52165471146](https://github.com/najakatalam89814-web/najakat-owner-app/actions/runs/52165471146) completed successfully for PR #14 head `95b578ea109c5f4324b438d0a1797cc6ba9e1629`. Both `backend-test` and Android `build` jobs completed with success.
