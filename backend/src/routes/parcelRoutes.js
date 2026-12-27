@@ -47,6 +47,20 @@ const legacyPublicTrackingLimiter = rateLimit({
   },
 });
 
+// OTP issuance can trigger a paid SMS when a provider is configured. Limit
+// requests per IP so repeated taps or a compromised Owner session cannot create
+// an uncontrolled burst of OTP messages.
+const deliveryOtpIssueLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: "बहुत अधिक Delivery OTP अनुरोध हुए हैं। कृपया 15 मिनट बाद फिर प्रयास करें।",
+  },
+});
+
 // Owner creates a short-lived OTP for the receiver and shares it through an approved
 // offline channel until SMS/WhatsApp delivery is integrated. The plaintext is returned
 // only to the authenticated Owner once; it is never included in tracking or delivery APIs.
@@ -54,6 +68,7 @@ router.post(
   "/:trackingId/delivery-otp",
   requireAuth,
   allowRoles(USER_ROLES.OWNER),
+  deliveryOtpIssueLimiter,
   async (req, res) => {
     const tracking = trackingSchema.safeParse(req.params.trackingId);
     if (!tracking.success) {
