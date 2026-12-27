@@ -152,6 +152,85 @@ test("catalog order schema is versioned, idempotent and keeps CASH/UPI-only snap
   assert.equal(integrityMigration.count, 1);
 });
 
+
+test("catalog inventory reservations and movements are linked, idempotent and append-only", () => {
+  initializeDatabase();
+  const customerId = Number(db.prepare(
+    "INSERT INTO users (full_name, phone, role) VALUES ('Inventory Customer', '9000000081', 'CUSTOMER')",
+  ).run().lastInsertRowid);
+  const sellerId = Number(db.prepare(
+    "INSERT INTO users (full_name, phone, role) VALUES ('Inventory Seller', '9000000082', 'SELLER')",
+  ).run().lastInsertRowid);
+  const productId = Number(db.prepare(`
+    INSERT INTO catalog_products (
+      seller_id, name, description, category, price_paise, stock_quantity, weight_grams, status
+    ) VALUES (?, 'Inventory Item', 'Test inventory item description', 'STATIONERY', 5000, 10, 250, 'ACTIVE')
+  `).run(sellerId).lastInsertRowid);
+  const orderId = Number(db.prepare(`
+    INSERT INTO catalog_orders (
+      order_number, customer_id, idempotency_key, payment_method,
+      subtotal_paise, delivery_fee_paise, total_paise,
+      receiver_name, receiver_phone, delivery_address, delivery_locality, delivery_pincode
+    ) VALUES ('NRC-INV-000001', ?, 'inventory-order-1', 'CASH',
+      10000, 0, 10000, 'Receiver Name', '9000000083',
+      'Ward 1, Kasba', 'Kasba', '854304')
+  `).run(customerId).lastInsertRowid);
+  const sellerOrderId = Number(db.prepare(`
+    INSERT INTO seller_fulfilment_orders (catalog_order_id, seller_id, subtotal_paise)
+    VALUES (?, ?, 10000)
+  `).run(orderId, sellerId).lastInsertRowid);
+  const itemId = Number(db.prepare(`
+    INSERT INTO catalog_order_items (
+      catalog_order_id, seller_order_id, product_id, seller_id,
+      product_name_snapshot, unit_price_paise, quantity, line_total_paise, weight_grams_snapshot
+    ) VALUES (?, ?, ?, ?, 'Inventory Item', 5000, 2, 10000, 250)
+  `).run(orderId, sellerOrderId, productId, sellerId).lastInsertRowid);
+
+  const reservationId = Number(db.prepare(`
+    INSERT INTO catalog_inventory_reservations (
+      catalog_order_id, order_item_id, product_id, seller_id, quantity
+    ) VALUES (?, ?, ?, ?, 2)
+  `).run(orderId, itemId, productId, sellerId).lastInsertRowid);
+  db.prepare(`
+    INSERT INTO catalog_inventory_movements (
+      product_id, seller_id, catalog_order_id, order_item_id, reservation_id,
+      movement_type, quantity_delta, idempotency_key, reason
+    ) VALUES (?, ?, ?, ?, ?, 'RESERVED', -2, 'reserve-inventory-1', 'Reserve stock for order')
+  `).run(productId, sellerId, orderId, itemId, reservationId);
+
+  assert.throws(() => db.prepare(`
+    INSERT INTO catalog_inventory_movements (
+      product_id, seller_id, catalog_order_id, order_item_id, reservation_id,
+      movement_type, quantity_delta, idempotency_key, reason
+    ) VALUES (?, ?, ?, ?, ?, 'RESERVED', -2, 'reserve-inventory-1', 'Duplicate reservation')
+  `).run(productId, sellerId, orderId, itemId, reservationId), /UNIQUE constraint failed/);
+  assert.throws(() => db.prepare(`
+    UPDATE catalog_inventory_reservations SET status = 'CONSUMED',
+      consumed_at = datetime('now') WHERE id = ?
+  `).run(reservationId), /Invalid inventory reservation state transition/);
+  db.prepare(`
+    UPDATE catalog_inventory_reservations SET status = 'RELEASED',
+      released_at = datetime('now') WHERE id = ?
+  `).run(reservationId);
+  assert.equal(db.prepare(
+    "SELECT status FROM catalog_inventory_reservations WHERE id = ?",
+  ).get(reservationId).status, "RELEASED");
+  assert.throws(() => db.prepare(
+    "UPDATE catalog_inventory_movements SET quantity_delta = -1 WHERE id = 1",
+  ).run(), /append-only/);
+  assert.throws(() => db.prepare(
+    "DELETE FROM catalog_inventory_movements WHERE id = 1",
+  ).run(), /cannot be deleted/);
+  assert.throws(() => db.prepare(
+    "DELETE FROM catalog_inventory_reservations WHERE id = ?",
+  ).run(reservationId), /cannot be deleted/);
+
+  const migration = db.prepare(
+    "SELECT COUNT(*) AS count FROM schema_migrations WHERE version = 4 AND name = 'catalog_inventory_reservation_and_movement_foundation'",
+  ).get();
+  assert.equal(migration.count, 1);
+});
+
 test("pricing tariff requires a valid Owner and bounded commission", () => {
   initializeDatabase();
 
