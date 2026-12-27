@@ -219,6 +219,39 @@ test("Cart endpoints require an authenticated Customer and do not expose another
   assert.equal(auditCount, 1);
 });
 
+test("Cart re-reads the latest Seller price and hides items when Seller is inactive", async () => {
+  const productId = await createApprovedProduct();
+  const add = await fetch(`${baseUrl}/api/v1/customer/cart/items`, {
+    method: "POST",
+    headers: headers(customerId, "CUSTOMER"),
+    body: JSON.stringify({ productId, quantity: 2 }),
+  });
+  assert.equal(add.status, 200);
+  assert.equal((await add.json()).cart.subtotalPaise, 25000);
+
+  // Cart totals must never rely on a price cached when the item was added.
+  db.prepare("UPDATE catalog_products SET price_paise = 15000 WHERE id = ?").run(productId);
+  const repriced = await fetch(`${baseUrl}/api/v1/customer/cart`, {
+    headers: headers(customerId, "CUSTOMER"),
+  });
+  assert.equal(repriced.status, 200);
+  const repricedCart = (await repriced.json()).cart;
+  assert.equal(repricedCart.items[0].unitPricePaise, 15000);
+  assert.equal(repricedCart.items[0].lineTotalPaise, 30000);
+  assert.equal(repricedCart.subtotalPaise, 30000);
+
+  // An inactive Seller must not leave a purchasable-looking cart line.
+  db.prepare("UPDATE users SET is_active = 0 WHERE id = ?").run(sellerId);
+  const inactive = await fetch(`${baseUrl}/api/v1/customer/cart`, {
+    headers: headers(customerId, "CUSTOMER"),
+  });
+  assert.equal(inactive.status, 200);
+  const inactiveCart = (await inactive.json()).cart;
+  assert.equal(inactiveCart.items[0].available, false);
+  assert.equal(inactiveCart.subtotalPaise, 0);
+  assert.equal(inactiveCart.hasUnavailableItems, true);
+});
+
 test.after(async () => {
   await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   closeDatabase();
