@@ -201,3 +201,62 @@ test.after(() => {
   closeDatabase();
   rmSync(testDirectory, { recursive: true, force: true });
 });
+
+test("catalog order payment records allow only CASH/UPI and require active Owner verification", () => {
+  initializeDatabase();
+  const ownerId = Number(db.prepare(
+    "INSERT INTO users (full_name, phone, role) VALUES ('Payment Owner', '9000000091', 'OWNER')",
+  ).run().lastInsertRowid);
+  const customerId = Number(db.prepare(
+    "INSERT INTO users (full_name, phone, role) VALUES ('Payment Customer', '9000000092', 'CUSTOMER')",
+  ).run().lastInsertRowid);
+  const orderId = Number(db.prepare(`
+    INSERT INTO catalog_orders (
+      order_number, customer_id, idempotency_key, payment_method,
+      subtotal_paise, delivery_fee_paise, total_paise,
+      receiver_name, receiver_phone, delivery_address, delivery_locality, delivery_pincode
+    ) VALUES ('NRC-TEST-PAY-0001', ?, 'payment-test-order-1', 'UPI',
+      5000, 0, 5000, 'Receiver Name', '9000000093',
+      'Ward 1, Kasba', 'Kasba', '854304')
+  `).run(customerId).lastInsertRowid);
+
+  const paymentId = Number(db.prepare(`
+    INSERT INTO catalog_order_payments (
+      catalog_order_id, idempotency_key, method, amount_paise
+    ) VALUES (?, 'upi-attempt-1', 'UPI', 5000)
+  `).run(orderId).lastInsertRowid);
+  assert.equal(db.prepare(
+    "SELECT status FROM catalog_order_payments WHERE id = ?",
+  ).get(paymentId).status, "PENDING");
+
+  assert.throws(() => db.prepare(`
+    INSERT INTO catalog_order_payments (
+      catalog_order_id, idempotency_key, method, amount_paise
+    ) VALUES (?, 'card-attempt-1', 'CARD', 5000)
+  `).run(orderId), /CHECK constraint failed/);
+
+  assert.throws(() => db.prepare(`
+    UPDATE catalog_order_payments SET status = 'PAID',
+      verified_by = ?, verified_at = datetime('now') WHERE id = ?
+  `).run(customerId, paymentId), /Only an active Owner can verify/);
+
+  db.prepare(`
+    UPDATE catalog_order_payments SET status = 'PAID',
+      verified_by = ?, verified_at = datetime('now') WHERE id = ?
+  `).run(ownerId, paymentId);
+  assert.equal(db.prepare(
+    "SELECT status, verified_by FROM catalog_order_payments WHERE id = ?",
+  ).get(paymentId).status, "PAID");
+
+  assert.throws(() => db.prepare(`
+    UPDATE catalog_order_payments SET amount_paise = 1 WHERE id = ?
+  `).run(paymentId), /financial snapshots are immutable/);
+  assert.throws(() => db.prepare(
+    "DELETE FROM catalog_order_payments WHERE id = ?",
+  ).run(paymentId), /cannot be deleted/);
+
+  const migration = db.prepare(
+    "SELECT COUNT(*) AS count FROM schema_migrations WHERE version = 3 AND name = 'catalog_order_cash_upi_payment_verification_foundation'",
+  ).get();
+  assert.equal(migration.count, 1);
+});
