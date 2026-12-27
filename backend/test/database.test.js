@@ -26,9 +26,94 @@ test("database initializes the parcel, hub, pricing and audit tables", () => {
     "payments",
     "payout_ledger",
     "audit_logs",
+    "schema_migrations",
+    "catalog_orders",
+    "seller_fulfilment_orders",
+    "catalog_order_items",
   ]) {
     assert.ok(names.includes(table), `Missing database table: ${table}`);
   }
+});
+
+test("catalog order schema is versioned, idempotent and keeps CASH/UPI-only snapshots", () => {
+  initializeDatabase();
+  initializeDatabase();
+
+  const migration = db.prepare(
+    "SELECT COUNT(*) AS count FROM schema_migrations WHERE version = 1 AND name = 'catalog_orders_and_seller_fulfilment_foundation'",
+  ).get();
+  assert.equal(migration.count, 1);
+
+  const insertUser = db.prepare(
+    "INSERT INTO users (full_name, phone, role) VALUES (?, ?, ?)",
+  );
+  const customerId = Number(insertUser.run("Order Customer", "9000000011", "CUSTOMER").lastInsertRowid);
+  const sellerId = Number(insertUser.run("Order Seller", "9000000012", "SELLER").lastInsertRowid);
+  const productId = Number(db.prepare(`
+    INSERT INTO catalog_products (
+      seller_id, name, description, category, price_paise, stock_quantity, weight_grams, status
+    ) VALUES (?, 'Steel Box', 'A tested steel storage box for home use.', 'KITCHEN_UTENSILS', 12500, 5, 350, 'ACTIVE')
+  `).run(sellerId).lastInsertRowid);
+
+  const orderId = Number(db.prepare(`
+    INSERT INTO catalog_orders (
+      order_number, customer_id, idempotency_key, payment_method,
+      subtotal_paise, delivery_fee_paise, total_paise,
+      receiver_name, receiver_phone, delivery_address, delivery_locality, delivery_pincode
+    ) VALUES ('NRC-TEST-000001', ?, 'customer-request-001', 'UPI',
+      25000, 0, 25000, 'Receiver Name', '9000000013',
+      'Ward 1, Kasba', 'Kasba', '854304')
+  `).run(customerId).lastInsertRowid);
+
+  const sellerOrderId = Number(db.prepare(`
+    INSERT INTO seller_fulfilment_orders (catalog_order_id, seller_id, subtotal_paise)
+    VALUES (?, ?, 25000)
+  `).run(orderId, sellerId).lastInsertRowid);
+
+  db.prepare(`
+    INSERT INTO catalog_order_items (
+      catalog_order_id, seller_order_id, product_id, seller_id,
+      product_name_snapshot, sku_snapshot, unit_price_paise, quantity,
+      line_total_paise, weight_grams_snapshot
+    ) VALUES (?, ?, ?, ?, 'Steel Box', NULL, 12500, 2, 25000, 350)
+  `).run(orderId, sellerOrderId, productId, sellerId);
+
+  const item = db.prepare(
+    "SELECT product_name_snapshot, unit_price_paise, quantity, line_total_paise FROM catalog_order_items WHERE catalog_order_id = ?",
+  ).get(orderId);
+  assert.deepEqual(item, {
+    product_name_snapshot: "Steel Box",
+    unit_price_paise: 12500,
+    quantity: 2,
+    line_total_paise: 25000,
+  });
+
+  assert.throws(() => db.prepare(`
+    INSERT INTO catalog_orders (
+      order_number, customer_id, idempotency_key, payment_method,
+      subtotal_paise, delivery_fee_paise, total_paise,
+      receiver_name, receiver_phone, delivery_address, delivery_locality, delivery_pincode
+    ) VALUES ('NRC-TEST-000002', ?, 'customer-request-001', 'CASH',
+      100, 0, 100, 'Receiver Name', '9000000013',
+      'Ward 1, Kasba', 'Kasba', '854304')
+  `).run(customerId), /UNIQUE constraint failed/);
+
+  assert.throws(() => db.prepare(`
+    INSERT INTO catalog_orders (
+      order_number, customer_id, idempotency_key, payment_method,
+      subtotal_paise, delivery_fee_paise, total_paise,
+      receiver_name, receiver_phone, delivery_address, delivery_locality, delivery_pincode
+    ) VALUES ('NRC-TEST-000003', ?, 'customer-request-002', 'CARD',
+      100, 0, 100, 'Receiver Name', '9000000013',
+      'Ward 1, Kasba', 'Kasba', '854304')
+  `).run(customerId), /CHECK constraint failed/);
+
+  assert.throws(() => db.prepare(`
+    INSERT INTO catalog_order_items (
+      catalog_order_id, seller_order_id, product_id, seller_id,
+      product_name_snapshot, unit_price_paise, quantity, line_total_paise, weight_grams_snapshot
+    ) VALUES (?, ?, ?, ?, 'Steel Box', 12500, 2, 24999, 350)
+  `).run(orderId, sellerOrderId, productId, sellerId), /CHECK constraint failed/);
 });
 
 test("pricing tariff requires a valid Owner and bounded commission", () => {
