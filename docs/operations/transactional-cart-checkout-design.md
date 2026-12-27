@@ -1,0 +1,83 @@
+# Transactional customer cart checkout design
+
+Status: design only; checkout is not implemented or enabled by this document.
+
+## Why checkout is intentionally separate
+
+The Customer catalog/cart currently stores a mutable shopping cart. Parcel booking creates a parcel quote request. They are different business operations and must not be joined by a UI-only shortcut. A catalog purchase may contain products from multiple Sellers, while parcel delivery needs a separately addressable shipment and tracking lifecycle.
+
+## Required order model
+
+Implement a durable order aggregate before exposing a Place Order button:
+
+- One customer checkout request creates one parent customer order with an idempotency key, immutable address/contact snapshot, currency INR, server-calculated totals, and a lifecycle state.
+- Split the parent order into Seller fulfilment groups. Each group must become its own Seller order and, when parcel dispatch is requested, its own parcel/tracking record. Never silently assign one Seller's goods or payout to another Seller.
+- Snapshot product name/SKU (if present), Seller ID, unit price in paise, quantity, tax fields only when legally configured, and line total. Later catalog edits must not rewrite historical orders.
+- Store money as integer paise. The server calculates all prices and totals; ignore client-supplied prices, discounts, delivery charges, payout values, or payment success flags.
+- Keep order, seller-order, inventory reservation, parcel, payment and ledger records linked by stable IDs.
+
+## Atomic checkout transaction
+
+Within one database transaction:
+
+1. Authenticate a CUSTOMER and validate the idempotency key.
+2. Load that customer's cart from the database; reject an empty cart.
+3. Re-read every product and Seller; require active product, active Owner-approved Seller, valid quantity and sufficient stock.
+4. Recompute line totals and the checkout summary from current server prices.
+5. Validate the delivery address and serviceability using an authoritative locality mapping, not PIN-format validation alone.
+6. Create the parent order and per-Seller fulfilment orders with immutable line/address snapshots.
+7. Reserve inventory (or decrement it with a fully specified cancellation/refund restock policy) using conditional stock updates so concurrent checkouts cannot oversell.
+8. Create a payment record in PENDING state for CASH or UPI. CASH is not collected merely because it was selected. UPI is not PAID until verified provider confirmation or Owner-reviewed reconciliation.
+9. Create a parcel per Seller fulfilment only after the shipment's parcel quote, pickup/drop coverage, weight and parcel category have been validated. If shipping quote is not ready, keep the fulfilment in an explicit awaiting-shipping-quote state; do not invent a zero charge.
+10. Clear only the cart lines successfully included in this idempotent checkout, then commit.
+
+Any failure before commit rolls back order rows, inventory changes, payment rows and cart mutation together. A retry with the same idempotency key returns the original result and must not create duplicate orders, reserve stock twice, or duplicate parcels.
+
+## Payment rules
+
+- Supported methods at launch remain CASH and UPI QR only.
+- Selecting CASH means payment due/collection pending; record who collected it, amount, time and proof/reference only when collection is actually confirmed.
+- Selecting UPI means awaiting payment. A QR display or customer screenshot is not proof of settlement.
+- UPI can transition to PAID only from a verified provider callback with signature/idempotency checks, or a documented Owner reconciliation action with audit trail and reference. No provider is configured by this design.
+- Never store card details or add wallet/card methods.
+- Refunds, partial payments, failed payments, COD remittance and Seller payout release need explicit ledger rules before enabling the relevant actions.
+
+## Inventory and cancellation
+
+- Use conditional updates such as stock >= requested quantity in the same transaction; verify affected row count.
+- Define reservation expiry and release behavior before adding expiring holds.
+- Cancellation must be role- and state-checked, idempotent, audited and must restore stock exactly once.
+- Once a parcel is handed to a Delivery Partner or scanned at a hub, cancellation requires an operations exception flow rather than a silent stock restore.
+
+## Seller settlement and company finance
+
+- Calculate Seller payable, company commission and Delivery Partner payout from versioned server-side pricing rules, never from client inputs.
+- Create append-only ledger entries with source order/parcel IDs, amount in paise, beneficiary, reason, status and timestamps.
+- Do not mark Seller or Delivery Partner balances payable until the corresponding collection/payment and delivery conditions are satisfied.
+- Reconciliation must detect missing, duplicate and mismatched payment/ledger records. Corrections use compensating ledger entries, not destructive edits.
+
+## API and UI contract
+
+Suggested endpoints (names are proposals, not existing routes):
+
+- `POST /api/v1/customer/checkout` — idempotent checkout request; accepts address reference/snapshot and CASH or UPI only.
+- `GET /api/v1/customer/orders` and `GET /api/v1/customer/orders/:orderId` — customer-owned order history/details.
+- Seller-scoped order list/detail and fulfilment actions — only for the authenticated Seller's own orders.
+- Owner finance/reconciliation endpoints — Owner-only, paginated and audited.
+
+The client should show a server-generated final review before submission: item subtotal, per-Seller shipment/quote status, delivery fee only when quoted, amount due, payment method, and any unavailable line. Disable submission while the request is in flight. Show a durable order/tracking reference only after the server confirms commit.
+
+## Required automated tests
+
+- unauthenticated and non-Customer access rejected; customer A cannot read/update customer B's order.
+- inactive/unapproved Seller, inactive product, empty cart, invalid quantity, insufficient stock and unserviceable locality rejected.
+- price/stock changes between cart display and checkout are re-read; client price/totals/payment state are ignored.
+- concurrent checkouts cannot oversell; transaction failure leaves no partial order, inventory, payment or cart mutation.
+- duplicate idempotency key returns one order and one inventory movement only.
+- multi-Seller cart produces correctly isolated Seller orders and parcel references.
+- CASH remains due until collection confirmation; UPI remains pending until verified reconciliation/callback.
+- cancellation/restock, delivery-partner assignment, ledger postings and audit history are state-checked and idempotent.
+
+## Release gates
+
+Do not expose checkout to customers until schema migrations, rollback behavior, all tests, API/client integration, multi-Seller shipment handling, authoritative Purnia locality coverage, payment reconciliation, inventory cancellation policy, Owner/Seller screens, privacy review and physical-device acceptance are complete. Keep the existing catalog/cart read and edit functions available while checkout is disabled.
