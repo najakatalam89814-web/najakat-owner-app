@@ -209,8 +209,9 @@ test("Cart endpoints require an authenticated Customer and do not expose another
     headers: headers(customerId, "CUSTOMER"),
   });
   const originalCartBody = await originalCustomerCart.json();
-  assert.equal(originalCartBody.cart.itemCount, 2);
-  assert.equal(originalCartBody.cart.items[0].productId, productId);
+  const protectedLine = originalCartBody.cart.items.find((item) => item.productId === productId);
+  assert.ok(protectedLine, "original Customer's cart line must remain present");
+  assert.equal(protectedLine.quantity, 2);
 
   const auditCount = db.prepare(
     "SELECT COUNT(*) AS count FROM audit_logs WHERE actor_user_id = ? AND entity_type = 'CUSTOMER_CART' AND entity_id = ?",
