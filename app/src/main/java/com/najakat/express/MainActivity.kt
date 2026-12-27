@@ -246,6 +246,11 @@ class MainActivity : Activity() {
                     "आपके Seller खाते से बुक किए गए पार्सल और उनकी मौजूदा स्थिति यहाँ दिखाई जाएगी।"
                 ),
                 MenuItem(
+                    "Online Order Management",
+                    "ऑनलाइन ऑर्डर स्वीकार करें और पैकिंग स्थिति बदलें।",
+                    "Customer के catalog orders को स्वीकार, पैकिंग और pickup के लिए तैयार करें।"
+                ),
+                MenuItem(
                     "Parcel Tracking",
                     "NRK Tracking ID से स्थिति देखें।",
                     "हर पार्सल की स्थिति Tracking ID से देखी जा सकेगी।"
@@ -748,6 +753,10 @@ class MainActivity : Activity() {
         }
         if (BuildConfig.APP_ROLE == "seller" && item.title == "My Parcel Bookings") {
             showSellerParcelsScreen()
+            return
+        }
+        if (BuildConfig.APP_ROLE == "seller" && item.title == "Online Order Management") {
+            showSellerCatalogOrdersScreen()
             return
         }
         if (BuildConfig.APP_ROLE == "seller" && item.title == "Payments") {
@@ -2690,6 +2699,171 @@ class MainActivity : Activity() {
         if (accessToken.isNullOrBlank()) status.text = "पहले Owner-approved Seller लॉगिन करें।" else loadBookings()
     }
 
+
+    private fun showSellerCatalogOrdersScreen() {
+        if (BuildConfig.APP_ROLE != "seller") { showHome(); return }
+        val scroll = ScrollView(this).apply { setBackgroundColor(backgroundColor); isFillViewport = true }
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(22), dp(20), dp(30))
+        }
+        scroll.addView(page)
+        addHeader(page, "Online Order Management")
+        addContextualHelp(page, "Seller ऑनलाइन ऑर्डर", "नया ऑर्डर पहले स्वीकार करें या कारण लिखकर रद्द करें। स्वीकार किए गए ऑर्डर की पैकिंग शुरू करें। पैकिंग और सामान जाँच पूरी होने पर ही Ready for Pickup दबाएँ। Pickup पता Owner से मंजूर होना जरूरी है।")
+        page.addView(makeText(
+            "यह स्क्रीन केवल Catalog के ऑनलाइन ऑर्डर दिखाती है। Parcel booking, payment, stock या payout यहाँ से नहीं बदलते। हर कार्रवाई सर्वर पर जाँची और दर्ज की जाती है।",
+            14, muted, false
+        ).apply { setPadding(0, dp(8), 0, dp(10)) })
+        val status = makeText("ऑर्डर लोड हो रहे हैं...", 14, muted, false)
+        page.addView(status)
+        val records = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        page.addView(records, itemParams())
+        val refresh = Button(this).apply {
+            text = "ऑर्डर Refresh करें"
+            isAllCaps = false
+        }
+        page.addView(refresh, itemParams())
+        page.addView(Button(this).apply {
+            text = "मुख्य पेज पर वापस जाएँ"
+            isAllCaps = false
+            setOnClickListener { showHome() }
+        }, itemParams())
+        setContentView(scroll)
+
+        val token = accessToken
+        if (token.isNullOrBlank() || !ApiClient.isConfigured()) {
+            status.text = "Seller लॉगिन और HTTPS Backend जरूरी है।"
+            return
+        }
+
+        fun loadOrders() {
+            records.removeAllViews()
+            status.text = "ऑर्डर लोड हो रहे हैं..."
+            ApiClient.request("seller/orders?limit=50&offset=0", accessToken = token) { result ->
+                result.fold(
+                    onSuccess = { response ->
+                        records.removeAllViews()
+                        val orders = response.optJSONArray("orders")
+                        val total = response.optJSONObject("pagination")?.optInt("total", orders?.length() ?: 0)
+                            ?: (orders?.length() ?: 0)
+                        status.text = "कुल ऑनलाइन Seller ऑर्डर: $total"
+                        if (orders == null || orders.length() == 0) {
+                            status.text = "अभी आपके खाते में कोई Catalog ऑर्डर नहीं है।"
+                            return@fold
+                        }
+                        for (i in 0 until orders.length()) {
+                            val order = orders.optJSONObject(i) ?: continue
+                            val orderId = order.optInt("id")
+                            val orderNumber = order.optString("orderNumber", "ऑर्डर #$orderId")
+                            val state = order.optString("fulfilmentStatus", "UNKNOWN")
+                            val customer = order.optJSONObject("customer")
+                            val items = order.optJSONArray("items")
+                            val itemLines = buildString {
+                                if (items != null) for (j in 0 until items.length()) {
+                                    val item = items.optJSONObject(j) ?: continue
+                                    append("• ")
+                                    append(item.optString("productName", item.optString("name", "सामान")))
+                                    append(" × ")
+                                    append(item.optInt("quantity", 1))
+                                    append("\n")
+                                }
+                            }.ifBlank { "आइटम विवरण उपलब्ध नहीं" }
+                            val card = LinearLayout(this@MainActivity).apply {
+                                orientation = LinearLayout.VERTICAL
+                                setPadding(dp(14), dp(14), dp(14), dp(14))
+                                background = rounded(white, 12)
+                                elevation = dp(1).toFloat()
+                            }
+                            card.addView(makeText(orderNumber, 16, navy, true))
+                            card.addView(makeText(
+                                "स्थिति: $state\nग्राहक: ${customer?.optString("name").orEmpty()}\nमोबाइल: ${customer?.optString("phone").orEmpty()}\nपता: ${customer?.optString("address").orEmpty()}, ${customer?.optString("locality").orEmpty()} - ${customer?.optString("pincode").orEmpty()}\nभुगतान: ${order.optString("paymentMethod")} / ${order.optString("paymentStatus")}\nसामान:\n$itemLines",
+                                14, muted, false
+                            ).apply { setPadding(0, dp(8), 0, dp(8)) })
+
+                            fun addTransitionButton(label: String, nextState: String, expectedState: String) {
+                                var pendingKey: String? = null
+                                card.addView(Button(this@MainActivity).apply {
+                                    text = label
+                                    isAllCaps = false
+                                    setOnClickListener {
+                                        val noteInput = EditText(this@MainActivity).apply {
+                                            hint = "कार्रवाई का कारण (कम से कम 5 अक्षर)"
+                                            minLines = 2
+                                            setPadding(dp(12), dp(8), dp(12), dp(8))
+                                        }
+                                        val dialog = AlertDialog.Builder(this@MainActivity)
+                                            .setTitle(label)
+                                            .setMessage("सही ऑर्डर और सामान जाँचकर ही आगे बढ़ें।")
+                                            .setView(noteInput)
+                                            .setNegativeButton("वापस", null)
+                                            .setPositiveButton("पुष्टि करें", null)
+                                            .create()
+                                        dialog.setOnShowListener {
+                                            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                                                val note = noteInput.text.toString().trim()
+                                                if (note.length < 5) {
+                                                    noteInput.error = "कम से कम 5 अक्षर लिखें"
+                                                    return@setOnClickListener
+                                                }
+                                                if (pendingKey == null) pendingKey = java.util.UUID.randomUUID().toString()
+                                                isEnabled = false
+                                                status.text = "ऑर्डर की स्थिति सुरक्षित की जा रही है..."
+                                                val body = JSONObject()
+                                                    .put("expectedStatus", expectedState)
+                                                    .put("status", nextState)
+                                                    .put("note", note)
+                                                ApiClient.request(
+                                                    "seller/orders/$orderId/fulfilment",
+                                                    method = "PATCH",
+                                                    accessToken = token,
+                                                    body = body,
+                                                    headers = mapOf("Idempotency-Key" to pendingKey!!)
+                                                ) { updateResult ->
+                                                    updateResult.fold(
+                                                        onSuccess = { updated ->
+                                                            pendingKey = null
+                                                            status.text = updated.optString("message", "ऑर्डर अपडेट हो गया।")
+                                                            dialog.dismiss()
+                                                            loadOrders()
+                                                        },
+                                                        onFailure = { error ->
+                                                            isEnabled = true
+                                                            status.text = error.message ?: "ऑर्डर अपडेट नहीं हुआ। दोबारा कोशिश करें।"
+                                                        }
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        dialog.show()
+                                    }
+                                }, itemParams())
+                            }
+
+                            when (state) {
+                                "AWAITING_CONFIRMATION" -> {
+                                    addTransitionButton("ऑर्डर स्वीकार करें", "ACCEPTED", state)
+                                    addTransitionButton("ऑर्डर रद्द करें", "CANCELLED", state)
+                                }
+                                "ACCEPTED" -> addTransitionButton("पैकिंग शुरू करें", "PACKING", state)
+                                "PACKING" -> addTransitionButton("Pickup के लिए तैयार", "READY_FOR_PICKUP", state)
+                                "READY_FOR_PICKUP" -> card.addView(makeText(
+                                    "ऑर्डर Seller की तरफ से तैयार है। आगे Pickup/Hub प्रक्रिया का इंतजार करें।",
+                                    13, muted, false
+                                ))
+                                "CANCELLED" -> card.addView(makeText("यह ऑर्डर रद्द है।", 13, muted, false))
+                            }
+                            records.addView(card, itemParams())
+                        }
+                    },
+                    onFailure = { error ->
+                        status.text = error.message ?: "ऑर्डर लोड नहीं हो सके।"
+                    }
+                )
+            }
+        }
+        refresh.setOnClickListener { loadOrders() }
+        loadOrders()
+    }
 
     private fun showSellerPaymentsScreen() {
         val scroll = ScrollView(this).apply {
