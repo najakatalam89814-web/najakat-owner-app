@@ -639,6 +639,151 @@ export function initializeDatabase() {
     }).immediate();
   }
 
+
+  // Version 4 records inventory reservations and append-only stock movements.
+  // This is schema-only: no stock is changed until an atomic checkout service exists.
+  const inventoryMigrationVersion = 4;
+  const inventoryMigrationApplied = db.prepare(
+    "SELECT 1 FROM schema_migrations WHERE version = ?",
+  ).get(inventoryMigrationVersion);
+
+  if (!inventoryMigrationApplied) {
+    db.transaction(() => {
+      db.exec(`
+        CREATE TABLE catalog_inventory_reservations (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          catalog_order_id INTEGER NOT NULL REFERENCES catalog_orders(id) ON DELETE RESTRICT,
+          order_item_id INTEGER NOT NULL UNIQUE REFERENCES catalog_order_items(id) ON DELETE RESTRICT,
+          product_id INTEGER NOT NULL REFERENCES catalog_products(id) ON DELETE RESTRICT,
+          seller_id INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+          quantity INTEGER NOT NULL CHECK (quantity BETWEEN 1 AND 99),
+          status TEXT NOT NULL DEFAULT 'HELD'
+            CHECK (status IN ('HELD', 'RELEASED', 'CONSUMED')),
+          reserved_at TEXT NOT NULL DEFAULT (datetime('now')),
+          released_at TEXT,
+          consumed_at TEXT,
+          CHECK (
+            (status = 'HELD' AND released_at IS NULL AND consumed_at IS NULL)
+            OR (status = 'RELEASED' AND released_at IS NOT NULL AND consumed_at IS NULL)
+            OR (status = 'CONSUMED' AND released_at IS NULL AND consumed_at IS NOT NULL)
+          )
+        );
+
+        CREATE INDEX idx_catalog_inventory_reservations_order
+          ON catalog_inventory_reservations(catalog_order_id, status);
+        CREATE INDEX idx_catalog_inventory_reservations_product
+          ON catalog_inventory_reservations(product_id, status);
+
+        CREATE TABLE catalog_inventory_movements (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          product_id INTEGER NOT NULL REFERENCES catalog_products(id) ON DELETE RESTRICT,
+          seller_id INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+          catalog_order_id INTEGER REFERENCES catalog_orders(id) ON DELETE RESTRICT,
+          order_item_id INTEGER REFERENCES catalog_order_items(id) ON DELETE RESTRICT,
+          reservation_id INTEGER REFERENCES catalog_inventory_reservations(id) ON DELETE RESTRICT,
+          movement_type TEXT NOT NULL
+            CHECK (movement_type IN ('RESERVED', 'RELEASED', 'RESTOCKED', 'ADJUSTED')),
+          quantity_delta INTEGER NOT NULL CHECK (quantity_delta <> 0),
+          idempotency_key TEXT NOT NULL UNIQUE,
+          actor_user_id INTEGER REFERENCES users(id) ON DELETE RESTRICT,
+          reason TEXT NOT NULL CHECK (length(reason) BETWEEN 3 AND 300),
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          CHECK (
+            (movement_type = 'RESERVED' AND quantity_delta < 0
+              AND catalog_order_id IS NOT NULL AND order_item_id IS NOT NULL
+              AND reservation_id IS NOT NULL)
+            OR (movement_type = 'RELEASED' AND quantity_delta > 0
+              AND catalog_order_id IS NOT NULL AND order_item_id IS NOT NULL
+              AND reservation_id IS NOT NULL)
+            OR (movement_type = 'RESTOCKED' AND quantity_delta > 0)
+            OR (movement_type = 'ADJUSTED')
+          )
+        );
+
+        CREATE INDEX idx_catalog_inventory_movements_product
+          ON catalog_inventory_movements(product_id, created_at DESC, id DESC);
+        CREATE INDEX idx_catalog_inventory_movements_order
+          ON catalog_inventory_movements(catalog_order_id, id);
+
+        CREATE TRIGGER catalog_inventory_reservation_owner_guard
+        BEFORE INSERT ON catalog_inventory_reservations
+        WHEN NOT EXISTS (
+          SELECT 1
+          FROM catalog_order_items oi
+          JOIN seller_fulfilment_orders so
+            ON so.id = oi.seller_order_id AND so.catalog_order_id = oi.catalog_order_id
+          WHERE oi.id = NEW.order_item_id
+            AND oi.catalog_order_id = NEW.catalog_order_id
+            AND oi.product_id = NEW.product_id
+            AND oi.seller_id = NEW.seller_id
+            AND so.seller_id = NEW.seller_id
+            AND oi.quantity = NEW.quantity
+        )
+        BEGIN
+          SELECT RAISE(ABORT, 'Inventory reservation does not match its order item');
+        END;
+
+        CREATE TRIGGER catalog_inventory_reservation_transition_guard
+        BEFORE UPDATE OF status, released_at, consumed_at ON catalog_inventory_reservations
+        WHEN NOT (
+          OLD.status = 'HELD' AND (
+            (NEW.status = 'RELEASED' AND NEW.released_at IS NOT NULL AND NEW.consumed_at IS NULL)
+            OR (NEW.status = 'CONSUMED' AND NEW.released_at IS NULL AND NEW.consumed_at IS NOT NULL)
+          )
+        )
+        BEGIN
+          SELECT RAISE(ABORT, 'Invalid inventory reservation state transition');
+        END;
+
+        CREATE TRIGGER catalog_inventory_reservation_identity_no_update
+        BEFORE UPDATE OF catalog_order_id, order_item_id, product_id, seller_id,
+          quantity, reserved_at ON catalog_inventory_reservations
+        BEGIN
+          SELECT RAISE(ABORT, 'Inventory reservation identity is immutable');
+        END;
+
+        CREATE TRIGGER catalog_inventory_reservation_no_delete
+        BEFORE DELETE ON catalog_inventory_reservations
+        BEGIN
+          SELECT RAISE(ABORT, 'Inventory reservations cannot be deleted');
+        END;
+
+        CREATE TRIGGER catalog_inventory_movement_owner_guard
+        BEFORE INSERT ON catalog_inventory_movements
+        WHEN NOT EXISTS (
+          SELECT 1 FROM catalog_products
+          WHERE id = NEW.product_id AND seller_id = NEW.seller_id
+        )
+        OR (NEW.reservation_id IS NOT NULL AND NOT EXISTS (
+          SELECT 1 FROM catalog_inventory_reservations r
+          WHERE r.id = NEW.reservation_id
+            AND r.product_id = NEW.product_id
+            AND r.seller_id = NEW.seller_id
+            AND r.catalog_order_id = NEW.catalog_order_id
+            AND r.order_item_id = NEW.order_item_id
+        ))
+        BEGIN
+          SELECT RAISE(ABORT, 'Inventory movement ownership mismatch');
+        END;
+
+        CREATE TRIGGER catalog_inventory_movement_no_update
+        BEFORE UPDATE ON catalog_inventory_movements
+        BEGIN
+          SELECT RAISE(ABORT, 'Inventory movements are append-only');
+        END;
+
+        CREATE TRIGGER catalog_inventory_movement_no_delete
+        BEFORE DELETE ON catalog_inventory_movements
+        BEGIN
+          SELECT RAISE(ABORT, 'Inventory movements cannot be deleted');
+        END;
+
+        INSERT INTO schema_migrations (version, name)
+        VALUES (4, 'catalog_inventory_reservation_and_movement_foundation');
+      `);
+    }).immediate();
+  }
+
   return db;
 }
 
