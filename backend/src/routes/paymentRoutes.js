@@ -184,11 +184,20 @@ router.post(
 
     try {
       const createRequest = db.transaction(() => {
+        // Re-read payment state inside the write transaction. The earlier
+        // authorization lookup is not sufficient if payment status changes
+        // before this refund request is persisted.
+        const currentPayment = db.prepare(
+          "SELECT id, amount_paise, status FROM payments WHERE id = ? AND parcel_id = ?",
+        ).get(payment.id, parcel.id);
+        if (!currentPayment || !["PAID", "PARTIALLY_REFUNDED"].includes(currentPayment.status)) {
+          return { paymentUnavailable: true };
+        }
         const reserved = db.prepare(
           `SELECT COALESCE(SUM(amount_paise), 0) AS amount FROM payment_refunds
            WHERE payment_id = ? AND status IN ('REQUESTED', 'APPROVED', 'PROCESSING', 'SUCCEEDED')`,
-        ).get(payment.id).amount;
-        const remaining = payment.amount_paise - reserved;
+        ).get(currentPayment.id).amount;
+        const remaining = currentPayment.amount_paise - reserved;
         if (body.data.amountPaise > remaining) {
           return { conflict: true, remaining };
         }
@@ -218,6 +227,12 @@ router.post(
       });
 
       const outcome = createRequest();
+      if (outcome.paymentUnavailable) {
+        return res.status(HTTP_STATUS.CONFLICT).json({
+          success: false,
+          message: "Payment is no longer eligible for a refund request.",
+        });
+      }
       if (outcome.conflict) {
         return res.status(HTTP_STATUS.CONFLICT).json({
           success: false,
