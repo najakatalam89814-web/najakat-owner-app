@@ -128,6 +128,32 @@ test("a parcel recorded as damaged at receipt cannot be dispatched by changing t
   assert.equal(db.prepare("SELECT COUNT(*) AS count FROM hub_scans WHERE parcel_id = ?").get(damagedParcelId).count, 1);
 });
 
+test("a repack-required parcel stays on hold even when dispatch is requested as good", async () => {
+  const trackingId = "NRK-2026-000098";
+  const parcelIdForHold = Number(db.prepare(`
+    INSERT INTO parcels (
+      tracking_id, customer_id, delivery_partner_id, sender_name, sender_phone,
+      pickup_address, receiver_name, receiver_phone, delivery_address,
+      item_category, item_description, weight_kg, quoted_amount_paise,
+      final_amount_paise, payment_method, payment_status, status
+    ) VALUES (
+      ?, ?, ?, 'Sender', '9111111198', 'Kasba, Purnia',
+      'Receiver', '9222222298', 'Amour, Purnia', 'STATIONERY',
+      'Repack required test parcel', 2.0, 5000, 5000, 'CASH', 'PAID', 'PICKED_UP'
+    )
+  `).run(trackingId, customerId, assignedDeliveryId).lastInsertRowid);
+
+  const received = await scan(assignedDeliveryId, "HUB_RECEIVED", "REPACK_REQUIRED", "DELIVERY", trackingId);
+  assert.equal(received.status, 200);
+
+  const dispatch = await scan(assignedDeliveryId, "HUB_DISPATCHED", "GOOD", "DELIVERY", trackingId);
+  assert.equal(dispatch.status, 409);
+  assert.equal(db.prepare("SELECT status FROM parcels WHERE id = ?").get(parcelIdForHold).status, "HUB_RECEIVED");
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM hub_scans WHERE parcel_id = ?").get(parcelIdForHold).count, 1);
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM parcel_events WHERE parcel_id = ? AND event_type = 'OUT_FOR_DELIVERY'").get(parcelIdForHold).count, 0);
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM audit_logs WHERE entity_type = 'PARCEL' AND entity_id = ? AND action = 'HUB_DISPATCHED'").get(String(parcelIdForHold)).count, 0);
+});
+
 test("Owner can record hub receipt and dispatch with audit history", async () => {
   const received = await scan(ownerId, "HUB_RECEIVED", "GOOD", "OWNER", "NRK-2026-000093");
   assert.equal(received.status, 200);
