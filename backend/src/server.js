@@ -128,6 +128,13 @@ app.use((error, _req, res, _next) => {
     });
   }
 
+  if (error.type === "entity.too.large" || error.status === HTTP_STATUS.PAYLOAD_TOO_LARGE) {
+    return res.status(HTTP_STATUS.PAYLOAD_TOO_LARGE).json({
+      success: false,
+      message: "Request body is too large. Please reduce the submitted data.",
+    });
+  }
+
   // Do not expose stack traces, SQL details, or internal errors to API clients.
   if (NODE_ENV !== "test") {
     console.error("[API_ERROR]", error.message);
