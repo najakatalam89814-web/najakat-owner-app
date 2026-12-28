@@ -162,3 +162,16 @@ Allowed transitions are only:
 Each action requires a note, checks Seller ownership and expected current status inside an immediate SQLite transaction, and writes an immutable idempotent event plus an Owner-auditable log. Replaying the same key and same action returns the recorded result; reusing the key for a different action or sending a stale status returns a conflict. A Seller cannot mark an order ready unless the current pickup location is Owner-approved and its locality is active and the order has item lines.
 
 This limited workflow does **not** create a parcel or tracking ID, assign a Delivery Partner, decrement/release stock, collect or verify payment, or settle Seller payouts. `READY_FOR_PICKUP` is only a Seller preparation state; the parcel booking workflow remains authoritative. The Customer Place Order action must remain disabled until shipping quote, atomic stock handling, cancellation/restock, parcel creation and payment reconciliation are implemented and tested.
+
+
+### Manual SQLite backup (new)
+
+The backend includes an online SQLite backup command. Run it from the `backend` directory on the server, with `DATABASE_PATH` pointing to the live database and `BACKUP_PATH` set to a **new absolute path** on storage with enough free space:
+
+```sh
+BACKUP_PATH=/secure-backups/najakat-express-$(date -u +%Y%m%dT%H%M%SZ).sqlite npm run db:backup
+```
+
+The command uses SQLite's online backup API (so it can safely snapshot a live database), refuses relative paths, refuses to overwrite an existing file or the live database, and restricts the resulting file to owner read/write permissions where supported. Keep backups outside the application database directory when possible.
+
+This is a manual local backup tool, **not** an automatic schedule, off-site copy, or encryption system. Before live operations, configure encrypted off-site backups with the hosting provider or a trusted backup service, restrict access, set a retention policy, and rehearse restoring a copy into a separate test database. Never copy a production backup into the free test service or commit it to GitHub.
