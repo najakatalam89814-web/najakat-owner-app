@@ -1,9 +1,10 @@
-import { closeSync, existsSync, mkdirSync, openSync, unlinkSync } from "node:fs";
+import Database from "better-sqlite3";
+import { closeSync, mkdirSync, openSync, unlinkSync } from "node:fs";
 import { dirname, isAbsolute, resolve } from "node:path";
 
 /**
- * Create a consistent SQLite backup using better-sqlite3's online backup API.
- * The caller owns the database connection and must close it when appropriate.
+ * Create and verify a consistent SQLite backup using better-sqlite3's online
+ * backup API. The caller owns the source database connection.
  */
 export async function createDatabaseBackup(database, destinationPath) {
   if (!database || typeof database.backup !== "function" || typeof database.name !== "string") {
@@ -21,9 +22,8 @@ export async function createDatabaseBackup(database, destinationPath) {
 
   mkdirSync(dirname(destination), { recursive: true });
 
-  // Reserve the destination atomically so concurrent runs cannot overwrite
-  // each other's backups. Create it with private permissions before SQLite
-  // writes any database pages to it.
+  // Reserve the path atomically. This prevents concurrent jobs from selecting
+  // the same name and ensures the file is private before SQLite writes to it.
   let descriptor;
   try {
     descriptor = openSync(destination, "wx", 0o600);
@@ -33,14 +33,28 @@ export async function createDatabaseBackup(database, destinationPath) {
     }
     throw error;
   }
-
   closeSync(descriptor);
+
   try {
     await database.backup(destination);
+
+    // A completed backup call alone is not enough: reopen the result read-only
+    // and ask SQLite to validate its page and index integrity before reporting
+    // success to the operator.
+    const verification = new Database(destination, { readonly: true, fileMustExist: true });
+    try {
+      const result = verification.pragma("integrity_check", { simple: true });
+      if (result !== "ok") {
+        throw new Error("SQLite backup integrity check failed.");
+      }
+    } finally {
+      verification.close();
+    }
+
     return destination;
   } catch (error) {
-    // Remove only the file this invocation reserved; never touch a pre-existing
-    // destination. A failed backup must not leave a misleading partial snapshot.
+    // Remove only the path this invocation reserved; never overwrite or remove
+    // a backup that existed before this invocation.
     try {
       unlinkSync(destination);
     } catch {
