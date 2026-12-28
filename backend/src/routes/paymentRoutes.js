@@ -8,15 +8,17 @@ import { allowRoles, requireAuth } from "../middleware/auth.js";
 const router = Router();
 const trackingSchema = z.string().regex(/^NRK-\d{4}-\d{6}$/);
 
-const paymentView = (row) => ({
+const paymentView = (row, includeReconciliationDetails = true) => ({
   id: row.id,
   trackingId: row.tracking_id,
   amountPaise: row.amount_paise,
   method: row.method,
   status: row.status,
-  transactionReference: row.transaction_reference || null,
+  ...(includeReconciliationDetails ? {
+    transactionReference: row.transaction_reference || null,
+    receiptNumber: row.receipt_number || null,
+  } : {}),
   verifiedAt: row.verified_at || null,
-  receiptNumber: row.receipt_number || null,
   createdAt: row.created_at,
 });
 
@@ -78,7 +80,10 @@ router.get(
       paymentMethod: parcel.payment_method,
       paymentStatus: parcel.payment_status,
       amountPaise: parcel.final_amount_paise,
-      payments: payments.map((row) => paymentView({ ...row, tracking_id: parcel.tracking_id })),
+      payments: payments.map((row) => paymentView(
+        { ...row, tracking_id: parcel.tracking_id },
+        canViewPaymentDetails,
+      )),
       attempts: attempts.map((row) => ({
         id: row.id, amountPaise: row.amount_paise, method: row.method, provider: row.provider || null,
         status: row.status,
