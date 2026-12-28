@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Database from "better-sqlite3";
@@ -58,6 +58,19 @@ test("removes its reserved destination when the SQLite backup operation fails", 
 
   await assert.rejects(createDatabaseBackup(database, failedPath), /simulated SQLite backup failure/);
   assert.equal(existsSync(failedPath), false);
+});
+
+test("rejects and removes a backup file that fails SQLite integrity verification", async () => {
+  const invalidPath = join(directory, "invalid-backup.sqlite");
+  const database = {
+    name: join(directory, "source-for-invalid.sqlite"),
+    backup: async (destination) => {
+      writeFileSync(destination, "not a SQLite database");
+    },
+  };
+
+  await assert.rejects(createDatabaseBackup(database, invalidPath));
+  assert.equal(existsSync(invalidPath), false);
 });
 
 test.after(() => {
