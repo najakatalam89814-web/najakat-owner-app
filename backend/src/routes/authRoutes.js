@@ -9,6 +9,8 @@ import { requireAuth } from "../middleware/auth.js";
 import { hashPassword, verifyPassword } from "../services/passwordService.js";
 
 const router = Router();
+// Unknown or inactive accounts still pay one bcrypt comparison, reducing phone-number timing leaks.
+const dummyPasswordHash = hashPassword("NAJAKAT-EXPRESS-INVALID-LOGIN-DUMMY-ONLY");
 
 // Apply a stricter per-IP limit to password login attempts in addition to the API-wide limit.
 const loginRateLimit = rateLimit({
@@ -22,7 +24,7 @@ const loginRateLimit = rateLimit({
   },
 });
 
- // Share one registration bucket across customer, seller, and delivery sign-up endpoints.
+// Share one registration bucket across customer, seller, and delivery sign-up endpoints.
 const registrationRateLimit = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 10,
@@ -261,16 +263,13 @@ router.post("/login", loginRateLimit, async (req, res, next) => {
       "SELECT id, full_name, phone, password_hash, role, is_active FROM users WHERE phone = ?",
     ).get(phone);
 
-    // Use the same response for unknown phone numbers and wrong passwords.
-    if (!user || !user.password_hash || !user.is_active) {
-      return res.status(HTTP_STATUS.UNAUTHORIZED).json({
-        success: false,
-        message: "Mobile number or password is incorrect.",
-      });
-    }
-
-    const passwordMatches = await verifyPassword(password, user.password_hash);
-    if (!passwordMatches) {
+    // Always perform one bcrypt comparison, including for unknown, inactive, or legacy accounts.
+    // This keeps the response and the dominant password-check cost independent of account existence.
+    const candidateHash = user?.password_hash?.startsWith("$2")
+      ? user.password_hash
+      : await dummyPasswordHash;
+    const passwordMatches = await verifyPassword(password, candidateHash);
+    if (!user || !user.is_active || !passwordMatches) {
       return res.status(HTTP_STATUS.UNAUTHORIZED).json({
         success: false,
         message: "Mobile number or password is incorrect.",
