@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { z } from "zod";
+import rateLimit from "express-rate-limit";
 
 import { db } from "../config/database.js";
 import { HTTP_STATUS, USER_ROLES } from "../config/constants.js";
@@ -7,6 +8,20 @@ import { allowRoles, requireAuth } from "../middleware/auth.js";
 
 const router = Router();
 const trackingSchema = z.string().regex(/^NRK-\d{4}-\d{6}$/);
+
+// Refund requests are customer-initiated financial actions. Apply an account-based
+// limit after authentication so repeated requests cannot flood the Owner review queue.
+const refundRequestLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  keyGenerator: (req) => String(req.auth.userId),
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: "बहुत अधिक Refund अनुरोध हुए हैं। कृपया 15 मिनट बाद फिर प्रयास करें।",
+  },
+});
 
 const paymentView = (row, includeReconciliationDetails = true) => ({
   id: row.id,
@@ -171,6 +186,7 @@ router.post(
   "/parcel/:trackingId/refunds",
   requireAuth,
   allowRoles(USER_ROLES.CUSTOMER),
+  refundRequestLimiter,
   (req, res) => {
     const tracking = trackingSchema.safeParse(req.params.trackingId);
     const body = z.object({
