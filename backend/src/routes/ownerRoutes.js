@@ -968,8 +968,8 @@ router.patch(
       RUPAULI: "Rupauli",
       SRINAGAR: "Srinagar",
     };
+    const expectedServiceArea = pickupBlockNames[parcel.pickup_area];
     if (parcel.pickup_area) {
-      const expectedServiceArea = pickupBlockNames[parcel.pickup_area];
       const partnerArea = String(partner.service_area || "").trim().toLowerCase();
       const acceptedPartnerAreas = expectedServiceArea
         ? [expectedServiceArea.toLowerCase(), `${expectedServiceArea}, purnia`.toLowerCase()]
