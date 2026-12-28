@@ -426,3 +426,43 @@ test("Seller and Delivery Partner see payment status but not customer refund or 
     assert.equal(body.refunds.find((refund) => refund.id === refundId).reason, "Customer private refund explanation");
   }
 });
+
+
+test("customer refund requests are rate limited per authenticated account", async () => {
+  const limitedCustomerId = Number(db.prepare(
+    "INSERT INTO users (full_name, phone, role) VALUES ('Refund Limit Customer', '9210000099', 'CUSTOMER')",
+  ).run().lastInsertRowid);
+  const limitedParcelId = Number(db.prepare(`
+    INSERT INTO parcels (
+      tracking_id, customer_id, sender_name, sender_phone, pickup_address,
+      receiver_name, receiver_phone, delivery_address, item_category, item_description,
+      weight_kg, quoted_amount_paise, final_amount_paise, payment_method, status
+    ) VALUES (
+      'NRK-2026-009999', ?, 'Sender', '9210000011', 'Kasba',
+      'Receiver', '9210000012', 'Amour', 'STATIONERY', 'Books',
+      1.0, 10000, 10000, 'UPI', 'BOOKED'
+    )
+  `).run(limitedCustomerId).lastInsertRowid);
+
+  const responses = [];
+  for (let index = 0; index < 6; index += 1) {
+    const limitedPaymentId = Number(db.prepare(
+      "INSERT INTO payments (parcel_id, amount_paise, method, status, transaction_reference) VALUES (?, 10000, 'UPI', 'PAID', ?)",
+    ).run(limitedParcelId, `PAY-REFUND-LIMIT-${index}`).lastInsertRowid);
+    responses.push(await fetch(baseUrl + "/api/v1/payments/parcel/NRK-2026-009999/refunds", {
+      method: "POST",
+      headers: { ...auth(limitedCustomerId, "CUSTOMER"), "Content-Type": "application/json" },
+      body: JSON.stringify({
+        paymentId: limitedPaymentId,
+        amountPaise: 1000,
+        reason: "Customer refund request",
+      }),
+    }));
+  }
+
+  assert.deepEqual(responses.map((response) => response.status), [201, 201, 201, 201, 201, 429]);
+  assert.equal(
+    db.prepare("SELECT COUNT(*) AS count FROM payment_refunds WHERE requested_by = ?").get(limitedCustomerId).count,
+    5,
+  );
+});
