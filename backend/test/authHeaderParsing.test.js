@@ -74,6 +74,28 @@ test("non-string and malformed authorization headers are rejected", () => {
   }
 });
 
+test("deactivated accounts immediately lose access even with an unexpired token", () => {
+  db.prepare("UPDATE users SET is_active = 0 WHERE id = ?").run(userId);
+  try {
+    const result = invokeAuthorizationHeader(`Bearer ${token}`);
+    assert.equal(result.nextCalled, false);
+    assert.equal(result.response.statusCode, 401);
+  } finally {
+    db.prepare("UPDATE users SET is_active = 1 WHERE id = ?").run(userId);
+  }
+});
+
+test("changing an account role invalidates tokens carrying the previous role", () => {
+  db.prepare("UPDATE users SET role = 'CUSTOMER' WHERE id = ?").run(userId);
+  try {
+    const result = invokeAuthorizationHeader(`Bearer ${token}`);
+    assert.equal(result.nextCalled, false);
+    assert.equal(result.response.statusCode, 401);
+  } finally {
+    db.prepare("UPDATE users SET role = 'OWNER' WHERE id = ?").run(userId);
+  }
+});
+
 test.after(() => {
   closeDatabase();
   rmSync(testDirectory, { recursive: true, force: true });
