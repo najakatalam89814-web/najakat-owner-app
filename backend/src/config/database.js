@@ -6,10 +6,16 @@ import { dirname, isAbsolute, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const BACKEND_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-const configuredPath = process.env.DATABASE_PATH || "./data/najakat-express.sqlite";
-const databasePath = isAbsolute(configuredPath)
-  ? configuredPath
-  : resolve(BACKEND_ROOT, configuredPath);
+const configuredPath = process.env.DATABASE_PATH?.trim() || "";
+if (process.env.NODE_ENV === "production" && !configuredPath) {
+  throw new Error("DATABASE_PATH must point to persistent storage before production startup.");
+}
+if (process.env.NODE_ENV === "production" && !isAbsolute(configuredPath)) {
+  throw new Error("DATABASE_PATH must be an absolute path to persistent storage in production.");
+}
+const databasePath = isAbsolute(configuredPath || "./data/najakat-express.sqlite")
+  ? (configuredPath || "./data/najakat-express.sqlite")
+  : resolve(BACKEND_ROOT, configuredPath || "./data/najakat-express.sqlite");
 
 mkdirSync(dirname(databasePath), { recursive: true });
 
