@@ -1,4 +1,4 @@
-import { chmodSync, existsSync, mkdirSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, openSync, unlinkSync } from "node:fs";
 import { dirname, isAbsolute, resolve } from "node:path";
 
 /**
@@ -18,12 +18,34 @@ export async function createDatabaseBackup(database, destinationPath) {
   if (source && source === destination) {
     throw new Error("Backup destination must differ from the live database path.");
   }
-  if (existsSync(destination)) {
-    throw new Error("Backup destination already exists; choose a new backup filename.");
-  }
 
   mkdirSync(dirname(destination), { recursive: true });
-  await database.backup(destination);
-  chmodSync(destination, 0o600);
-  return destination;
+
+  // Reserve the destination atomically so concurrent runs cannot overwrite
+  // each other's backups. Create it with private permissions before SQLite
+  // writes any database pages to it.
+  let descriptor;
+  try {
+    descriptor = openSync(destination, "wx", 0o600);
+  } catch (error) {
+    if (error?.code === "EEXIST") {
+      throw new Error("Backup destination already exists; choose a new backup filename.");
+    }
+    throw error;
+  }
+
+  closeSync(descriptor);
+  try {
+    await database.backup(destination);
+    return destination;
+  } catch (error) {
+    // Remove only the file this invocation reserved; never touch a pre-existing
+    // destination. A failed backup must not leave a misleading partial snapshot.
+    try {
+      unlinkSync(destination);
+    } catch {
+      // Preserve the original backup error if cleanup itself fails.
+    }
+    throw error;
+  }
 }
