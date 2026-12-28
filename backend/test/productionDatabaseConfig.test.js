@@ -26,7 +26,7 @@ test("production startup refuses a missing DATABASE_PATH", () => {
   const result = importDatabaseWithProductionPath("");
 
   assert.notEqual(result.status, 0);
-  assert.match(result.stderr, /DATABASE_PATH must point to persistent storage/);
+  assert.match(result.stderr, /DATABASE_PATH must be configured/);
 });
 
 test("production startup refuses a relative DATABASE_PATH", () => {
