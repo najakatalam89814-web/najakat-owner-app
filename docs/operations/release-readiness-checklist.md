@@ -1,3 +1,12 @@
+## Latest verified four-app test build and SQLite backup integrity tests — 2026-12-28 (Build #1629)
+
+- GitHub Actions PR validation run [52314905855](https://github.com/najakatalam89814-web/najakat-owner-app/actions/runs/52314905855) completed successfully for PR #14 head `5ab830b6cd0c4a2377e0e7e951f6d4f4bb2e8b69`.
+- Both jobs passed: backend syntax checks, complete backend tests, production-container build, and Android builds for Owner, Customer, Seller, and Delivery Debug/Test APKs.
+- The backend test suite includes the manual SQLite online-backup utility: exclusive destination reservation (no overwrite), private file permissions, WAL-mode snapshot coverage, rejection of invalid/corrupt backup output, and cleanup after a failed backup.
+- Artifact `Najakat-Express-Test-APKs` (ID `18058297453`, 10,568,712 bytes; GitHub SHA-256 `2360d379180d0efc8eac8c024d17016523d0fe5eab07142445f45b749bbb6d43`) was created successfully. Artifact expires `2027-03-28T14:25:54Z`.
+- These are Debug/Test APKs, not production-signed releases. Artifact upload and manifest generation passed; a downloaded ZIP and each extracted APK checksum have not been independently inspected in this turn.
+- PR #14 remains Draft, open, and unmerged. This CI result does not prove physical-device acceptance, production persistence, automated encrypted off-site backups, or a successful restore drill. No production deployment, paid provider activation, live payment collection, or Play Store publication occurred.
+
 ## Verified four-app test build #1574 and payout allocation hardening — 2026-12-28
 
 - GitHub Actions run [52165817657](https://github.com/najakatalam89814-web/najakat-owner-app/actions/runs/52165817657) completed successfully on branch commit `d63710d45fbfebb50a92cff658369a281a726f87`. Both backend-test and Android build jobs passed, including backend syntax/tests, production-container build, all four Android Debug/Test APK builds, manifest/checksum generation, and artifact upload.
