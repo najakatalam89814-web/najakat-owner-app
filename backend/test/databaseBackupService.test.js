@@ -12,6 +12,7 @@ test("creates a readable SQLite backup with owner-only file permissions", async 
   const sourcePath = join(directory, "source.sqlite");
   const backupPath = join(directory, "backups", "snapshot.sqlite");
   const source = new Database(sourcePath);
+  source.pragma("journal_mode = WAL");
   source.exec("CREATE TABLE parcels (id INTEGER PRIMARY KEY, tracking_id TEXT NOT NULL);");
   source.prepare("INSERT INTO parcels (tracking_id) VALUES (?)").run("NRK-2026-000001");
 
