@@ -27,6 +27,20 @@ test("oversized JSON request receives a safe 413 response", async () => {
   });
 });
 
+test("oversized URL-encoded request receives a safe 413 response", async () => {
+  const response = await fetch(`${baseUrl}/api/v1/not-a-real-route`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: `payload=${"x".repeat(22 * 1024)}`,
+  });
+
+  assert.equal(response.status, 413);
+  assert.deepEqual(await response.json(), {
+    success: false,
+    message: "Request body is too large. Please reduce the submitted data.",
+  });
+});
+
 test("malformed JSON continues to receive a 400 response", async () => {
   const response = await fetch(`${baseUrl}/api/v1/not-a-real-route`, {
     method: "POST",
