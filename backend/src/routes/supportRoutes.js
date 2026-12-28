@@ -54,7 +54,7 @@ const selectCases = `
   LEFT JOIN parcels p ON p.id = c.parcel_id
 `;
 
-router.post("/", requireAuth, (req, res) => {
+router.post("/", requireAuth, allowRoles(USER_ROLES.CUSTOMER, USER_ROLES.SELLER, USER_ROLES.DELIVERY), (req, res) => {
   const parsed = createCaseSchema.safeParse(req.body);
   if (!parsed.success) {
     return res.status(HTTP_STATUS.BAD_REQUEST).json({
