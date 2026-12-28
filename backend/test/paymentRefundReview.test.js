@@ -318,7 +318,10 @@ test("Owner cannot approve a refund after its payment is no longer paid", async 
 
 
 test("refund decision rolls back if its audit record cannot be written", async () => {
-  const id = createRefund(1800, "Audit rollback regression");
+  const isolatedPaymentId = Number(db.prepare(
+    "INSERT INTO payments (parcel_id, amount_paise, method, status, transaction_reference) VALUES (?, 10000, 'UPI', 'PAID', 'PAY-REFUND-AUDIT-ROLLBACK')",
+  ).run(parcelId).lastInsertRowid);
+  const id = createRefund(1800, "Audit rollback regression", isolatedPaymentId);
   db.exec(`
     CREATE TRIGGER fail_refund_review_audit
     BEFORE INSERT ON audit_logs
