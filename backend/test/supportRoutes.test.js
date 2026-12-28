@@ -373,6 +373,21 @@ test("Owner can publish a customer-visible resolution message without exposing p
   assert.equal(invalid.status, 400);
 });
 
+test("Owner cannot open a customer support case", async () => {
+  const response = await fetch(`${baseUrl}/api/v1/support`, {
+    method: "POST",
+    headers: { ...auth(ownerId, "OWNER"), "Content-Type": "application/json" },
+    body: JSON.stringify({
+      category: "OTHER",
+      title: "Owner support request",
+      description: "Owner accounts should manage the support queue, not open customer cases.",
+    }),
+  });
+  assert.equal(response.status, 403);
+  const body = await response.json();
+  assert.equal(body.success, false);
+});
+
 test.after(async () => {
   await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   closeDatabase();
