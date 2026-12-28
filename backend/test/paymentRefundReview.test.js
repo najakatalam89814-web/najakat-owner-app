@@ -404,6 +404,8 @@ test("Seller and Delivery Partner see payment status but not customer refund or 
     assert.equal(response.status, 200);
     const body = await response.json();
     assert.equal(body.attempts[0].status, "FAILED");
+    assert.equal("transactionReference" in body.payments[0], false);
+    assert.equal("receiptNumber" in body.payments[0], false);
     assert.equal("failureCode" in body.attempts[0], false);
     assert.equal("failureMessage" in body.attempts[0], false);
     const visibleRefund = body.refunds.find((refund) => refund.id === refundId);
@@ -420,6 +422,7 @@ test("Seller and Delivery Partner see payment status but not customer refund or 
     assert.equal(response.status, 200);
     const body = await response.json();
     assert.equal(body.attempts[0].failureMessage, "Sensitive provider diagnostic detail");
+    assert.equal(body.payments[0].transactionReference, "PAY-REFUND-881");
     assert.equal(body.refunds.find((refund) => refund.id === refundId).reason, "Customer private refund explanation");
   }
 });
