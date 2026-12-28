@@ -135,9 +135,9 @@ app.use((error, _req, res, _next) => {
     });
   }
 
-  // Do not expose stack traces, SQL details, or internal errors to API clients.
+  // Log only stable error metadata; raw messages can contain SQL, paths, or user data.
   if (NODE_ENV !== "test") {
-    console.error("[API_ERROR]", error.message);
+    console.error("[API_ERROR]", error.name || "Error", error.type || "unknown");
   }
 
   return res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({
