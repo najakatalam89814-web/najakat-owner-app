@@ -51,6 +51,10 @@ router.get(
     if (!parcel) {
       return res.status(HTTP_STATUS.NOT_FOUND).json({ success: false, message: "Parcel not found." });
     }
+    // Owner and the paying Customer may inspect reconciliation details. Seller and
+    // Delivery Partner need only operational payment status, not customer refund
+    // reasons, provider failure diagnostics, or transaction references.
+    const canViewPaymentDetails = [USER_ROLES.OWNER, USER_ROLES.CUSTOMER].includes(req.auth.role);
     const payments = db.prepare(
       `SELECT py.id, py.amount_paise, py.method, py.status, py.transaction_reference,
         py.verified_at, py.created_at, pr.receipt_number
@@ -77,13 +81,20 @@ router.get(
       payments: payments.map((row) => paymentView({ ...row, tracking_id: parcel.tracking_id })),
       attempts: attempts.map((row) => ({
         id: row.id, amountPaise: row.amount_paise, method: row.method, provider: row.provider || null,
-        status: row.status, failureCode: row.failure_code || null,
-        failureMessage: row.failure_message || null, createdAt: row.created_at,
-        updatedAt: row.updated_at, completedAt: row.completed_at || null,
+        status: row.status,
+        ...(canViewPaymentDetails ? {
+          failureCode: row.failure_code || null,
+          failureMessage: row.failure_message || null,
+        } : {}),
+        createdAt: row.created_at, updatedAt: row.updated_at, completedAt: row.completed_at || null,
       })),
       refunds: refunds.map((row) => ({
-        id: row.id, amountPaise: row.amount_paise, reason: row.reason, status: row.status,
-        failureCode: row.failure_code || null, transactionReference: row.transaction_reference || null,
+        id: row.id, amountPaise: row.amount_paise, status: row.status,
+        ...(canViewPaymentDetails ? {
+          reason: row.reason,
+          failureCode: row.failure_code || null,
+          transactionReference: row.transaction_reference || null,
+        } : {}),
         createdAt: row.created_at, updatedAt: row.updated_at, completedAt: row.completed_at || null,
       })),
       message: parcel.payment_status === "PAID"
