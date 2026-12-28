@@ -315,3 +315,33 @@ test("Owner cannot approve a refund after its payment is no longer paid", async 
   assert.equal(db.prepare("SELECT status FROM payment_refunds WHERE id = ?").get(id).status, "REQUESTED");
   db.prepare("UPDATE payments SET status = 'PAID' WHERE id = ?").run(paymentId);
 });
+
+
+test("refund decision rolls back if its audit record cannot be written", async () => {
+  const id = createRefund(1800, "Audit rollback regression");
+  db.exec(`
+    CREATE TRIGGER fail_refund_review_audit
+    BEFORE INSERT ON audit_logs
+    WHEN NEW.entity_type = 'PAYMENT_REFUND'
+      AND NEW.entity_id = '${id}'
+      AND NEW.action = 'REFUND_APPROVED'
+    BEGIN
+      SELECT RAISE(ABORT, 'simulated refund audit failure');
+    END;
+  `);
+  try {
+    const response = await review(id, "APPROVE");
+    assert.equal(response.status, 500);
+    assert.equal(
+      db.prepare("SELECT status, reviewed_by, reviewed_at FROM payment_refunds WHERE id = ?").get(id).status,
+      "REQUESTED",
+    );
+    assert.equal(
+      db.prepare("SELECT COUNT(*) AS count FROM audit_logs WHERE entity_type = 'PAYMENT_REFUND' AND entity_id = ? AND action = 'REFUND_APPROVED'")
+        .get(String(id)).count,
+      0,
+    );
+  } finally {
+    db.exec("DROP TRIGGER IF EXISTS fail_refund_review_audit");
+  }
+});
