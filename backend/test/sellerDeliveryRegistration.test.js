@@ -15,7 +15,7 @@ const { hashPassword } = await import("../src/services/passwordService.js");
 const { default: app } = await import("../src/server.js");
 // Trust forwarded client IPs only in this isolated test server so rate-limit tests
 // can model separate clients without weakening production proxy settings.
-app.set("trust proxy", true);
+app.set("trust proxy", "loopback");
 initializeDatabase();
 
 const ownerPassword = await hashPassword("OwnerTestPassword123");
