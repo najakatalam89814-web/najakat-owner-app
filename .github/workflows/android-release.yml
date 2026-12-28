@@ -84,6 +84,33 @@ jobs:
         run: |
           yes | sdkmanager --licenses
           sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Verify production API health before signing
+        shell: bash
+        env:
+          API_BASE_URL: ${{ vars.NAJAKAT_PRODUCTION_API_BASE_URL }}
+        run: |
+          set -euo pipefail
+          HEALTH_URL="${API_BASE_URL}/api/v1/health"
+          HEALTH_FILE="$RUNNER_TEMP/najakat-production-health.json"
+          # A cold or restarting host gets a short bounded retry window. Never
+          # sign a production app that points at an unavailable or wrong API.
+          for attempt in {1..12}; do
+            if curl --fail --silent --show-error --max-time 10 "$HEALTH_URL" -o "$HEALTH_FILE"; then
+              break
+            fi
+            if [[ "$attempt" -eq 12 ]]; then
+              echo "Production API health check failed; release signing is blocked."
+              exit 1
+            fi
+            sleep 5
+          done
+          node --input-type=module - "$HEALTH_FILE" <<'NODE'
+          import { readFileSync } from "node:fs";
+          const health = JSON.parse(readFileSync(process.argv[2], "utf8"));
+          if (health?.success !== true || health?.app !== "NAJAKAT EXPRESS") {
+            throw new Error("Production API health response did not identify the expected NAJAKAT EXPRESS service.");
+          }
+          NODE
       - name: Prepare protected upload keystore
         shell: bash
         env:
