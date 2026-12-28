@@ -47,6 +47,21 @@ const legacyPublicTrackingLimiter = rateLimit({
   },
 });
 
+// Token rotation invalidates the previous public link immediately. Limit it per
+// authenticated account so repeated taps or a compromised session cannot keep
+// replacing a customer's shared link. The account ID is available only after auth.
+const trackingTokenIssueLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  keyGenerator: (req) => String(req.auth.userId),
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: "बहुत अधिक Secure Tracking Token अनुरोध हुए हैं। कृपया 15 मिनट बाद फिर प्रयास करें।",
+  },
+});
+
 // OTP issuance can trigger a paid SMS when a provider is configured. Limit
 // requests per IP so repeated taps or a compromised Owner session cannot create
 // an uncontrolled burst of OTP messages.
@@ -280,6 +295,7 @@ router.post(
   "/:trackingId/tracking-token",
   requireAuth,
   allowRoles(USER_ROLES.OWNER, USER_ROLES.CUSTOMER, USER_ROLES.SELLER),
+  trackingTokenIssueLimiter,
   (req, res) => {
     const tracking = trackingSchema.safeParse(req.params.trackingId);
     if (!tracking.success) {
