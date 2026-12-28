@@ -8,10 +8,28 @@ const testDirectory = mkdtempSync(join(tmpdir(), "najakat-request-errors-"));
 process.env.NODE_ENV = "test";
 process.env.DATABASE_PATH = join(testDirectory, "request-errors.sqlite");
 
-const { default: app } = await import("../src/server.js");
+const { default: app, logApiError } = await import("../src/server.js");
 const server = app.listen(0);
 await new Promise((resolve) => server.once("listening", resolve));
 const baseUrl = `http://127.0.0.1:${server.address().port}`;
+
+test("API error logging never includes raw internal error messages", () => {
+  const originalError = console.error;
+  const loggedArguments = [];
+  console.error = (...args) => loggedArguments.push(args);
+
+  try {
+    const sensitiveMessage = "SQLITE_ERROR: private database path /srv/private/customer-record.sqlite";
+    logApiError(Object.assign(new Error(sensitiveMessage), { type: "database.failure" }), "production");
+
+    assert.equal(loggedArguments.length, 1);
+    assert.deepEqual(loggedArguments[0], ["[API_ERROR]", "Error", "database.failure"]);
+    assert.equal(JSON.stringify(loggedArguments).includes(sensitiveMessage), false);
+    assert.equal(JSON.stringify(loggedArguments).includes("/srv/private"), false);
+  } finally {
+    console.error = originalError;
+  }
+});
 
 test("oversized JSON request receives a safe 413 response", async () => {
   const response = await fetch(`${baseUrl}/api/v1/not-a-real-route`, {
