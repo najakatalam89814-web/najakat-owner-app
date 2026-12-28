@@ -8,10 +8,10 @@ import { fileURLToPath } from "node:url";
 const BACKEND_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const configuredPath = process.env.DATABASE_PATH?.trim() || "";
 if (process.env.NODE_ENV === "production" && !configuredPath) {
-  throw new Error("DATABASE_PATH must point to persistent storage before production startup.");
+  throw new Error("DATABASE_PATH must be configured before production startup.");
 }
 if (process.env.NODE_ENV === "production" && !isAbsolute(configuredPath)) {
-  throw new Error("DATABASE_PATH must be an absolute path to persistent storage in production.");
+  throw new Error("DATABASE_PATH must be an absolute path in production.");
 }
 const databasePath = isAbsolute(configuredPath || "./data/najakat-express.sqlite")
   ? (configuredPath || "./data/najakat-express.sqlite")
