@@ -1,6 +1,9 @@
 const MSG91_ENDPOINT = "https://control.msg91.com/api/v5/flow";
 
 function getMsg91Config() {
+  // Credentials alone must never enable paid messaging. Sending requires an
+  // explicit server-side opt-in after provider pricing and templates are approved.
+  if (process.env.SMS_SEND_ENABLED !== "true") return { enabled: false };
   const provider = (process.env.SMS_PROVIDER || "none").trim().toLowerCase();
   if (provider === "none") return { enabled: false };
   if (provider !== "msg91") throw new Error("Unsupported SMS_PROVIDER. Use none or msg91.");
