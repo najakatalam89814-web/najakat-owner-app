@@ -112,6 +112,13 @@ app.use((req, res) => {
   });
 });
 
+// Log only stable error metadata; raw messages can contain SQL, paths, or user data.
+export function logApiError(error, environment = NODE_ENV) {
+  if (environment !== "test") {
+    console.error("[API_ERROR]", error?.name || "Error", error?.type || "unknown");
+  }
+}
+
 // Keep the error handler after routes and the not-found handler.
 app.use((error, _req, res, _next) => {
   if (error.message === "Origin is not allowed by CORS.") {
@@ -135,10 +142,7 @@ app.use((error, _req, res, _next) => {
     });
   }
 
-  // Log only stable error metadata; raw messages can contain SQL, paths, or user data.
-  if (NODE_ENV !== "test") {
-    console.error("[API_ERROR]", error.name || "Error", error.type || "unknown");
-  }
+  logApiError(error);
 
   return res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({
     success: false,
