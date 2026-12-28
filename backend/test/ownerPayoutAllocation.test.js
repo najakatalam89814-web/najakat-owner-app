@@ -324,6 +324,37 @@ test("partner earnings endpoints validate filters and keep totals independent of
   assert.equal(unknownFilter.status, 400);
 });
 
+
+test("payout allocation rolls back every ledger entry when its audit record cannot be written", async () => {
+  const trackingId = "NRK-2026-000706";
+  createParcel({ trackingId });
+  db.exec(`
+    CREATE TRIGGER fail_payout_allocation_audit
+    BEFORE INSERT ON audit_logs
+    WHEN NEW.action = 'PARCEL_PAYOUT_ALLOCATION_CREATED'
+    BEGIN
+      SELECT RAISE(ABORT, 'forced payout allocation audit failure');
+    END;
+  `);
+  try {
+    const response = await allocate(trackingId, {
+      sellerEarningPaise: 2800,
+      deliveryEarningPaise: 1700,
+      note: "Atomic rollback regression",
+    });
+    assert.equal(response.status, 500);
+    const parcelId = db.prepare("SELECT id FROM parcels WHERE tracking_id = ?").get(trackingId).id;
+    const entries = db.prepare("SELECT id FROM payout_ledger WHERE parcel_id = ?").all(parcelId);
+    assert.equal(entries.length, 0);
+    const auditCount = db.prepare(
+      "SELECT COUNT(*) AS count FROM audit_logs WHERE action = 'PARCEL_PAYOUT_ALLOCATION_CREATED' AND entity_id = ?",
+    ).get(String(parcelId)).count;
+    assert.equal(auditCount, 0);
+  } finally {
+    db.exec("DROP TRIGGER IF EXISTS fail_payout_allocation_audit");
+  }
+});
+
 test.after(() => {
   server.close();
   closeDatabase();
