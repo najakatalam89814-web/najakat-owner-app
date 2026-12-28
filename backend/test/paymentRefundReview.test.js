@@ -345,3 +345,35 @@ test("refund decision rolls back if its audit record cannot be written", async (
     db.exec("DROP TRIGGER IF EXISTS fail_refund_review_audit");
   }
 });
+
+
+test("refund rejection also rolls back when its audit record cannot be written", async () => {
+  const id = createRefund(900, "Audit rollback on rejection");
+  db.exec(`
+    CREATE TRIGGER fail_refund_rejection_audit
+    BEFORE INSERT ON audit_logs
+    WHEN NEW.entity_type = 'PAYMENT_REFUND'
+      AND NEW.entity_id = '${id}'
+      AND NEW.action = 'REFUND_REJECTED'
+    BEGIN
+      SELECT RAISE(ABORT, 'simulated refund rejection audit failure');
+    END;
+  `);
+  try {
+    const response = await review(id, "REJECT", "Policy review failed");
+    assert.equal(response.status, 500);
+    const refund = db.prepare(
+      "SELECT status, reviewed_by, reviewed_at FROM payment_refunds WHERE id = ?",
+    ).get(id);
+    assert.equal(refund.status, "REQUESTED");
+    assert.equal(refund.reviewed_by, null);
+    assert.equal(refund.reviewed_at, null);
+    assert.equal(
+      db.prepare("SELECT COUNT(*) AS count FROM audit_logs WHERE entity_type = 'PAYMENT_REFUND' AND entity_id = ? AND action = 'REFUND_REJECTED'")
+        .get(String(id)).count,
+      0,
+    );
+  } finally {
+    db.exec("DROP TRIGGER IF EXISTS fail_refund_rejection_audit");
+  }
+});
