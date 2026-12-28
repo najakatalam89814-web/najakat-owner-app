@@ -23,6 +23,9 @@ const customerId = Number(db.prepare(
 const sellerId = Number(db.prepare(
   "INSERT INTO users (full_name, phone, role) VALUES ('Refund Seller', '9210000003', 'SELLER')",
 ).run().lastInsertRowid);
+const deliveryId = Number(db.prepare(
+  "INSERT INTO users (full_name, phone, role) VALUES ('Refund Delivery', '9210000004', 'DELIVERY')",
+).run().lastInsertRowid);
 
 const parcelId = Number(db.prepare(`
   INSERT INTO parcels (
@@ -35,6 +38,7 @@ const parcelId = Number(db.prepare(`
     1.0, 10000, 10000, 'UPI', 'BOOKED'
   )
 `).run(customerId, sellerId).lastInsertRowid);
+db.prepare("UPDATE parcels SET delivery_partner_id = ? WHERE id = ?").run(deliveryId, parcelId);
 const paymentId = Number(db.prepare(
   "INSERT INTO payments (parcel_id, amount_paise, method, status, transaction_reference) VALUES (?, 10000, 'UPI', 'PAID', 'PAY-REFUND-881')",
 ).run(parcelId).lastInsertRowid);
@@ -378,5 +382,44 @@ test("refund rejection also rolls back when its audit record cannot be written",
     );
   } finally {
     db.exec("DROP TRIGGER IF EXISTS fail_refund_rejection_audit");
+  }
+});
+
+
+test("Seller and Delivery Partner see payment status but not customer refund or provider diagnostics", async () => {
+  const attemptId = "PAY-ATTEMPT-PRIVACY-881";
+  db.prepare(`
+    INSERT INTO payment_attempts (
+      parcel_id, amount_paise, method, provider, status, failure_code,
+      failure_message, idempotency_key
+    ) VALUES (?, 10000, 'UPI', 'TEST_PROVIDER', 'FAILED', 'BANK_DECLINED',
+      'Sensitive provider diagnostic detail', ?)
+  `).run(parcelId, attemptId);
+  const refundId = createRefund(1200, "Customer private refund explanation");
+
+  for (const [userId, role] of [[sellerId, "SELLER"], [deliveryId, "DELIVERY"]]) {
+    const response = await fetch(baseUrl + "/api/v1/payments/parcel/NRK-2026-000881", {
+      headers: auth(userId, role),
+    });
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.attempts[0].status, "FAILED");
+    assert.equal("failureCode" in body.attempts[0], false);
+    assert.equal("failureMessage" in body.attempts[0], false);
+    const visibleRefund = body.refunds.find((refund) => refund.id === refundId);
+    assert.ok(visibleRefund);
+    assert.equal(visibleRefund.status, "REQUESTED");
+    assert.equal("reason" in visibleRefund, false);
+    assert.equal("transactionReference" in visibleRefund, false);
+  }
+
+  for (const [userId, role] of [[ownerId, "OWNER"], [customerId, "CUSTOMER"]]) {
+    const response = await fetch(baseUrl + "/api/v1/payments/parcel/NRK-2026-000881", {
+      headers: auth(userId, role),
+    });
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.attempts[0].failureMessage, "Sensitive provider diagnostic detail");
+    assert.equal(body.refunds.find((refund) => refund.id === refundId).reason, "Customer private refund explanation");
   }
 });
