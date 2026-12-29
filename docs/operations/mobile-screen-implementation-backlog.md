@@ -306,3 +306,14 @@ Reviewed `MainActivity.kt` at source blob `a95621370fa8b704f8bed18a5a319a3b8b71b
 - Next priorities remain physical-device acceptance of all four apps, QR scanner first-use behavior, full parcel lifecycle, and replacing or removing remaining placeholder menu entries before release.
 - This is a source-routing audit only. It does not claim physical-device testing, live support staffing, AI integration, production deployment, or production release.
 - Verified Build #1380 (run `51973360948`) passes backend tests/container build and all four Android Debug/Test builds. The source documentation update itself is not yet CI-verified.
+
+
+## Delivery task pagination and scanner-preservation fix — 2026-12-29
+
+- Fixed Delivery app task refresh so it clears only the parcel-card container; the QR/Barcode scanner and pagination controls remain available after refresh and after task actions.
+- Added server-backed pagination to the Delivery Partner task list using `parcels?limit=100&page=N`. The screen displays the total assigned parcel count, current page/total pages, and Previous/Next controls.
+- The backend list route scopes Delivery Partner records by the authenticated `delivery_partner_id`; the UI does not fetch other partners' assignments.
+- Commit: `2d70d7974902073a152decf714f5e8c53bcd4bf8`.
+- GitHub Actions Build #1753 (run `52446112635`) completed successfully: backend syntax/tests/container build and all four Android Debug APK builds passed; the workflow uploaded its test artifact.
+- This verifies CI only. Delivery task pagination, scanner availability, pickup/hub/delivery flows, and network recovery still require physical-device acceptance. The APKs are Debug/Test builds, not production-signed releases.
+- PR #14 remains Draft and unmerged. No production deployment, paid service, or Play Store publication occurred.
