@@ -144,6 +144,9 @@ router.patch("/owner/seller-pickup-locations/:id/review", requireAuth, allowRole
     if (!row || row.is_current !== 1) return "NOT_FOUND";
     if (row.status !== "PENDING") return "CONFLICT";
     if (parsed.data.status === "APPROVED" && row.locality_status !== "ACTIVE") return "LOCALITY_INACTIVE";
+    if (parsed.data.status === "APPROVED" && !db.prepare(
+      "SELECT user_id FROM seller_profiles WHERE user_id = ?",
+    ).get(row.seller_id)) return "PROFILE_MISSING";
 
     const changed = db.prepare(`
       UPDATE seller_pickup_locations
@@ -174,7 +177,6 @@ router.patch("/owner/seller-pickup-locations/:id/review", requireAuth, allowRole
         req.auth.userId,
         approvedLocation.seller_id,
       );
-      if (profileUpdate.changes !== 1) return "PROFILE_MISSING";
     }
 
     db.prepare(`
@@ -189,6 +191,7 @@ router.patch("/owner/seller-pickup-locations/:id/review", requireAuth, allowRole
   if (outcome === "NOT_FOUND") return res.status(HTTP_STATUS.NOT_FOUND).json({ success: false, message: "Current pickup location not found." });
   if (outcome === "CONFLICT") return res.status(HTTP_STATUS.CONFLICT).json({ success: false, message: "This pickup request has already been reviewed or replaced." });
   if (outcome === "LOCALITY_INACTIVE") return res.status(HTTP_STATUS.CONFLICT).json({ success: false, message: "Locality is no longer active; approval is blocked." });
+  if (outcome === "PROFILE_MISSING") return res.status(HTTP_STATUS.CONFLICT).json({ success: false, message: "Seller profile is missing; pickup approval was not applied." });
   return res.status(HTTP_STATUS.OK).json({
     success: true, pickupLocationId: id.data, status: parsed.data.status,
     checkoutEligible: parsed.data.status === "APPROVED",
