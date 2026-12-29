@@ -695,3 +695,13 @@ The following are not safe to invent in source code or legal documents. They mus
 - A separate earlier run for the preceding documentation commit was cancelled; Build #1768 is the successful validation for the current exact PR head.
 - This confirms CI only. It is not a production-signed release and does not replace physical-device acceptance or live integration verification.
 - PR #14 remains open, Draft, and unmerged. No production deployment, paid provider activation, live payment collection, or Play Store publication occurred.
+
+
+## Latest branch-head validation — 2026-12-29 (Build #1771)
+
+- Exact PR head: `cd7b318d252b43d268e8bd00478e6a930a17db47`.
+- GitHub Actions push run [52555723496](https://github.com/najakatalam89814-web/najakat-owner-app/actions/runs/52555723496) completed successfully. Both `backend-test` and Android `build` jobs passed.
+- Backend syntax checks, complete backend tests, production-container build, four Owner/Customer/Seller/Delivery Debug/Test APK builds, checksum-manifest generation, and artifact upload all passed.
+- Artifact `Najakat-Express-Test-APKs`, ID `18158283128`, uploaded successfully (10,593,790 bytes; GitHub digest `sha256:919146771db22d9dc7f6cc2b384a925a7f013016f0064257bb5f92cb1624ae3d`; expiry 2027-03-29). This listing confirms upload; it does not independently verify downloaded ZIP contents or per-APK checksums.
+- Build #1771 validates the then-current branch head. Subsequent documentation commits require their own exact-head CI result.
+- Production gates remain open: physical-device acceptance; verified locality/post-office mapping; production persistence/backup and restore; shared rate-limit storage and trusted-proxy staging tests; UPI/cash reconciliation; OTP/notification provider; release signing; privacy and operational review. PR #14 remains Draft and unmerged.
