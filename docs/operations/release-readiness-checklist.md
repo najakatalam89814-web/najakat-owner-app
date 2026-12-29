@@ -1,3 +1,11 @@
+## Latest CI verification — 2026-12-29 (Builds #1755 and #1756)
+
+- Push run [#1755](https://github.com/najakatalam89814-web/najakat-owner-app/actions/runs/52446432256) and PR validation run [#1756](https://github.com/najakatalam89814-web/najakat-owner-app/actions/runs/52446437887) both completed successfully for commit `16f6abf5b815146a14f6acb8573f69d06b76c133`.
+- In both runs, backend syntax checks, the complete backend test suite, and production-container build passed. Android built all four Owner, Customer, Seller and Delivery Debug/Test APKs; test manifest/checksum generation and artifact upload passed.
+- The commit records the Delivery task-list pagination and scanner-preservation fix. The task list now uses server pagination and reports total assigned tasks; refresh clears only task cards.
+- These CI runs do not prove physical-device acceptance, live service readiness, or production release. Debug/Test APKs are not production-signed.
+- PR #14 remains Draft, open, and unmerged. No production deployment, paid provider activation, live payment collection, or Play Store publication occurred.
+
 ## Latest verified four-app test build and SQLite backup integrity tests — 2026-12-28 (Build #1629)
 
 - GitHub Actions PR validation run [52314905855](https://github.com/najakatalam89814-web/najakat-owner-app/actions/runs/52314905855) completed successfully for PR #14 head `5ab830b6cd0c4a2377e0e7e951f6d4f4bb2e8b69`.
