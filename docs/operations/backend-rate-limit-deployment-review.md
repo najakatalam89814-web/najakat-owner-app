@@ -57,3 +57,12 @@ Do not enable public production traffic based solely on the successful CI run. D
 - GitHub Actions Build #1734 (run `52442138110`) completed successfully on commit `74f47c3cde63307db3aa15198188de4261ea4ba8`: backend syntax/tests and production-container build passed; all four Android Debug/Test APK builds and artifact upload passed. Artifact ID `18112540032` contains the four test APKs and verification files.
 - This is an additional abuse-control layer, not a production closure. The support limiter, like the other default Express rate limiters, uses process-local in-memory counters. Counters reset on restart and are not shared between instances. A shared store, verified proxy configuration, monitoring, and controlled staging tests remain required before public production traffic.
 - No paid service, production secret, live customer data, deployment, signing key, or public release was changed.
+
+
+## Verification refresh — 2026-12-29 (Build #1740)
+
+- GitHub Actions Build #1740 (push run [52443068695](https://github.com/najakatalam89814-web/najakat-owner-app/actions/runs/52443068695)) completed successfully on commit `db4e2f980de116149741ee7df8a089b117cb7906`.
+- The Android build job passed all four Debug/Test APK builds, test manifest/checksum generation, and artifact upload. The backend-test job passed JavaScript syntax checks, the complete backend test suite, and the production-container build.
+- The latest source includes the support-case per-account limiter and the database-backup operator documentation refresh. This successful CI run confirms automated checks only; it does not demonstrate proxy-IP correctness, shared rate-limit counters, restart persistence, or staging 429 behavior.
+- Production rate-limit blockers remain: document and verify the selected host's trusted proxy chain; adopt and test a shared store if multiple API instances are used; verify counters across restart/instances; and monitor 429/authentication events without sensitive data.
+- The APKs are Debug/Test builds, not production-signed releases. Physical-device acceptance and the other production release gates remain open. PR #14 remains Draft and unmerged.
