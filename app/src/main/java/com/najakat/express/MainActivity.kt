@@ -1796,7 +1796,7 @@ class MainActivity : Activity() {
                     payload.put("vehicleType", registrationVehicleType?.selectedItem?.toString().orEmpty())
                     val vehicleNumber = fields["vehicleNumber"]?.text?.toString()?.trim().orEmpty()
                     if (vehicleNumber.isNotBlank()) payload.put("vehicleNumber", vehicleNumber)
-                    payload.put("serviceArea", registrationServiceArea?.selectedItem?.toString().orEmpty())
+                    payload.put("serviceArea", (registrationServiceArea?.selectedItem as? ServiceAreaOption)?.value.orEmpty())
                 }
             }
 
