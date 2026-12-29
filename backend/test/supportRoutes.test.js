@@ -406,28 +406,40 @@ test("Owner cannot open a customer support case", async () => {
   assert.equal(body.success, false);
 });
 
-test("support case creation is limited to five requests per account in fifteen minutes", async () => {
-  const limitedUserId = Number(db.prepare(
-    "INSERT INTO users (full_name, phone, role) VALUES ('Limited Support User', '9200000099', 'SELLER')",
-  ).run().lastInsertRowid);
+test("support case creation is limited to five requests per Customer, Seller, and Delivery account", async () => {
+  const accounts = [
+    { role: "CUSTOMER", phone: "9800000901" },
+    { role: "SELLER", phone: "9800000902" },
+    { role: "DELIVERY", phone: "9800000903" },
+  ];
 
-  const statuses = [];
-  for (let index = 0; index < 6; index += 1) {
-    const response = await fetch(`${baseUrl}/api/v1/support`, {
-      method: "POST",
-      headers: { ...auth(limitedUserId, "SELLER"), "Content-Type": "application/json" },
-      body: JSON.stringify({
-        category: "OTHER",
-        title: `Support request ${index + 1}`,
-        description: "Please review this support request for the seller account.",
-      }),
-    });
-    statuses.push(response.status);
+  for (const account of accounts) {
+    const limitedUserId = createSupportUser(
+      `Limited ${account.role} Support User`,
+      account.phone,
+      account.role,
+    );
+    const statuses = [];
+
+    for (let index = 0; index < 6; index += 1) {
+      const response = await fetch(`${baseUrl}/api/v1/support`, {
+        method: "POST",
+        headers: { ...auth(limitedUserId, account.role), "Content-Type": "application/json" },
+        body: JSON.stringify({
+          category: "OTHER",
+          title: `Support request ${index + 1}`,
+          description: "Please review this support request for this account.",
+        }),
+      });
+      statuses.push(response.status);
+    }
+
+    assert.deepEqual(statuses, [201, 201, 201, 201, 201, 429]);
+    const count = db.prepare(
+      "SELECT COUNT(*) AS count FROM support_cases WHERE user_id = ?",
+    ).get(limitedUserId);
+    assert.equal(count.count, 5);
   }
-
-  assert.deepEqual(statuses, [201, 201, 201, 201, 201, 429]);
-  const count = db.prepare("SELECT COUNT(*) AS count FROM support_cases WHERE user_id = ?").get(limitedUserId);
-  assert.equal(count.count, 5);
 });
 
 test.after(async () => {
