@@ -59,3 +59,82 @@ test.after(async () => {
   closeDatabase();
   rmSync(testDirectory, { recursive: true, force: true });
 });
+
+async function postJson(path, body) {
+  const response = await fetch(`${baseUrl}${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  return { status: response.status, body: await response.json() };
+}
+
+test("customer registration creates an active customer session", async () => {
+  const result = await postJson("/api/v1/auth/register", {
+    fullName: "New Customer",
+    phone: "9120000103",
+    password: "CustomerPass123",
+  });
+  assert.equal(result.status, 201);
+  assert.equal(result.body.success, true);
+  assert.equal(result.body.user.role, "CUSTOMER");
+  assert.equal(result.body.user.isActive, true);
+  assert.equal(typeof result.body.accessToken, "string");
+});
+
+test("seller registration stays pending and cannot log in before Owner approval", async () => {
+  const result = await postJson("/api/v1/auth/register-seller", {
+    fullName: "Pending Seller",
+    phone: "9120000104",
+    password: "SellerPass123",
+    businessName: "Test Store",
+    pickupAddress: "Main market, Purnia, Bihar",
+    serviceArea: "Kasba, Purnia",
+  });
+  assert.equal(result.status, 201);
+  assert.equal(result.body.role, "SELLER");
+  assert.equal(result.body.approvalStatus, "PENDING");
+  assert.equal(result.body.loginEnabled, false);
+  const loginResult = await login("9120000104", "SellerPass123");
+  assert.equal(loginResult.status, 401);
+});
+
+test("delivery registration saves the API service-area value and stays pending", async () => {
+  const result = await postJson("/api/v1/auth/register-delivery", {
+    fullName: "Pending Delivery",
+    phone: "9120000105",
+    password: "DeliveryPass123",
+    vehicleType: "TWO_WHEELER",
+    vehicleNumber: "BR11AB1234",
+    serviceArea: "Jalalgarh, Purnia",
+  });
+  assert.equal(result.status, 201);
+  assert.equal(result.body.role, "DELIVERY");
+  assert.equal(result.body.approvalStatus, "PENDING");
+  assert.equal(result.body.loginEnabled, false);
+  const saved = db.prepare(
+    "SELECT service_area FROM delivery_profiles WHERE user_id = ?",
+  ).get(result.body.userId);
+  assert.equal(saved.service_area, "Jalalgarh, Purnia");
+  const loginResult = await login("9120000105", "DeliveryPass123");
+  assert.equal(loginResult.status, 401);
+});
+
+test("registration rejects invalid Indian mobile numbers and unsupported service areas", async () => {
+  const invalidPhone = await postJson("/api/v1/auth/register", {
+    fullName: "Invalid Phone",
+    phone: "12345",
+    password: "CustomerPass123",
+  });
+  assert.equal(invalidPhone.status, 400);
+
+  const invalidArea = await postJson("/api/v1/auth/register-delivery", {
+    fullName: "Invalid Area",
+    phone: "9120000106",
+    password: "DeliveryPass123",
+    vehicleType: "TWO_WHEELER",
+    serviceArea: "Outside Purnia",
+  });
+  assert.equal(invalidArea.status, 400);
+});
+
