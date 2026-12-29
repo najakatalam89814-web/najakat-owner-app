@@ -298,3 +298,12 @@ These are Debug/Test APKs, not production-signed releases. Physical-device execu
 - Use only the four APKs from this same artifact for one acceptance session; verify the included manifest before installation.
 - **Physical-device acceptance remains PENDING.** CI does not mark installation, four-app coexistence, role isolation, booking/tracking, hub QR scanning, delivery OTP, network recovery, or privacy checks as passed. Record only observed phone results.
 - These are Debug/Test APKs, not production-signed releases. Do not use them for public bookings or real customer/payment data. PR #14 remains Draft and unmerged.
+
+
+## Latest exact-head phone-test reference — Build #1777 (2026-12-29)
+
+- Exact PR #14 head: `17234db181125c1b11a42001dab374ef5c99e06d`.
+- GitHub Actions run [52556850343](https://github.com/najakatalam89814-web/najakat-owner-app/actions/runs/52556850343) passed backend-test and Android build jobs; four Debug/Test APKs and their manifest/checksum files were uploaded together.
+- Use only the four APKs from this same artifact for one acceptance session and verify the included manifest before installation.
+- **Physical-device acceptance remains PENDING.** CI does not mark installation, four-app coexistence, role isolation, booking/tracking, hub QR scanning, delivery OTP, network recovery, or privacy checks as passed. Record only observed phone results.
+- These are Debug/Test APKs, not production-signed releases. Do not use them for public bookings or real customer/payment data. PR #14 remains Draft and unmerged.
