@@ -6,9 +6,10 @@ Make pickup and delivery eligibility and parcel distance available inside the fo
 
 ## Current verified baseline
 
-- Booking currently accepts four area keys (Kasba, Amour, Jalalgarh and Purnia) and six-digit PIN syntax.
-- The PIN check is format-only. It does not prove a village/ward is served.
-- A partial India Post reference list is documented in `purnia-launch-pin-verification.md`; it is explicitly not an allowlist.
+- Booking currently recognises all 14 Purnia district block keys (Purnia East, Kasba, Amour, Baisa, Baisi, Banmankhi, Barhara Kothi, Bhawanipur, Dagarua, Dhamdaha, Jalalgarh, Krityanand Nagar, Rupauli and Srinagar). This is a block selector only, not proof that every locality is serviceable.
+- The API requires both pickup and delivery to match exactly one `ACTIVE` `serviceable_localities` record by locality, block, post-office name and six-digit PIN. Pending, paused, unknown and ambiguous matches fail closed.
+- Six-digit PIN validation is format-only; a PIN alone does not prove a village/ward is served. A partial India Post reference list is documented in `purnia-launch-pin-verification.md`; it is explicitly not a complete allowlist.
+- Seller parcel booking additionally requires an active, Owner-approved Seller profile and the exact approved pickup address and service area.
 - The current pricing workflow requires an Owner-supplied distance and Owner approval. Do not show a customer quote when tariff or verified route distance is missing.
 - No route/maps provider or API key is configured.
 
