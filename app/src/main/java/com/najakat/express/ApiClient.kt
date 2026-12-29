@@ -41,6 +41,9 @@ object ApiClient {
 
                 val connection = (endpoint.openConnection() as HttpURLConnection).apply {
                     requestMethod = method
+                    // Never follow redirects for authenticated API calls. A redirect can
+                    // change the destination host and must be handled as an explicit error.
+                    instanceFollowRedirects = false
                     connectTimeout = 10000
                     readTimeout = 15000
                     setRequestProperty("Accept", "application/json")
