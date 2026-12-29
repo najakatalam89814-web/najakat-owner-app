@@ -13,6 +13,8 @@ import java.util.concurrent.Executors
  * Callbacks are delivered on the Android main thread.
  * Access tokens are supplied by the caller and are never persisted here.
  */
+class ApiHttpException(val statusCode: Int, message: String) : IOException(message)
+
 object ApiClient {
     private val executor = Executors.newFixedThreadPool(2)
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -79,7 +81,7 @@ object ApiClient {
                         val message = response.optString("message").ifBlank {
                             "Server request failed (HTTP $statusCode)."
                         }
-                        throw IOException(message)
+                        throw ApiHttpException(statusCode, message)
                     }
                     response
                 } finally {
