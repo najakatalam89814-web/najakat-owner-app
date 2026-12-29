@@ -51,7 +51,14 @@ function auth(userId, role) {
   return { Authorization: `Bearer ${token}` };
 }
 
-function createSupportUser(fullName, phone, role = "CUSTOMER") {
+let supportTestPhoneSequence = 0;
+function createSupportUser(fullName, _phone, role = "CUSTOMER") {
+  let phone;
+  do {
+    supportTestPhoneSequence += 1;
+    phone = String(9800000000 + supportTestPhoneSequence);
+  } while (db.prepare("SELECT 1 FROM users WHERE phone = ?").get(phone));
+
   return Number(db.prepare(
     "INSERT INTO users (full_name, phone, role) VALUES (?, ?, ?)",
   ).run(fullName, phone, role).lastInsertRowid);
