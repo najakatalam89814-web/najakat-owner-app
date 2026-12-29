@@ -115,8 +115,8 @@ router.get(
       INNER JOIN delivery_profiles d ON d.user_id = u.id
       WHERE u.role = 'DELIVERY' AND u.is_active = 1
         AND d.approval_status = 'APPROVED'
-        ${parsed.data.serviceArea ? "AND d.service_area = ?" : ""}
-      ORDER BY active_parcels ASC, u.full_name COLLATE NOCASE ASC
+        ${parsed.data.serviceArea ? "AND lower(trim(d.service_area)) = lower(trim(?))" : ""}
+      ORDER BY active_parcels ASC, u.full_name COLLATE NOCASE ASC, u.id ASC
       LIMIT ? OFFSET ?
     `;
     const { serviceArea, limit, offset } = parsed.data;
@@ -124,7 +124,7 @@ router.get(
       ? db.prepare(sql).all(serviceArea, limit, offset)
       : db.prepare(sql).all(limit, offset);
     const total = serviceArea
-      ? db.prepare("SELECT COUNT(*) AS count FROM users u JOIN delivery_profiles d ON d.user_id = u.id WHERE u.role = 'DELIVERY' AND u.is_active = 1 AND d.approval_status = 'APPROVED' AND d.service_area = ?").get(serviceArea).count
+      ? db.prepare("SELECT COUNT(*) AS count FROM users u JOIN delivery_profiles d ON d.user_id = u.id WHERE u.role = 'DELIVERY' AND u.is_active = 1 AND d.approval_status = 'APPROVED' AND lower(trim(d.service_area)) = lower(trim(?))").get(serviceArea).count
       : db.prepare("SELECT COUNT(*) AS count FROM users u JOIN delivery_profiles d ON d.user_id = u.id WHERE u.role = 'DELIVERY' AND u.is_active = 1 AND d.approval_status = 'APPROVED'").get().count;
 
     return res.status(HTTP_STATUS.OK).json({
