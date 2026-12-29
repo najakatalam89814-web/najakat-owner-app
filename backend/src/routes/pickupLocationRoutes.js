@@ -166,7 +166,7 @@ router.patch("/owner/seller-pickup-locations/:id/review", requireAuth, allowRole
         WHERE l.id = ?
       `).get(id.data);
       if (!approvedLocation) return "NOT_FOUND";
-      const profileUpdate = db.prepare(`
+      db.prepare(`
         UPDATE seller_profiles
         SET pickup_address = ?, service_area = ?, approval_status = 'APPROVED',
             approved_by = ?, approved_at = datetime('now'), updated_at = datetime('now')
