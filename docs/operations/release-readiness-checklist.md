@@ -676,3 +676,12 @@ The following are not safe to invent in source code or legal documents. They mus
 - This build includes the corrected dynamic row refresh boundaries after contextual help buttons were added.
 - This is a Debug/Test artifact, not a production-signed release. The artifact listing confirms upload but does not itself prove physical-device installation or independently verify each APK checksum.
 - PR #14 remains Draft, open, and unmerged. Checkout remains design-only; production deployment, paid providers, live payment collection, and Play Store publication remain disabled pending their release gates and explicit Owner approval.
+
+
+## Latest exact-head CI verification — 2026-12-29 (Build #1764)
+
+- PR #14 working-branch head: `7b16769a3f00c21a1fc253d087c3107b5a4bd390`.
+- GitHub Actions PR run [52482997476](https://github.com/najakatalam89814-web/najakat-owner-app/actions/runs/52482997476) completed successfully for this exact head. Both `backend-test` and Android `build` jobs passed.
+- Backend syntax checks, complete backend tests, and production-container build passed. Android built all four Owner, Customer, Seller, and Delivery Debug/Test APKs; manifest/checksum generation and artifact upload passed.
+- The artifact is a Debug/Test package, not a production-signed release. CI does not replace physical-device acceptance or prove live production integrations.
+- PR #14 remains open, Draft, and unmerged. No production deployment, paid provider activation, live payment collection, or Play Store publication occurred.
