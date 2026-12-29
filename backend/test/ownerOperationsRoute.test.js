@@ -116,6 +116,17 @@ test("Owner sees only active approved partners and can filter by service area", 
   );
 });
 
+test("delivery partner service-area filter ignores letter case and surrounding spaces", async () => {
+  const response = await fetch(
+    `${baseUrl}/api/v1/owner-operations/delivery-partners?serviceArea=%20kasba%2C%20purnia%20`,
+    { headers: auth() },
+  );
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.pagination.total, 2);
+  assert.equal(body.deliveryPartners.length, 2);
+});
+
 test("delivery partner directory supports bounded pagination", async () => {
   const first = await fetch(
     `${baseUrl}/api/v1/owner-operations/delivery-partners?limit=1&offset=0`,
