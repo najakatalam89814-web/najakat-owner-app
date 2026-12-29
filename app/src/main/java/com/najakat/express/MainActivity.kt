@@ -206,8 +206,8 @@ class MainActivity : Activity() {
                 ),
                 MenuItem(
                     "Delivery Management",
-                    "Delivery Partner और कार्यों का प्रबंधन।",
-                    "यहाँ Delivery Partner की जानकारी, सौंपे गए पार्सल, डिलीवरी स्थिति और OTP पुष्टि का प्रबंधन होगा।"
+                    "मंजूरी, पार्सल असाइनमेंट और डिलीवरी संचालन।",
+                    "Delivery Partner की मंजूरी, सक्रिय Partner सूची, भुगतान-योग्य पार्सल का Pickup assignment, हब संचालन और डिलीवरी OTP के लिए Owner के सभी संचालन शॉर्टकट।"
                 ),
                 MenuItem(
                     "Approved Delivery Partners",
@@ -850,9 +850,12 @@ class MainActivity : Activity() {
             showOwnerDeliveryPartnersScreen()
             return
         }
-        if (BuildConfig.APP_ROLE == "owner" &&
-            (item.title == "Seller Management" || item.title == "Delivery Management")) {
-            showApprovalScreen(item.title == "Seller Management")
+        if (BuildConfig.APP_ROLE == "owner" && item.title == "Seller Management") {
+            showApprovalScreen(true)
+            return
+        }
+        if (BuildConfig.APP_ROLE == "owner" && item.title == "Delivery Management") {
+            showOwnerControlCenterScreen()
             return
         }
         val scroll = ScrollView(this).apply {
