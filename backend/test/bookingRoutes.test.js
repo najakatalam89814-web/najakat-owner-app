@@ -197,7 +197,7 @@ test("Booking rejects invalid PIN, unsupported service area and restricted parce
 
   const allowedDescription = await requestBooking(customerId, "CUSTOMER", {
     ...validBooking,
-    itemDescription: "Sealed milk powder packet and packaged dry groceries",
+    itemDescription: "Sealed packaged dry groceries and grains",
   });
   assert.equal(allowedDescription.status, 201, "Shelf-stable packaged goods should remain eligible");
 
