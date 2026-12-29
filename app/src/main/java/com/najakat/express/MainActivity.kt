@@ -928,6 +928,10 @@ class MainActivity : Activity() {
         val pageSize = 25
         var pageOffset = 0
         val pageInfo = makeText("", 13, muted, true)
+        val statusFilterValues = arrayOf<String?>(null, "OPEN", "IN_REVIEW", "RESOLVED", "CLOSED")
+        val statusFilterLabels = arrayOf("सभी स्थिति", "नई रिक्वेस्ट", "जाँच में", "हल हुई", "बंद")
+        var selectedStatusFilter: String? = null
+        val statusFilterButton = Button(this).apply { text = "स्थिति: सभी स्थिति" }
         val caseContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val pageControls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val previousPage = Button(this).apply {
@@ -941,6 +945,7 @@ class MainActivity : Activity() {
         pageControls.addView(previousPage, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         pageControls.addView(nextPage, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         page.addView(pageInfo, itemParams())
+        if (isOwner) page.addView(statusFilterButton, itemParams())
         page.addView(caseContainer, itemParams())
         page.addView(pageControls, itemParams())
 
@@ -950,7 +955,8 @@ class MainActivity : Activity() {
                 status.text = "लॉगिन दोबारा करें।"
                 return
             }
-            ApiClient.request("support?limit=$pageSize&offset=$pageOffset", accessToken = currentToken) { result ->
+            val statusQuery = selectedStatusFilter?.let { "&status=$it" } ?: ""
+            ApiClient.request("support?limit=$pageSize&offset=$pageOffset$statusQuery", accessToken = currentToken) { result ->
                 result.fold(
                     onSuccess = { response ->
                         val cases = response.optJSONArray("supportCases")
@@ -1031,6 +1037,21 @@ class MainActivity : Activity() {
                     onFailure = { error -> status.text = error.message ?: "रिक्वेस्ट लोड नहीं हुई।" }
                 )
             }
+        }
+
+        statusFilterButton.setOnClickListener {
+            val selectedIndex = statusFilterValues.indexOf(selectedStatusFilter)
+            AlertDialog.Builder(this)
+                .setTitle("सहायता रिक्वेस्ट की स्थिति")
+                .setSingleChoiceItems(statusFilterLabels, selectedIndex) { dialog, which ->
+                    selectedStatusFilter = statusFilterValues[which]
+                    statusFilterButton.text = "स्थिति: ${statusFilterLabels[which]}"
+                    pageOffset = 0
+                    dialog.dismiss()
+                    refreshCases()
+                }
+                .setNegativeButton("रद्द करें", null)
+                .show()
         }
 
         previousPage.setOnClickListener {
