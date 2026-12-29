@@ -261,3 +261,13 @@ These are Debug/Test APKs, not production-signed releases. Physical-device execu
 - Latest push artifact: `Najakat-Express-Test-APKs`, artifact ID `17898788420`, 10,469,447 bytes, GitHub digest `sha256:41bd2bf2f090df2b9529032c8d81a4103a57cf87072e5de6c44ab85cbeb9ac13`, expiry 2027-03-26.
 - The latest artifact has not been downloaded and independently inspected in this review. The older Build #797 per-APK hashes above are historical and must not be used to verify this newer artifact.
 - These results verify CI only. They do not pass physical-device installation, camera/QR, SMS delivery, live payment, or end-to-end operational tests. PR #14 remains Draft and unmerged.
+
+
+## Latest CI build reference — 2026-12-29 (Build #1764)
+
+- Exact PR branch source head: `7b16769a3f00c21a1fc253d087c3107b5a4bd390`.
+- GitHub Actions PR validation run [52482997476](https://github.com/najakatalam89814-web/najakat-owner-app/actions/runs/52482997476) completed successfully. Backend syntax checks, complete backend tests, production-container build, and all four Android Debug/Test APK builds passed; the manifest/checksum generation and artifact upload steps also passed.
+- This is a newer CI build reference only. Do not use an APK from a different build for a single acceptance session. Download all four APKs from one exact run, record their manifest checksums, and test the four apps together.
+- **Physical-device status remains PENDING.** No checkbox in this document is marked passed by CI. Installation, four-app coexistence, role isolation, QR camera behavior, parcel lifecycle, OTP, network recovery, and privacy checks still require observed phone testing.
+- The Build #1764 APKs are Debug/Test builds, not production-signed releases. Do not use them for public bookings or real customer/payment data.
+- PR #14 remains Draft and unmerged. No production deployment or paid provider activation is implied.
