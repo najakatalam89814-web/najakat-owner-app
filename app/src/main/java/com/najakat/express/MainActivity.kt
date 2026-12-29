@@ -1036,8 +1036,23 @@ class MainActivity : Activity() {
                                                 .show()
                                         }
                                     }
+                                    val close = Button(this).apply {
+                                        text = "बंद करें"
+                                        isEnabled = item.optString("status") == "RESOLVED"
+                                        setOnClickListener {
+                                            AlertDialog.Builder(this@MainActivity)
+                                                .setTitle("सहायता रिक्वेस्ट बंद करें?")
+                                                .setMessage("यह केवल हल हुई रिक्वेस्ट को बंद करेगा। बंद होने के बाद इसे दोबारा नहीं खोला जा सकेगा।")
+                                                .setNegativeButton("वापस", null)
+                                                .setPositiveButton("हाँ, बंद करें") { _, _ ->
+                                                    updateSupportCase(item.optInt("id"), "CLOSED", "हल हुई सहायता रिक्वेस्ट Owner द्वारा बंद की गई") { refreshCases() }
+                                                }
+                                                .show()
+                                        }
+                                    }
                                     actions.addView(review, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
                                     actions.addView(resolve, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                                    actions.addView(close, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
                                     card.addView(actions, itemParams())
                                 }
                                 caseContainer.addView(card, itemParams())
