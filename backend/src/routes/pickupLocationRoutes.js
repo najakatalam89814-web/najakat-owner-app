@@ -152,6 +152,31 @@ router.patch("/owner/seller-pickup-locations/:id/review", requireAuth, allowRole
     `).run(parsed.data.status, req.auth.userId, parsed.data.note, id.data);
     if (changed.changes !== 1) return "CONFLICT";
 
+    // Seller checkout validates the canonical seller_profiles address and area.
+    // Sync the approved location there so the address shown as approved by
+    // Owner is also accepted by the parcel booking endpoint.
+    if (parsed.data.status === "APPROVED") {
+      const approvedLocation = db.prepare(`
+        SELECT l.seller_id, l.address_line, s.block_name
+        FROM seller_pickup_locations l
+        JOIN serviceable_localities s ON s.id = l.serviceable_locality_id
+        WHERE l.id = ?
+      `).get(id.data);
+      if (!approvedLocation) return "NOT_FOUND";
+      const profileUpdate = db.prepare(`
+        UPDATE seller_profiles
+        SET pickup_address = ?, service_area = ?, approval_status = 'APPROVED',
+            approved_by = ?, approved_at = datetime('now'), updated_at = datetime('now')
+        WHERE user_id = ?
+      `).run(
+        approvedLocation.address_line,
+        `${approvedLocation.block_name}, Purnia`,
+        req.auth.userId,
+        approvedLocation.seller_id,
+      );
+      if (profileUpdate.changes !== 1) return "PROFILE_MISSING";
+    }
+
     db.prepare(`
       INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details_json, ip_address)
       VALUES (?, ?, 'SELLER_PICKUP_LOCATION', ?, ?, ?)
