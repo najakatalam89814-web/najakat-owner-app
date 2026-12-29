@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { Router } from "express";
+import rateLimit from "express-rate-limit";
 import { z } from "zod";
 
 import { db } from "../config/database.js";
@@ -10,6 +11,18 @@ const router = Router();
 
 const categories = ["PARCEL_DELAY", "PICKUP", "DELIVERY", "PAYMENT", "APP_TECHNICAL", "OTHER"];
 const statuses = ["OPEN", "IN_REVIEW", "RESOLVED", "CLOSED"];
+
+const supportCaseCreationLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  keyGenerator: (req) => String(req.auth.userId),
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: "बहुत अधिक Support अनुरोध हुए हैं। कृपया 15 मिनट बाद फिर प्रयास करें।",
+  },
+});
 
 const createCaseSchema = z.object({
   category: z.enum(categories),
@@ -54,7 +67,7 @@ const selectCases = `
   LEFT JOIN parcels p ON p.id = c.parcel_id
 `;
 
-router.post("/", requireAuth, allowRoles(USER_ROLES.CUSTOMER, USER_ROLES.SELLER, USER_ROLES.DELIVERY), (req, res) => {
+router.post("/", requireAuth, allowRoles(USER_ROLES.CUSTOMER, USER_ROLES.SELLER, USER_ROLES.DELIVERY), supportCaseCreationLimiter, (req, res) => {
   const parsed = createCaseSchema.safeParse(req.body);
   if (!parsed.success) {
     return res.status(HTTP_STATUS.BAD_REQUEST).json({
