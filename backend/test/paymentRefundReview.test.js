@@ -472,3 +472,27 @@ test("customer refund requests are rate limited per authenticated account", asyn
     5,
   );
 });
+
+test("simultaneous Owner reviews can record only one decision for the same refund", async () => {
+  const id = createRefund(2200, "Concurrent Owner review regression");
+  const responses = await Promise.all([
+    review(id, "APPROVE"),
+    review(id, "REJECT", "Second simultaneous decision"),
+  ]);
+  const statuses = responses.map((response) => response.status).sort((a, b) => a - b);
+  assert.deepEqual(statuses, [200, 409]);
+
+  const refund = db.prepare(
+    "SELECT status, reviewed_by, reviewed_at FROM payment_refunds WHERE id = ?",
+  ).get(id);
+  assert.ok(["APPROVED", "REJECTED"].includes(refund.status));
+  assert.equal(refund.reviewed_by, ownerId);
+  assert.ok(refund.reviewed_at);
+
+  const audit = db.prepare(
+    "SELECT action, COUNT(*) AS count FROM audit_logs WHERE entity_type = 'PAYMENT_REFUND' AND entity_id = ? GROUP BY action",
+  ).all(String(id));
+  assert.equal(audit.length, 1);
+  assert.equal(audit[0].count, 1);
+  assert.ok(["REFUND_APPROVED", "REFUND_REJECTED"].includes(audit[0].action));
+});
