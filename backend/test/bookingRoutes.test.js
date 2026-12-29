@@ -180,6 +180,27 @@ test("Booking rejects invalid PIN, unsupported service area and restricted parce
     assert.equal(restricted.status, 400, `Restricted category must be rejected: ${itemCategory}`);
   }
 
+  for (const itemDescription of [
+    "Fresh milk packet",
+    "Fish for dinner",
+    "Ice cream tub",
+    "पनीर का पैकेट",
+    "ताजा फल और सब्जी",
+    "पका हुआ खाना",
+  ]) {
+    const restrictedDescription = await requestBooking(customerId, "CUSTOMER", {
+      ...validBooking,
+      itemDescription,
+    });
+    assert.equal(restrictedDescription.status, 400, `Restricted item description must be rejected: ${itemDescription}`);
+  }
+
+  const allowedDescription = await requestBooking(customerId, "CUSTOMER", {
+    ...validBooking,
+    itemDescription: "Sealed milk powder packet and packaged dry groceries",
+  });
+  assert.equal(allowedDescription.status, 201, "Shelf-stable packaged goods should remain eligible");
+
   for (const paymentMethod of ["CARD", "WALLET", "CREDIT"]) {
     const unsupportedPayment = await requestBooking(customerId, "CUSTOMER", {
       ...validBooking,
