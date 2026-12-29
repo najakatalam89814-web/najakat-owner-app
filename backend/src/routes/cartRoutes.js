@@ -281,12 +281,9 @@ router.post("/customer/checkout/preflight", requireAuth, allowRoles(USER_ROLES.C
         businessName: row.business_name || "Seller",
         pickupAddressOnFile: Boolean(row.pickup_address),
         approved: row.seller_active === 1 && row.seller_approval === "APPROVED",
+        // Customer preflight may confirm Seller pickup verification, but must
+        // never disclose the Seller's private street address or pickup locality.
         exactPickupLocalityVerified: Boolean(row.approved_pickup_location_id && row.verified_pickup_locality_id),
-        pickupAddress: row.verified_pickup_address || null,
-        pickupLocality: row.pickup_locality || null,
-        pickupBlock: row.pickup_block || null,
-        pickupPostOffice: row.pickup_post_office || null,
-        pickupPincode: row.pickup_pincode || null,
         blockers: row.approved_pickup_location_id && row.verified_pickup_locality_id
           ? []
           : ["SELLER_PICKUP_LOCALITY_NOT_VERIFIED"],
