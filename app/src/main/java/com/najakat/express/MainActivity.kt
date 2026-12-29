@@ -3340,21 +3340,51 @@ class MainActivity : Activity() {
             }
         }
         page.addView(scanParcelButton, itemParams())
+        var currentPage = 1
+        var totalPages = 1
+        val paginationStatus = makeText("पेज 1 / 1", 13, muted, false).apply {
+            setPadding(0, dp(8), 0, dp(4))
+        }
+        page.addView(paginationStatus)
+        val paginationControls = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        val previousPage = Button(this).apply {
+            text = "पिछला पेज"
+            isEnabled = false
+        }
+        val nextPage = Button(this).apply {
+            text = "अगला पेज"
+            isEnabled = false
+        }
+        paginationControls.addView(previousPage, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        paginationControls.addView(nextPage, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        page.addView(paginationControls, itemParams())
+        val taskList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        page.addView(taskList)
         setContentView(scroll)
 
         fun loadTasks() {
             refresh.isEnabled = false
             statusView.text = "आपके पार्सल लोड हो रहे हैं..."
-            ApiClient.request("parcels?limit=100&page=1", accessToken = accessToken) { result ->
+            ApiClient.request("parcels?limit=100&page=$currentPage", accessToken = accessToken) { result ->
                 refresh.isEnabled = true
-                page.removeViews(5, (page.childCount - 5).coerceAtLeast(0))
+                taskList.removeAllViews()
                 result.fold(
                     onSuccess = { response ->
                         val parcels = response.optJSONArray("parcels")
+                        val pagination = response.optJSONObject("pagination")
+                        totalPages = (pagination?.optInt("totalPages", 1) ?: 1).coerceAtLeast(1)
+                        paginationStatus.text = "पेज $currentPage / $totalPages"
+                        previousPage.isEnabled = currentPage > 1
+                        nextPage.isEnabled = currentPage < totalPages
                         if (parcels == null || parcels.length() == 0) {
-                            statusView.text = "अभी आपको कोई पार्सल नहीं सौंपा गया है।"
+                            statusView.text = if ((pagination?.optInt("total") ?: 0) == 0)
+                                "अभी आपको कोई पार्सल नहीं सौंपा गया है।"
+                            else "इस पेज पर कोई पार्सल नहीं है। पिछला पेज देखें।"
                         } else {
-                            statusView.text = "कुल पार्सल: ${parcels.length()}"
+                            statusView.text = "कुल assigned पार्सल: ${pagination?.optInt("total", parcels.length()) ?: parcels.length()}"
                             for (i in 0 until parcels.length()) {
                                 val parcel = parcels.optJSONObject(i) ?: continue
                                 val tracking = parcel.optString("tracking_id")
@@ -3474,12 +3504,24 @@ class MainActivity : Activity() {
                                     }
                                     else -> card.addView(makeText("इस स्थिति में अभी कोई कार्रवाई उपलब्ध नहीं है।", 13, muted, false))
                                 }
-                                page.addView(card, itemParams())
+                                taskList.addView(card, itemParams())
                             }
                         }
                     },
                     onFailure = { error -> statusView.text = error.message ?: "पार्सल लोड नहीं हो सके।" }
                 )
+            }
+        }
+        previousPage.setOnClickListener {
+            if (currentPage > 1) {
+                currentPage--
+                loadTasks()
+            }
+        }
+        nextPage.setOnClickListener {
+            if (currentPage < totalPages) {
+                currentPage++
+                loadTasks()
             }
         }
         refresh.setOnClickListener {
