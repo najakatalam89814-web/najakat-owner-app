@@ -51,6 +51,12 @@ function auth(userId, role) {
   return { Authorization: `Bearer ${token}` };
 }
 
+function createSupportUser(fullName, phone, role = "CUSTOMER") {
+  return Number(db.prepare(
+    "INSERT INTO users (full_name, phone, role) VALUES (?, ?, ?)",
+  ).run(fullName, phone, role).lastInsertRowid);
+}
+
 test("support case creation validates fields and parcel ownership", async () => {
   const invalid = await fetch(`${baseUrl}/api/v1/support`, {
     method: "POST",
@@ -160,6 +166,7 @@ test("only Owner can review cases and user sees status without private Owner not
 
 
 test("support case listing paginates records and returns accurate totals", async () => {
+  const caseUserId = createSupportUser("Isolated 1 Support User", "9200000104");
   const before = await fetch(`${baseUrl}/api/v1/support?limit=100&offset=0`, {
     headers: auth(ownerId, "OWNER"),
   });
@@ -170,7 +177,7 @@ test("support case listing paginates records and returns accurate totals", async
   for (const suffix of ["one", "two", "three"]) {
     const response = await fetch(`${baseUrl}/api/v1/support`, {
       method: "POST",
-      headers: { ...auth(customerId, "CUSTOMER"), "Content-Type": "application/json" },
+      headers: { ...auth(caseUserId, "CUSTOMER"), "Content-Type": "application/json" },
       body: JSON.stringify({
         category: "OTHER",
         title: `Support case ${suffix}`,
@@ -223,9 +230,10 @@ test("support case listing paginates records and returns accurate totals", async
 
 
 test("closed support cases cannot be reopened or moved to another status", async () => {
+  const caseUserId = createSupportUser("Isolated 2 Support User", "9200000105");
   const create = await fetch(`${baseUrl}/api/v1/support`, {
     method: "POST",
-    headers: { ...auth(customerId, "CUSTOMER"), "Content-Type": "application/json" },
+    headers: { ...auth(caseUserId, "CUSTOMER"), "Content-Type": "application/json" },
     body: JSON.stringify({
       category: "OTHER",
       title: "Close terminal case",
@@ -264,6 +272,7 @@ test("closed support cases cannot be reopened or moved to another status", async
 });
 
 test("support case creation rolls back when its audit record cannot be written", async () => {
+  const caseUserId = createSupportUser("Isolated 3 Support User", "9200000106");
   const before = db.prepare("SELECT COUNT(*) AS count FROM support_cases").get().count;
   db.exec(`
     CREATE TRIGGER fail_support_case_created_audit
@@ -276,7 +285,7 @@ test("support case creation rolls back when its audit record cannot be written",
   try {
     const response = await fetch(`${baseUrl}/api/v1/support`, {
       method: "POST",
-      headers: { ...auth(customerId, "CUSTOMER"), "Content-Type": "application/json" },
+      headers: { ...auth(caseUserId, "CUSTOMER"), "Content-Type": "application/json" },
       body: JSON.stringify({
         category: "OTHER",
         title: "Atomic create check",
@@ -291,9 +300,10 @@ test("support case creation rolls back when its audit record cannot be written",
 });
 
 test("support case update rolls back when its audit record cannot be written", async () => {
+  const caseUserId = createSupportUser("Isolated 4 Support User", "9200000107");
   const create = await fetch(`${baseUrl}/api/v1/support`, {
     method: "POST",
-    headers: { ...auth(customerId, "CUSTOMER"), "Content-Type": "application/json" },
+    headers: { ...auth(caseUserId, "CUSTOMER"), "Content-Type": "application/json" },
     body: JSON.stringify({
       category: "OTHER",
       title: "Atomic update check",
@@ -325,9 +335,10 @@ test("support case update rolls back when its audit record cannot be written", a
 });
 
 test("Owner can publish a customer-visible resolution message without exposing private notes", async () => {
+  const caseUserId = createSupportUser("Isolated 5 Support User", "9200000108");
   const create = await fetch(`${baseUrl}/api/v1/support`, {
     method: "POST",
-    headers: { ...auth(customerId, "CUSTOMER"), "Content-Type": "application/json" },
+    headers: { ...auth(caseUserId, "CUSTOMER"), "Content-Type": "application/json" },
     body: JSON.stringify({
       category: "DELIVERY",
       title: "Need delivery update",
@@ -349,7 +360,7 @@ test("Owner can publish a customer-visible resolution message without exposing p
   assert.equal(resolved.status, 200);
 
   const customerList = await fetch(`${baseUrl}/api/v1/support`, {
-    headers: auth(customerId, "CUSTOMER"),
+    headers: auth(caseUserId, "CUSTOMER"),
   });
   const customerCases = (await customerList.json()).supportCases;
   const customerView = customerCases.find((item) => item.id === created.supportCase.id);
