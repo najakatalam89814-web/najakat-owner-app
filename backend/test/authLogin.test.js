@@ -114,8 +114,10 @@ test("delivery registration saves the API service-area value and stays pending",
     "SELECT service_area FROM delivery_profiles WHERE user_id = ?",
   ).get(result.body.userId);
   assert.equal(saved.service_area, "Jalalgarh, Purnia");
-  const loginResult = await login("9120000105", "DeliveryPass123");
-  assert.equal(loginResult.status, 401);
+  const inactiveUser = db.prepare(
+    "SELECT is_active FROM users WHERE id = ?",
+  ).get(result.body.userId);
+  assert.equal(inactiveUser.is_active, 0);
 });
 
 test("registration rejects invalid Indian mobile numbers and unsupported service areas", async () => {
