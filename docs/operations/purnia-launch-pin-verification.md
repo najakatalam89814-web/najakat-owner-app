@@ -32,21 +32,32 @@ The Purnia town reference offices above are not a complete list of all villages/
 ## Implementation decision
 
 - Keep six-digit PIN-format validation.
-- Keep the area selector limited to Kasba, Amour, Jalalgarh, and Purnia.
-- Do not hardcode a PIN-prefix rule such as `854xxx`.
-- Do not enable strict PIN-to-area approval from this partial list.
-- Treat captured area and PIN as operational review data until the complete village/ward-to-post-office mapping and actual delivery coverage have been confirmed.
-- Before launch, collect each eligible village/ward, its official post office and PIN, and an Owner-approved operational coverage flag. Verify each row against India Post and local delivery capacity.
+- The booking API recognises all 14 Purnia district block codes: Purnia East, Kasba, Amour, Baisa, Baisi, Banmankhi, Barhara Kothi, Bhawanipur, Dagarua, Dhamdaha, Jalalgarh, Krityanand Nagar, Rupauli, and Srinagar. This is the district-wide block selector scope; it is not proof that every locality is already serviceable.
+- Keep six-digit PIN-format validation, but never use PIN format or a PIN prefix such as `854xxx` as proof of coverage.
+- A booking is accepted only when both pickup and delivery exactly match one ACTIVE row in `serviceable_localities` (locality + block + post office + PIN). An area/block selection alone cannot make a locality serviceable.
+- Treat the official post-office references above as examples only, not a complete village/ward mapping or automatic allowlist.
+- To activate full-district coverage safely, collect each eligible village/ward, its official post office and PIN, verify it against India Post, and have the Owner explicitly approve the locality and actual delivery capacity. Until then, unmapped localities must remain unavailable for booking.
+- Do not describe the entire district as operationally covered until the active locality register has been populated and physically validated across the district.
 
 ## Mapping worksheet (not yet an allowlist)
 
 Use one row per village/ward/post-office combination. Do not fill unknown entries by guessing.
 
-| District | Launch area | Village / ward | Post office | PIN | India Post verified on | Owner coverage approved |
+| District | Block | Village / ward | Post office | PIN | India Post verified on | Owner coverage approved |
 |---|---|---|---|---|---|---|
+| Purnia | Purnia East | TO VERIFY | TO VERIFY | TO VERIFY | TO VERIFY | NO |
 | Purnia | Kasba | TO VERIFY | TO VERIFY | TO VERIFY | TO VERIFY | NO |
 | Purnia | Amour | TO VERIFY | TO VERIFY | TO VERIFY | TO VERIFY | NO |
+| Purnia | Baisa | TO VERIFY | TO VERIFY | TO VERIFY | TO VERIFY | NO |
+| Purnia | Baisi | TO VERIFY | TO VERIFY | TO VERIFY | TO VERIFY | NO |
+| Purnia | Banmankhi | TO VERIFY | TO VERIFY | TO VERIFY | TO VERIFY | NO |
+| Purnia | Barhara Kothi | TO VERIFY | TO VERIFY | TO VERIFY | TO VERIFY | NO |
+| Purnia | Bhawanipur | TO VERIFY | TO VERIFY | TO VERIFY | TO VERIFY | NO |
+| Purnia | Dagarua | TO VERIFY | TO VERIFY | TO VERIFY | TO VERIFY | NO |
+| Purnia | Dhamdaha | TO VERIFY | TO VERIFY | TO VERIFY | TO VERIFY | NO |
 | Purnia | Jalalgarh | TO VERIFY | TO VERIFY | TO VERIFY | TO VERIFY | NO |
-| Purnia | Purnia | TO VERIFY | TO VERIFY | TO VERIFY | TO VERIFY | NO |
+| Purnia | Krityanand Nagar | TO VERIFY | TO VERIFY | TO VERIFY | TO VERIFY | NO |
+| Purnia | Rupauli | TO VERIFY | TO VERIFY | TO VERIFY | TO VERIFY | NO |
+| Purnia | Srinagar | TO VERIFY | TO VERIFY | TO VERIFY | TO VERIFY | NO |
 
 Last reviewed: 2026-12-20.
