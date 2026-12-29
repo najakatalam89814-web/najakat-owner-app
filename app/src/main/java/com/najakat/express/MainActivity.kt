@@ -4490,7 +4490,7 @@ class MainActivity : Activity() {
                             val verifiedAt = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSXXX", Locale.US).format(java.util.Date())
                             val body = JSONObject().put("status", "ACTIVE")
                                 .put("verificationSource", sourceText).put("verifiedAt", verifiedAt)
-                            ApiClient.request("owner/serviceable-localities/$id/status", method = "PATCH", accessToken = accessToken, body = body) { result ->
+                            ApiClient.request("owner-operations/serviceable-localities/$id/status", method = "PATCH", accessToken = accessToken, body = body) { result ->
                                 isEnabled = true
                                 result.fold(
                                     onSuccess = { status.text = "इलाका सक्रिय हुआ।"; loadList() },
@@ -4510,7 +4510,7 @@ class MainActivity : Activity() {
                                 .setMessage("इस इलाके में नई बुकिंग रोक दी जाएगी।")
                                 .setNegativeButton("नहीं", null)
                                 .setPositiveButton("हाँ") { _, _ ->
-                                    ApiClient.request("owner/serviceable-localities/$id/status", method = "PATCH",
+                                    ApiClient.request("owner-operations/serviceable-localities/$id/status", method = "PATCH",
                                         accessToken = accessToken, body = JSONObject().put("status", "PAUSED")) { result ->
                                         result.fold(onSuccess = { status.text = "इलाका बंद किया गया।"; loadList() },
                                             onFailure = { e -> showMessage(e.message ?: "स्थिति नहीं बदली।") })
@@ -4526,7 +4526,7 @@ class MainActivity : Activity() {
 
         fun loadListImpl() {
             status.text = "इलाके लोड हो रहे हैं..."
-            ApiClient.request("owner/serviceable-localities", accessToken = accessToken) { result ->
+            ApiClient.request("owner-operations/serviceable-localities", accessToken = accessToken) { result ->
                 result.fold(onSuccess = { renderList(it); status.text = "इलाके अपडेट हो गए।" },
                     onFailure = { e -> status.text = e.message ?: "इलाके लोड नहीं हुए।" })
             }
@@ -4550,7 +4550,7 @@ class MainActivity : Activity() {
                 val body = JSONObject().put("localityName", name)
                     .put("blockName", blockNames[block.selectedItemPosition])
                     .put("postOfficeName", office).put("pincode", code)
-                ApiClient.request("owner/serviceable-localities", method = "POST", accessToken = accessToken, body = body) { result ->
+                ApiClient.request("owner-operations/serviceable-localities", method = "POST", accessToken = accessToken, body = body) { result ->
                     isEnabled = true
                     result.fold(
                         onSuccess = {
