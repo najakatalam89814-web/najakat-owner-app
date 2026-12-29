@@ -178,22 +178,24 @@ router.patch(
       });
     }
 
-    const existing = db.prepare("SELECT id, case_number, status FROM support_cases WHERE id = ?").get(id.data);
-    if (!existing) {
-      return res.status(HTTP_STATUS.NOT_FOUND).json({
-        success: false,
-        message: "Support case not found.",
-      });
-    }
-
-    if (existing.status === "CLOSED" && parsed.data.status !== "CLOSED") {
-      return res.status(HTTP_STATUS.CONFLICT).json({
-        success: false,
-        message: "Closed support cases cannot be reopened. Create a new request if further help is needed.",
-      });
-    }
-
     const updateCase = db.transaction(() => {
+      // Read and validate the current state inside the write transaction so
+      // concurrent Owner actions cannot bypass the terminal-state rules.
+      const existing = db.prepare(
+        "SELECT id, case_number, status FROM support_cases WHERE id = ?",
+      ).get(id.data);
+      if (!existing) return { kind: "NOT_FOUND" };
+
+      if (existing.status === "CLOSED") {
+        return { kind: "CONFLICT", message: "Closed support cases cannot be changed or reopened. Create a new request if further help is needed." };
+      }
+      if (parsed.data.status === "CLOSED" && existing.status !== "RESOLVED") {
+        return { kind: "CONFLICT", message: "A support case must be resolved before it can be closed." };
+      }
+      if (existing.status === "RESOLVED" && parsed.data.status !== "RESOLVED" && parsed.data.status !== "CLOSED") {
+        return { kind: "CONFLICT", message: "Resolved support cases cannot move back to an earlier status." };
+      }
+
       db.prepare(`
         UPDATE support_cases
         SET status = ?,
@@ -221,9 +223,16 @@ router.patch(
         JSON.stringify({ status: parsed.data.status, ownerNoteProvided: parsed.data.ownerNote !== undefined, customerMessageProvided: parsed.data.customerMessage !== undefined }),
         req.ip || null,
       );
+      return { kind: "UPDATED" };
     });
 
-    updateCase();
+    const outcome = updateCase();
+    if (outcome.kind === "NOT_FOUND") {
+      return res.status(HTTP_STATUS.NOT_FOUND).json({ success: false, message: "Support case not found." });
+    }
+    if (outcome.kind === "CONFLICT") {
+      return res.status(HTTP_STATUS.CONFLICT).json({ success: false, message: outcome.message });
+    }
 
     const row = db.prepare(`${selectCases} WHERE c.id = ?`).get(id.data);
     return res.status(HTTP_STATUS.OK).json({
