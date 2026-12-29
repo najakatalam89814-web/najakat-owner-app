@@ -978,7 +978,23 @@ class MainActivity : Activity() {
                                 card.addView(makeText(item.optString("caseNumber"), 15, navy, true))
                                 card.addView(makeText(item.optString("title"), 15, navy, true).apply { setPadding(0, dp(6), 0, 0) })
                                 card.addView(makeText(item.optString("description"), 13, muted, false).apply { setPadding(0, dp(4), 0, 0) })
-                                card.addView(makeText("स्थिति: " + item.optString("status") + " | Tracking: " + item.optString("trackingId", "नहीं दिया गया"), 13, muted, true).apply { setPadding(0, dp(8), 0, 0) })
+                                val statusLabel = when (item.optString("status")) {
+                                    "OPEN" -> "नई रिक्वेस्ट"
+                                    "IN_REVIEW" -> "जाँच में"
+                                    "RESOLVED" -> "हल हुई"
+                                    "CLOSED" -> "बंद"
+                                    else -> "स्थिति उपलब्ध नहीं"
+                                }
+                                val categoryLabel = when (item.optString("category")) {
+                                    "PARCEL_DELAY" -> "पार्सल में देरी"
+                                    "PICKUP" -> "Pickup समस्या"
+                                    "DELIVERY" -> "Delivery समस्या"
+                                    "PAYMENT" -> "भुगतान समस्या"
+                                    "APP_TECHNICAL" -> "ऐप समस्या"
+                                    else -> "अन्य सहायता"
+                                }
+                                card.addView(makeText("विषय: $categoryLabel", 13, muted, false).apply { setPadding(0, dp(6), 0, 0) })
+                                card.addView(makeText("स्थिति: $statusLabel | Tracking: " + item.optString("trackingId", "नहीं दिया गया"), 13, muted, true).apply { setPadding(0, dp(8), 0, 0) })
                                 val customerMessage = item.optString("customerMessage")
                                 if (customerMessage.isNotBlank() && customerMessage != "null") {
                                     card.addView(makeText("कंपनी का जवाब: $customerMessage", 13, navy, true).apply { setPadding(0, dp(6), 0, 0) })
