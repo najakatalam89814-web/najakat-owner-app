@@ -271,3 +271,13 @@ These are Debug/Test APKs, not production-signed releases. Physical-device execu
 - **Physical-device status remains PENDING.** No checkbox in this document is marked passed by CI. Installation, four-app coexistence, role isolation, QR camera behavior, parcel lifecycle, OTP, network recovery, and privacy checks still require observed phone testing.
 - The Build #1764 APKs are Debug/Test builds, not production-signed releases. Do not use them for public bookings or real customer/payment data.
 - PR #14 remains Draft and unmerged. No production deployment or paid provider activation is implied.
+
+
+## Latest exact-head CI reference — 2026-12-29 (Build #1768)
+
+- Exact PR branch source head: `4d3a0249d97a19216fd231a06c25cc0b4858f999`.
+- GitHub Actions run [52483847919](https://github.com/najakatalam89814-web/actions/runs/52483847919) completed successfully. Backend syntax checks, complete backend tests, production-container build, all four Android Debug/Test APK builds, manifest/checksum generation, and artifact upload passed.
+- For a single acceptance session, download all four APKs from this same run and record the included manifest checksums; do not mix builds.
+- **Physical-device status remains PENDING.** CI does not mark any phone-testing checkbox passed. Installation, four-app coexistence, role isolation, QR camera behavior, parcel lifecycle, OTP, network recovery, and privacy checks still require observed phone testing.
+- These are Debug/Test builds, not production-signed releases. Do not use them for public bookings or real customer/payment data.
+- PR #14 remains Draft and unmerged. No production deployment or paid provider activation is implied.
