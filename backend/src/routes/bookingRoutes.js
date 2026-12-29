@@ -97,7 +97,7 @@ router.post(
     // Category selection alone is not enough: a user could otherwise describe
     // a prohibited perishable item under a permitted category. Reject clear
     // restricted-item terms in both English and Hindi before creating a parcel.
-    const restrictedItemPattern = /\\b(?:milk|curd|paneer|cheese|yogurt|yoghurt|meat|fish|egg|eggs|ice[ -]?cream|cooked[ -]?food|fresh[ -]?(?:fruit|vegetable|produce))\\b|दूध|दही|पनीर|मांस|मछली|अंडा|अंडे|आइस[ -]?क्रीम|पका[ -]?हुआ[ -]?खाना|ताज़ा[ -]?(?:फल|सब्ज़ी)|ताजा[ -]?(?:फल|सब्जी)/iu;
+    const restrictedItemPattern = /\b(?:milk|curd|paneer|cheese|yogurt|yoghurt|meat|fish|egg|eggs|ice[ -]?cream|cooked[ -]?food|fresh[ -]?(?:fruit|vegetable|produce))\b|दूध|दही|पनीर|मांस|मछली|अंडा|अंडे|आइस[ -]?क्रीम|पका[ -]?हुआ[ -]?खाना|ताज़ा[ -]?(?:फल|सब्ज़ी)|ताजा[ -]?(?:फल|सब्जी)/iu;
     if (restrictedItemPattern.test(parsed.data.itemDescription)) {
       return res.status(HTTP_STATUS.BAD_REQUEST).json({
         success: false,
