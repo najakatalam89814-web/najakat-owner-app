@@ -391,15 +391,21 @@ router.get(
   requireAuth,
   allowRoles(USER_ROLES.OWNER, USER_ROLES.CUSTOMER, USER_ROLES.SELLER, USER_ROLES.DELIVERY),
   (req, res) => {
-    const page = Math.max(1, Number.parseInt(req.query.page, 10) || DEFAULT_PAGINATION.PAGE);
-    const requestedLimit = Number.parseInt(req.query.limit, 10) || DEFAULT_PAGINATION.LIMIT;
-    const limit = Math.min(Math.max(1, requestedLimit), DEFAULT_PAGINATION.MAX_LIMIT);
+    const pagination = z.object({
+      page: z.coerce.number().int().min(1).max(1_000_000).default(DEFAULT_PAGINATION.PAGE),
+      limit: z.coerce.number().int().min(1).max(DEFAULT_PAGINATION.MAX_LIMIT).default(DEFAULT_PAGINATION.LIMIT),
+      hubQueue: z.enum(["true", "false"]).optional(),
+    }).strict().safeParse(req.query);
+    if (!pagination.success) {
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({
+        success: false,
+        message: "Invalid parcel list pagination or filter.",
+      });
+    }
+    const { page, limit, hubQueue } = pagination.data;
     const offset = (page - 1) * limit;
 
-    const hubQueueRequested = req.query.hubQueue === "true";
-    if (req.query.hubQueue !== undefined && !["true", "false"].includes(String(req.query.hubQueue))) {
-      return res.status(HTTP_STATUS.BAD_REQUEST).json({ success: false, message: "Invalid hubQueue filter." });
-    }
+    const hubQueueRequested = hubQueue === "true";
     if (hubQueueRequested && req.auth.role !== USER_ROLES.OWNER) {
       return res.status(HTTP_STATUS.FORBIDDEN).json({ success: false, message: "Only Owner can view the hub action queue." });
     }
