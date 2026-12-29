@@ -49,3 +49,11 @@ Do not enable public production traffic based solely on the successful CI run. D
 3. Deploy a staging instance and verify `req.ip`, forwarded-header handling, 429 behavior, and counters across restarts/instances using controlled test clients.
 4. Monitor rate-limit events without recording passwords, OTPs, tokens, full addresses, or other sensitive request data.
 5. Keep public launch blocked until these checks and the other release gates are evidenced.
+
+## Updated review — 2026-12-29
+
+- Support-case creation now has an additional per-authenticated-account limit: five attempts per 15 minutes. The limiter runs after authentication and role authorization, so its bucket key is the authenticated user ID rather than a client-supplied identifier.
+- `backend/test/supportRateLimit.test.js` verifies that the sixth attempt from one account receives HTTP 429 and that a different account has an independent bucket. The test uses invalid payloads intentionally: it confirms the limiter counts attempts before request-body validation, not only successfully created cases.
+- GitHub Actions Build #1734 (run `52442138110`) completed successfully on commit `74f47c3cde63307db3aa15198188de4261ea4ba8`: backend syntax/tests and production-container build passed; all four Android Debug/Test APK builds and artifact upload passed. Artifact ID `18112540032` contains the four test APKs and verification files.
+- This is an additional abuse-control layer, not a production closure. The support limiter, like the other default Express rate limiters, uses process-local in-memory counters. Counters reset on restart and are not shared between instances. A shared store, verified proxy configuration, monitoring, and controlled staging tests remain required before public production traffic.
+- No paid service, production secret, live customer data, deployment, signing key, or public release was changed.
