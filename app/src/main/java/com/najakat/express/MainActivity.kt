@@ -1305,37 +1305,68 @@ class MainActivity : Activity() {
         submit: Button
     ) {
         val token = accessToken
-        if (token.isNullOrBlank()) { status.text = "Seller लॉगिन जरूरी है।"; submit.isEnabled = false; return }
-        submit.isEnabled = false
-        status.text = "सत्यापित इलाके लोड हो रहे हैं..."
-        ApiClient.request("seller/pickup-localities?limit=100&offset=0", accessToken = token) { result ->
-            result.fold(
-                onSuccess = { response ->
-                    options.clear()
-                    val rows = response.optJSONArray("localities")
-                    if (rows != null) {
-                        for (i in 0 until rows.length()) {
-                            val row = rows.optJSONObject(i) ?: continue
-                            val id = row.optInt("id")
-                            if (id <= 0) continue
-                            val label = "${row.optString("locality_name")} • ${row.optString("block_name")} • ${row.optString("post_office_name")} • ${row.optString("pincode")}"
-                            options.add(PickupLocalityOption(id, label))
-                        }
-                    }
-                    (spinner.adapter as? ArrayAdapter<PickupLocalityOption>)?.notifyDataSetChanged()
-                    submit.isEnabled = options.isNotEmpty()
-                    status.text = if (options.isEmpty()) {
-                        "अभी कोई सत्यापित सक्रिय इलाका उपलब्ध नहीं है। Owner से इलाके की जाँच पूरी करवाएँ।"
-                    } else {
-                        "${options.size} सत्यापित इलाके उपलब्ध हैं। पता जमा करने के बाद Owner की मंजूरी जरूरी होगी।"
-                    }
-                },
-                onFailure = { error ->
-                    submit.isEnabled = false
-                    status.text = error.message ?: "सत्यापित इलाके लोड नहीं हुए।"
-                }
-            )
+        if (token.isNullOrBlank()) {
+            status.text = "Seller लॉगिन जरूरी है।"
+            submit.isEnabled = false
+            return
         }
+
+        options.clear()
+        (spinner.adapter as? ArrayAdapter<PickupLocalityOption>)?.notifyDataSetChanged()
+        submit.isEnabled = false
+
+        // Load every active locality page. The API caps each response at 100;
+        // reading only offset=0 silently hid all later localities in larger blocks.
+        fun loadPage(offset: Int) {
+            status.text = if (offset == 0) {
+                "सत्यापित इलाके लोड हो रहे हैं..."
+            } else {
+                "${options.size} इलाके मिले; बाकी सूची लोड हो रही है..."
+            }
+            ApiClient.request(
+                "seller/pickup-localities?limit=100&offset=$offset",
+                accessToken = token
+            ) { result ->
+                result.fold(
+                    onSuccess = { response ->
+                        val rows = response.optJSONArray("localities")
+                        val count = rows?.length() ?: 0
+                        if (rows != null) {
+                            for (i in 0 until rows.length()) {
+                                val row = rows.optJSONObject(i) ?: continue
+                                val id = row.optInt("id")
+                                if (id <= 0) continue
+                                val label = "${row.optString("locality_name")} • ${row.optString("block_name")} • ${row.optString("post_office_name")} • ${row.optString("pincode")}"
+                                if (options.none { it.id == id }) {
+                                    options.add(PickupLocalityOption(id, label))
+                                }
+                            }
+                        }
+
+                        val pagination = response.optJSONObject("pagination")
+                        val hasMore = pagination?.optBoolean("hasMore", false) == true
+                        if (hasMore && count > 0 && offset < 100000) {
+                            loadPage(offset + count)
+                        } else {
+                            (spinner.adapter as? ArrayAdapter<PickupLocalityOption>)?.notifyDataSetChanged()
+                            submit.isEnabled = options.isNotEmpty()
+                            status.text = if (options.isEmpty()) {
+                                "अभी कोई सत्यापित सक्रिय इलाका उपलब्ध नहीं है। Owner से इलाके की जाँच पूरी करवाएँ।"
+                            } else {
+                                "कुल ${options.size} सत्यापित इलाके उपलब्ध हैं। पता जमा करने के बाद Owner की मंजूरी जरूरी होगी।"
+                            }
+                        }
+                    },
+                    onFailure = { error ->
+                        // Do not allow submission from a partial list after a page fails.
+                        submit.isEnabled = false
+                        status.text = error.message ?: "सत्यापित इलाकों की पूरी सूची लोड नहीं हुई। दोबारा खोलकर प्रयास करें।"
+                    }
+                )
+            }
+        }
+
+        loadPage(0)
     }
 
     private fun showSellerTutorScreen() {
