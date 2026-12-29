@@ -714,3 +714,12 @@ The following are not safe to invent in source code or legal documents. They mus
 - `backend-test` and Android `build` jobs both completed with conclusion `success`. Backend syntax checks, full backend tests, and production-container build passed. All four Owner, Customer, Seller, and Delivery Debug/Test APKs built; manifest/checksum generation and artifact upload passed.
 - This verifies CI compilation and automated tests only. It does not establish physical-device acceptance, production signing, live integrations, or production readiness.
 - PR #14 remains open, Draft, and unmerged. No production deployment, paid provider activation, live payment collection, or Play Store publication occurred.
+
+
+## Latest exact-head CI verification — 2026-12-29 (Build #1777)
+
+- Exact PR #14 head: `17234db181125c1b11a42001dab374ef5c99e06d`.
+- GitHub Actions push run [52556850343](https://github.com/najakatalam89814-web/najakat-owner-app/actions/runs/52556850343) completed successfully for this exact head.
+- Both `backend-test` and Android `build` jobs completed with conclusion `success`. Backend syntax checks, full backend tests, and production-container build passed. All four Owner, Customer, Seller, and Delivery Debug/Test APKs built; manifest/checksum generation and artifact upload passed.
+- CI verifies automated checks only; it does not establish physical-device acceptance, production signing, live integrations, or production readiness.
+- PR #14 remains open, Draft, and unmerged. No production deployment, paid provider activation, live payment collection, or Play Store publication occurred.
