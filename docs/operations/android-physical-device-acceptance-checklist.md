@@ -289,3 +289,12 @@ These are Debug/Test APKs, not production-signed releases. Physical-device execu
 - Four Debug/Test APKs were built and uploaded together as artifact ID `18158283128`. The artifact has not been downloaded and independently inspected in this review; use its own manifest when conducting acceptance and do not reuse hashes from an older build.
 - **Physical-device acceptance remains PENDING.** No test checkbox is passed by this CI result. Install all four APKs from this one artifact on the target phone and record observed results for login/role isolation, parcel booking and status journey, hub scan/QR, delivery OTP, network recovery, and data privacy.
 - Debug/Test APKs are not production-signed and must not be used for public bookings or real customer/payment data. PR #14 remains Draft and unmerged.
+
+
+## Latest exact-head phone-test reference — Build #1775 (2026-12-29)
+
+- Exact PR #14 head: `dfb7614697fab2916547a7b31019312c43af8a25`.
+- GitHub Actions PR run [52556231996](https://github.com/najakatalam89814-web/najakat-owner-app/actions/runs/52556231996) passed both backend-test and Android build jobs; four Debug/Test APKs and their manifest/checksum files were uploaded together.
+- Use only the four APKs from this same artifact for one acceptance session; verify the included manifest before installation.
+- **Physical-device acceptance remains PENDING.** CI does not mark installation, four-app coexistence, role isolation, booking/tracking, hub QR scanning, delivery OTP, network recovery, or privacy checks as passed. Record only observed phone results.
+- These are Debug/Test APKs, not production-signed releases. Do not use them for public bookings or real customer/payment data. PR #14 remains Draft and unmerged.
