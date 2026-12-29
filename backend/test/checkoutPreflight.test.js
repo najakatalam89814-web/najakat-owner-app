@@ -136,8 +136,11 @@ test("preflight recognizes only a current Owner-approved Seller pickup locality"
   assert.equal(response.status, 200);
   const body = await response.json();
   assert.equal(body.sellers[0].exactPickupLocalityVerified, true);
-  assert.equal(body.sellers[0].pickupLocality, "Kasba Ward 1");
-  assert.equal(body.sellers[0].pickupPincode, "854330");
+  assert.equal(Object.hasOwn(body.sellers[0], "pickupAddress"), false);
+  assert.equal(Object.hasOwn(body.sellers[0], "pickupLocality"), false);
+  assert.equal(Object.hasOwn(body.sellers[0], "pickupBlock"), false);
+  assert.equal(Object.hasOwn(body.sellers[0], "pickupPostOffice"), false);
+  assert.equal(Object.hasOwn(body.sellers[0], "pickupPincode"), false);
   assert.deepEqual(body.sellers[0].blockers, []);
   assert.equal(body.blockers.some((item) => item.code === "SELLER_PICKUP_DETAILS_NOT_VERIFIED"), false);
   assert.equal(body.blockers.some((item) => item.code === "SHIPPING_QUOTE_NOT_AVAILABLE"), true);
