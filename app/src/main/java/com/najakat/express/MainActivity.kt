@@ -120,10 +120,42 @@ class MainActivity : Activity() {
                         showLoginScreen()
                     }
                 },
-                onFailure = {
-                    accessToken = null
-                    SessionStore.clear(this@MainActivity)
-                    showLoginScreen()
+                onFailure = { error ->
+                    if (error is ApiHttpException && error.statusCode == 401) {
+                        // Only a confirmed authentication failure should erase a saved session.
+                        accessToken = null
+                        SessionStore.clear(this@MainActivity)
+                        showLoginScreen()
+                    } else {
+                        // A temporary network/server problem must not sign the user out.
+                        val retryPage = LinearLayout(this@MainActivity).apply {
+                            orientation = LinearLayout.VERTICAL
+                            gravity = Gravity.CENTER
+                            setPadding(dp(24), dp(24), dp(24), dp(24))
+                            setBackgroundColor(backgroundColor)
+                        }
+                        retryPage.addView(
+                            makeText(
+                                "सर्वर से संपर्क नहीं हो पाया। आपका लॉगिन सुरक्षित है। इंटरनेट जाँचकर दोबारा प्रयास करें।",
+                                16, navy, true, Gravity.CENTER
+                            )
+                        )
+                        val retryButton = Button(this@MainActivity).apply {
+                            text = "दोबारा प्रयास करें"
+                            setOnClickListener { validateSavedSession(token) }
+                        }
+                        retryPage.addView(retryButton, itemParams())
+                        val logoutButton = Button(this@MainActivity).apply {
+                            text = "लॉगआउट"
+                            setOnClickListener {
+                                accessToken = null
+                                SessionStore.clear(this@MainActivity)
+                                showLoginScreen()
+                            }
+                        }
+                        retryPage.addView(logoutButton, itemParams())
+                        setContentView(retryPage)
+                    }
                 }
             )
         }
