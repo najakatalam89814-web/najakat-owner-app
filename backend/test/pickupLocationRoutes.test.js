@@ -125,6 +125,17 @@ test("Owner approval is role-protected, audited, and only applies to current pen
   assert.equal(row.reviewed_by, ownerId);
   assert.ok(row.reviewed_at);
   assert.equal(row.is_current, 1);
+
+  // Owner approval must update the canonical seller profile used by booking.
+  const profile = db.prepare(
+    "SELECT pickup_address, service_area, approval_status, approved_by, approved_at FROM seller_profiles WHERE user_id = ?",
+  ).get(sellerId);
+  assert.equal(profile.pickup_address, pickup.addressLine);
+  assert.equal(profile.service_area, "Kasba, Purnia");
+  assert.equal(profile.approval_status, "APPROVED");
+  assert.equal(profile.approved_by, ownerId);
+  assert.ok(profile.approved_at);
+
   assert.equal(db.prepare("SELECT COUNT(*) AS count FROM audit_logs WHERE action = 'SELLER_PICKUP_LOCATION_APPROVED'").get().count, 1);
 
   const repeat = await fetch(`${baseUrl}/api/v1/owner/seller-pickup-locations/${submitted.id}/review`, {
