@@ -11,10 +11,10 @@
 - GitHub artifact digest: `sha256:49c2d89d66bc2acce1602caa69d9d16c2de2ca04b0a478794fe1a2fa9cfea1eb`.
 - Downloaded ZIP integrity and all four APK entries in `SHA256SUMS.txt` were verified.
 - APK SHA-256:
-  - Customer: `61d8906b6ed3f9f74c73e0130b010c69b816d16ae92ce772a4632c2ced6e7231`
-  - Delivery: `7c7c2f2923cc046d240cfa43439520969216fef4018d657f76c50489cef3ff5a`
-  - Owner: `c551027c0f58c9fef1a6e2946994776419d7b7bb50cbac7654a361782add1802`
-  - Seller: `2b69fd6c77d2adb42bada7b8a4efdf53bf58a39cd0c272cb8165708eef6d3912`
+  - Customer: `14e734e293982ffff52562f3d0d950b3b1fe4b5468287599af1a222ecafe4300`
+  - Delivery: `6de7af74d2ae0b4c1933de515eae0c1a84310a1333fc2858fd63e02d01f16928`
+  - Owner: `306c21ed44a53d4fdd97d6edda2608338488a75e09d1feab695b7ded02bf70b6`
+  - Seller: `d9e571416ebd3ead47c44db5bf3e9a7e1f1ea5bb50cb6ed88cd3f18c47434f3a`
 
 ## Build #1707 — pull request validation
 
@@ -27,7 +27,7 @@
 - Artifact ID: `18107799110`, name `Najakat-Express-Test-APKs`.
 - GitHub artifact digest: `sha256:2b4576d8865cc6a02c16e96ee8f9472e66e70b07b8251dae91ba82e96d28a618`.
 - Downloaded ZIP integrity and all four APK entries in `SHA256SUMS.txt` were verified.
-- The PR merge-commit APK checksums matched the corresponding Build #1706 APK checksums for all four app variants.
+- The four PR merge-commit APK checksums were independently verified against the PR artifact's own `SHA256SUMS.txt`. They are different from Build #1706's APK checksums; the artifacts were built from different tested commits.
 
 ## Scope and limitations
 
