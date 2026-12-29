@@ -187,6 +187,10 @@ test("Booking rejects invalid PIN, unsupported service area and restricted parce
     "पनीर का पैकेट",
     "ताजा फल और सब्जी",
     "पका हुआ खाना",
+    "Fresh vegetables for cooking",
+    "Fresh fruits box",
+    "ताजी सब्जियां",
+    "Ready-to-eat meals",
   ]) {
     const restrictedDescription = await requestBooking(customerId, "CUSTOMER", {
       ...validBooking,
