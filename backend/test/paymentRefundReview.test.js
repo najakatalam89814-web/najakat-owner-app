@@ -431,9 +431,13 @@ test("Seller and Delivery Partner see payment status but not customer refund or 
 
 
 test("customer refund requests are rate limited per authenticated account", async () => {
+  let limitedCustomerPhone = 9210000100;
+  while (db.prepare("SELECT 1 FROM users WHERE phone = ?").get(String(limitedCustomerPhone))) {
+    limitedCustomerPhone += 1;
+  }
   const limitedCustomerId = Number(db.prepare(
-    "INSERT INTO users (full_name, phone, role) VALUES ('Refund Limit Customer', '9210000099', 'CUSTOMER')",
-  ).run().lastInsertRowid);
+    "INSERT INTO users (full_name, phone, role) VALUES ('Refund Limit Customer', ?, 'CUSTOMER')",
+  ).run(String(limitedCustomerPhone)).lastInsertRowid);
   const limitedParcelId = Number(db.prepare(`
     INSERT INTO parcels (
       tracking_id, customer_id, sender_name, sender_phone, pickup_address,
