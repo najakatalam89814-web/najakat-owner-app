@@ -41,3 +41,12 @@ Status: implementation specification; not a claim that registration OTP is imple
 ## Client compatibility
 
 Before changing the registration contract, inspect all four Android clients and any API documentation for calls to the three registration endpoints. Coordinate the request/verify screens and stable error codes with the clients. Do not silently retain the old one-step customer endpoint as a bypass.
+
+## Android client inspection (2026-12-30)
+
+- The four Android app variants share one authentication screen in `app/src/main/java/com/najakat/express/MainActivity.kt` and one HTTPS API client in `ApiClient.kt`.
+- The current screen posts Customer registration to `auth/register`, Seller registration to `auth/register-seller`, and Delivery registration to `auth/register-delivery`. It expects a direct session response for Customer and a pending-approval message for Seller/Delivery.
+- The existing registration form collects full name, 10-digit phone, password, and role-specific Seller/Delivery fields. It has no mobile OTP entry or verify action.
+- A safe implementation must replace this one-step flow with a two-stage request/verify flow in the shared screen and keep the role-specific payload intact. Login must remain separate.
+- The current SMS service is delivery-OTP-specific. Registration OTP needs a separate service function and challenge storage; reusing parcel delivery OTP routes or database rows would mix two different security purposes.
+- CI run `52799774704` for commit `f0a8688613f49f60364215da5c49bb86d2816a78` passed the backend-test job. The Android build job was still running at inspection time; no final Android build result is claimed here.
