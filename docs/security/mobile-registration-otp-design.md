@@ -116,3 +116,17 @@ The shared `showAuthScreen(register = true)` should become a two-stage screen wi
 - Implement the Android shared flow and add UI-level or API contract tests where the current project supports them.
 - Run the complete backend test suite, backend syntax check/container build, and all four Android flavor builds on the exact final commit.
 - Keep SMS sending disabled in all environments until provider identity, approved template/DLT, actual per-message cost, credentials, provider-side spending cap, and explicit activation approval are verified. The approved ₹1,000 remains a one-time software cap only; it is not permission to top up or send live SMS.
+
+
+## Verified backend implementation notes (2026-12-30)
+
+A second source-level inspection confirmed the following details that must be respected by the implementation:
+
+- The database module is `backend/src/config/database.js`. Its migration runner creates `schema_migrations` and applies versions 1 through 7 sequentially using immediate SQLite transactions. Registration OTP must be implemented as migration 8 in this same runner; do not create a parallel migration mechanism or alter historical migrations.
+- The `users` table already has nullable `phone_verified_at`. Migration 8 should preserve existing rows as unverified unless there is a separately reviewed and evidenced verification process; do not backfill verification timestamps.
+- `backend/src/services/smsNotificationService.js` is specifically a parcel-delivery OTP sender. It uses the existing `SMS_SEND_ENABLED`, `SMS_PROVIDER`, and MSG91 delivery template settings. Registration OTP must have a distinct message purpose/template configuration and must not silently reuse the parcel-delivery template or challenge records.
+- The current SMS sender returns `NOT_CONFIGURED` when sending is disabled. A registration challenge must fail closed on that result: do not persist an account, return a code, or issue a token. Do not turn on `SMS_SEND_ENABLED` as part of code deployment.
+- The auth integration tests live in `backend/test/authLogin.test.js`, `backend/test/authDuplicateRegistration.test.js`, and `backend/test/authRegistrationRateLimit.test.js`. They currently encode legacy registration behavior and must be revised together; leaving old tests passing by keeping a working legacy endpoint would preserve the security bypass.
+- The backend package uses Node's built-in test runner (`node --test`) and SQLite via `better-sqlite3`. Migration and challenge concurrency tests should use isolated temporary database paths, as the existing auth tests do.
+
+This source inspection is not an implementation or a live OTP test. The three legacy registration routes remain active until the coordinated backend + Android change is complete and passes CI. No provider settings, secrets, deployment environment, or paid messaging configuration were changed.
