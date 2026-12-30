@@ -948,6 +948,79 @@ export function initializeDatabase() {
     }).immediate();
   }
 
+
+  // Version 8 creates the durable foundation for mobile-number registration verification.
+  // OTP values are never stored here; only keyed hashes and lifecycle metadata belong in this table.
+  const phoneVerificationVersion = 8;
+  const phoneVerificationApplied = db.prepare(
+    "SELECT 1 FROM schema_migrations WHERE version = ?",
+  ).get(phoneVerificationVersion);
+
+  if (!phoneVerificationApplied) {
+    db.transaction(() => {
+      db.exec(`
+        CREATE TABLE phone_verification_challenges (
+          id TEXT PRIMARY KEY CHECK (length(id) BETWEEN 32 AND 80),
+          phone TEXT NOT NULL CHECK (length(phone) = 10),
+          purpose TEXT NOT NULL CHECK (
+            purpose IN ('CUSTOMER_REGISTRATION', 'SELLER_REGISTRATION', 'DELIVERY_REGISTRATION', 'PHONE_CHANGE')
+          ),
+          payload_json TEXT NOT NULL,
+          password_hash TEXT NOT NULL,
+          code_hmac TEXT NOT NULL,
+          expires_at TEXT NOT NULL,
+          resend_after TEXT NOT NULL,
+          attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts BETWEEN 0 AND 5),
+          consumed_at TEXT,
+          invalidated_at TEXT,
+          created_ip_hash TEXT,
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          CHECK (consumed_at IS NULL OR invalidated_at IS NULL)
+        );
+
+        CREATE INDEX idx_phone_verification_phone_purpose
+          ON phone_verification_challenges(phone, purpose, created_at DESC);
+        CREATE INDEX idx_phone_verification_expiry
+          ON phone_verification_challenges(expires_at);
+
+        CREATE TABLE phone_verification_usage (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          phone_hash TEXT NOT NULL,
+          ip_hash TEXT NOT NULL,
+          purpose TEXT NOT NULL CHECK (
+            purpose IN ('CUSTOMER_REGISTRATION', 'SELLER_REGISTRATION', 'DELIVERY_REGISTRATION', 'PHONE_CHANGE')
+          ),
+          event_type TEXT NOT NULL CHECK (
+            event_type IN ('CHALLENGE_CREATED', 'OTP_SENT', 'OTP_RESENT', 'VERIFY_FAILED', 'VERIFY_SUCCEEDED', 'PROVIDER_FAILED', 'RATE_LIMITED')
+          ),
+          estimated_cost_paise INTEGER NOT NULL DEFAULT 0 CHECK (estimated_cost_paise >= 0),
+          created_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );
+
+        CREATE INDEX idx_phone_verification_usage_phone
+          ON phone_verification_usage(phone_hash, created_at DESC);
+        CREATE INDEX idx_phone_verification_usage_ip
+          ON phone_verification_usage(ip_hash, created_at DESC);
+        CREATE INDEX idx_phone_verification_usage_created
+          ON phone_verification_usage(created_at DESC);
+
+        CREATE TRIGGER phone_verification_usage_no_update
+        BEFORE UPDATE ON phone_verification_usage
+        BEGIN
+          SELECT RAISE(ABORT, 'Phone verification usage is append-only');
+        END;
+        CREATE TRIGGER phone_verification_usage_no_delete
+        BEFORE DELETE ON phone_verification_usage
+        BEGIN
+          SELECT RAISE(ABORT, 'Phone verification usage cannot be deleted');
+        END;
+
+        INSERT INTO schema_migrations (version, name)
+        VALUES (8, 'mobile_registration_phone_verification_foundation');
+      `);
+    }).immediate();
+  }
+
   return db;
 }
 
