@@ -63,3 +63,56 @@ A second source-level inspection on branch head `6722ab15339ee4d0e89da697f71b83b
 - The four Android variants use a shared registration form and currently expect the old route responses. Backend and Android changes must land together on the working branch, followed by the full backend and four-flavor CI run.
 
 No OTP implementation, SMS provider activation, DLT purchase, wallet top-up, production environment change, or paid service activation is included in this audit update. Until the coordinated implementation and tests pass, registration must be treated as not phone-verified and the app must not be described as production-ready.
+
+
+## Proposed versioned API contract for coordinated implementation (2026-12-30)
+
+The client and backend implementation should use the following contract. It intentionally replaces the three legacy one-step registration routes; those routes must return a safe deprecation/validation error and must never create accounts after this change.
+
+### 1. Start registration challenge
+
+- Endpoint: `POST /api/v1/auth/registration-challenges`
+- Body: the existing role-specific registration payload plus `role` set to `CUSTOMER`, `SELLER`, or `DELIVERY`.
+- Validation: use the existing strict Zod schemas and the current 10-digit Indian mobile rule. Reject `OWNER` and unknown fields.
+- Success response: `{ success: true, challengeId: "<opaque-random-id>", expiresInSeconds: 300, resendAfterSeconds: 60, message: "Verification code sent if delivery is available." }`.
+- Never return the OTP, OTP hash, payload hash, provider response, or account token.
+- Provider disabled, provider error, and budget denial must not disclose whether the phone is already registered. Return a stable safe error code and generic user message. No account is created.
+
+### 2. Verify registration challenge
+
+- Endpoint: `POST /api/v1/auth/registration-challenges/verify`
+- Body: `{ challengeId, code }`; challenge ID is high-entropy and code must be exactly six decimal digits.
+- On success, consume the challenge exactly once and create the account atomically from the server-held registration payload.
+- CUSTOMER response: `{ success: true, role: "CUSTOMER", user: { id, fullName, phone, role, isActive: true }, accessToken, tokenType: "Bearer", expiresIn }`.
+- SELLER/DELIVERY response: `{ success: true, role, userId, approvalStatus: "PENDING", loginEnabled: false, message }`. Never issue a token until Owner approval.
+- On wrong, expired, consumed, locked, or unknown challenge return a generic verification failure; do not reveal which condition applies.
+
+### 3. Resend
+
+- Endpoint: `POST /api/v1/auth/registration-challenges/:challengeId/resend`
+- Enforce at least 60 seconds between sends, per-phone and per-IP windows, a small maximum resend count, and the same atomic budget reservation. Resending invalidates the previous code and rotates the nonce/hash.
+- Do not extend the original registration payload validity indefinitely. Set a fixed overall challenge lifetime and require a fresh start after it expires.
+
+### 4. Persistence and concurrency
+
+- Migration v8 should add a dedicated `registration_otp_challenges` table with opaque ID, phone, role, encrypted-at-rest or otherwise protected server-side registration payload, keyed HMAC, random nonce/salt, expiry, attempts, resend counters/timestamps, consumed timestamp, and created timestamp. Keep all challenge identifiers unique.
+- Add a separate append-only `registration_otp_usage` ledger with idempotency key, reserved/settled/refunded state, conservative integer cost in paise, provider outcome code, and timestamps. Never store OTP or provider credentials in this ledger.
+- Budget reservation and challenge send-state transition must be serialized in an immediate SQLite transaction. A provider submission must not occur if the budget reservation cannot be committed. Settle the reservation once after the provider outcome; ambiguous provider outcomes must remain reserved until reconciled rather than automatically releasing spend.
+- The HMAC key and payload encryption key must be separate high-entropy secrets supplied only through server environment. If either is absent, the route fails closed. Do not derive keys from JWT_SECRET.
+- Challenge verification must use a constant-time comparison of fixed-length HMAC digests. Increment attempts transactionally and consume the challenge in the same transaction as account creation.
+
+### 5. Android shared-screen states
+
+The shared `showAuthScreen(register = true)` should become a two-stage screen without changing login:
+1. Details stage: retain name, phone, password, and existing Seller/Delivery fields. Submit once to the challenge endpoint with the correct role.
+2. Code stage: hide or lock the registration details, show a six-digit numeric input, Verify and Resend controls, expiry/resend countdown text, and a way to cancel and restart. Never display or autofill a code from an API response.
+3. Disable duplicate taps while a request is in flight. Do not keep the raw password in a static/global field or logs; retain only in the current screen state if required for retry, and clear it after success/cancel.
+4. On verified CUSTOMER response, validate role and token then use the existing encrypted SessionStore. For SELLER/DELIVERY, show the pending Owner approval state and return to login.
+5. Handle timeout/network loss as an unknown send outcome: tell the user to wait for the resend cooldown and query/retry safely; do not create a second account or assume SMS was delivered.
+
+### 6. Implementation gates
+
+- Add backend unit/integration tests for the full lifecycle, concurrent verification, concurrent spend reservation, and all fail-closed conditions before wiring the Android UI.
+- Implement the Android shared flow and add UI-level or API contract tests where the current project supports them.
+- Run the complete backend test suite, backend syntax check/container build, and all four Android flavor builds on the exact final commit.
+- Keep SMS sending disabled in all environments until provider identity, approved template/DLT, actual per-message cost, credentials, provider-side spending cap, and explicit activation approval are verified. The approved ₹1,000 remains a one-time software cap only; it is not permission to top up or send live SMS.
