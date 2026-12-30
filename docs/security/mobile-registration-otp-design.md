@@ -50,3 +50,16 @@ Before changing the registration contract, inspect all four Android clients and 
 - A safe implementation must replace this one-step flow with a two-stage request/verify flow in the shared screen and keep the role-specific payload intact. Login must remain separate.
 - The current SMS service is delivery-OTP-specific. Registration OTP needs a separate service function and challenge storage; reusing parcel delivery OTP routes or database rows would mix two different security purposes.
 - CI run `52799774704` for commit `f0a8688613f49f60364215da5c49bb86d2816a78` passed the backend-test job. The Android build job was still running at inspection time; no final Android build result is claimed here.
+
+
+## Backend contract re-check (2026-12-30)
+
+A second source-level inspection on branch head `6722ab15339ee4d0e89da697f71b83b743a4cd89` confirmed these implementation blockers:
+
+- The three current public routes are still one-step account-creation routes. Customer registration creates an active account and immediately returns a JWT; Seller and Delivery registration create inactive accounts but do not verify phone ownership before persisting the accounts.
+- The password-login query checks account activation and password but does not require `phone_verified_at IS NOT NULL`. Therefore, merely adding a new OTP screen or endpoint would not close the existing bypass.
+- The current regression test `backend/test/authLogin.test.js` explicitly asserts the one-step Customer token response and successful Seller/Delivery submissions without OTP. Those assertions must be replaced with challenge/verification contract tests as part of the same coordinated change.
+- Database schema migration history currently ends at version 7. A registration challenge and spend ledger require a new forward-only migration; parcel delivery OTP rows must remain separate.
+- The four Android variants use a shared registration form and currently expect the old route responses. Backend and Android changes must land together on the working branch, followed by the full backend and four-flavor CI run.
+
+No OTP implementation, SMS provider activation, DLT purchase, wallet top-up, production environment change, or paid service activation is included in this audit update. Until the coordinated implementation and tests pass, registration must be treated as not phone-verified and the app must not be described as production-ready.
