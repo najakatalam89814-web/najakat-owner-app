@@ -130,3 +130,10 @@ A second source-level inspection confirmed the following details that must be re
 - The backend package uses Node's built-in test runner (`node --test`) and SQLite via `better-sqlite3`. Migration and challenge concurrency tests should use isolated temporary database paths, as the existing auth tests do.
 
 This source inspection is not an implementation or a live OTP test. The three legacy registration routes remain active until the coordinated backend + Android change is complete and passes CI. No provider settings, secrets, deployment environment, or paid messaging configuration were changed.
+
+## Latest CI verification (2026-12-30)
+
+- Workflow run `52801869842` for branch `work/owner-delivery-finance-operations` at head commit `91432aba7478e134c0fadc4bafdc88743d9193d6` completed successfully.
+- The `backend-test` job and the `build` job both completed with `success`. The build job generated the four Debug/Test APKs and uploaded artifact `Najakat-Express-Test-APKs` (artifact ID `18260614065`).
+- This CI result verifies the code currently on that branch builds and its existing backend tests pass. It does **not** verify registration OTP: the current auth routes still expose the legacy one-step registration endpoints, the login query does not require `phone_verified_at`, and the Android registration screen still calls those legacy endpoints.
+- The APK artifact is for testing only; it is not a production-signed release. No OTP provider was enabled and no paid SMS was sent.
