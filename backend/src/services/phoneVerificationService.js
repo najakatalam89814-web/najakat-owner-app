@@ -141,9 +141,16 @@ export function reserveRegistrationOtpSpend({
 
   const reserve = db.transaction(() => {
     const existing = db.prepare(
-      "SELECT estimated_cost_paise FROM phone_verification_spend_reservations WHERE request_key = ?",
+      "SELECT phone_hash, ip_hash, purpose, estimated_cost_paise FROM phone_verification_spend_reservations WHERE request_key = ?",
     ).get(requestKey);
-    if (existing) return { allowed: true, reserved: true, duplicate: true, reservedCostPaise: existing.estimated_cost_paise };
+    if (existing) {
+      const sameRequest = existing.phone_hash === phoneHash &&
+        existing.ip_hash === ipHash &&
+        existing.purpose === purpose &&
+        existing.estimated_cost_paise === estimatedCostPaise;
+      if (!sameRequest) return { allowed: false, reason: "REQUEST_KEY_CONFLICT" };
+      return { allowed: true, reserved: true, duplicate: true, reservedCostPaise: existing.estimated_cost_paise };
+    }
 
     const spent = db.prepare(
       "SELECT COALESCE(SUM(estimated_cost_paise), 0) AS total FROM phone_verification_spend_reservations WHERE created_at >= ?",
