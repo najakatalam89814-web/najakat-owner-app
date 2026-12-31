@@ -81,3 +81,13 @@ This review authorizes no spending, SMS/WhatsApp activation, payment-provider ac
 - Rechecked the current branch authentication route: public Customer registration still creates an active account and returns a bearer token without phone verification. Seller and Delivery Partner registration remain pending Owner approval. The OTP challenge routes remain a documented target contract and are not mounted in the API server.
 - Therefore, do not represent phone verification as implemented. Keep the public release blocked until the Android/API challenge lifecycle and a real approved delivery provider are completed and tested, or an explicitly approved alternative verification method is adopted.
 - No runtime code, provider configuration, production secret, paid service, deployment, or PR merge was changed by this refresh.
+
+
+## Atomic registration completion and latest CI verification — 2026-12-31
+
+- Added an optional synchronous completion callback to `consumeRegistrationChallenge`. When supplied, challenge consumption and the callback's account/profile database writes execute inside the same SQLite transaction. If account creation fails, the transaction rolls back and the challenge remains unconsumed; asynchronous callbacks are rejected.
+- Added backend regression tests for successful atomic account creation and rollback after a simulated account-creation failure. Updated `docs/operations/registration-otp-api-contract.md` to require this transaction pattern when the future verify route creates or activates an account.
+- Exact branch head `915dfbf84326ce87bedbfa23e5708c21b1addbc1` passed GitHub Actions Build #1945 (push, run `52993400736`): backend syntax checks, all backend tests, production-container build, all four Android Debug APK builds, manifest generation, and artifact upload succeeded.
+- Artifact `Najakat-Express-Test-APKs` (ID `18341242550`) was downloaded. It contains Owner, Customer, Seller, and Delivery Debug APKs plus `SHA256SUMS.txt`; all four APK SHA-256 entries were independently verified against the archive contents. These remain Debug/Test APKs, not production-signed releases.
+- PR #14 remains open, Draft, and unmerged. The new atomic callback is a tested service foundation only: the OTP challenge routes are still not mounted, Android still has no OTP registration flow, and no SMS provider is configured. Do not represent end-to-end phone verification as complete.
+- No paid provider, production secret, deployment, signing key, billing, or public release was enabled or changed.
