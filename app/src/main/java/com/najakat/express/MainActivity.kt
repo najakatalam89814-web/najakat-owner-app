@@ -979,11 +979,27 @@ class MainActivity : Activity() {
 
         page.addView(
             makeText(
-                "कंपनी का सार्वजनिक हेल्पलाइन नंबर अभी उपलब्ध नहीं है। कृपया ऐप से सहायता रिक्वेस्ट भेजें।",
-                14, muted, false
+                "NAJAKAT EXPRESS कंपनी सहायता: 8095915180",
+                14, navy, true
             ),
             itemParams()
         )
+        val callButton = Button(this).apply {
+            text = "कंपनी को फोन करें: 8095915180"
+            isAllCaps = false
+            setOnClickListener {
+                startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:8095915180")))
+            }
+        }
+        page.addView(callButton, itemParams())
+        val whatsappButton = Button(this).apply {
+            text = "WhatsApp पर संदेश भेजें"
+            isAllCaps = false
+            setOnClickListener {
+                startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://wa.me/918095915180")))
+            }
+        }
+        page.addView(whatsappButton, itemParams())
 
         val status = makeText("सहायता रिक्वेस्ट लोड हो रही है।", 14, muted, false)
         page.addView(status, itemParams())
