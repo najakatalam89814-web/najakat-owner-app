@@ -181,6 +181,12 @@ test("OTP resend observes cooldown, throttling and invalidates the previous code
     code: "666666", now: now + 61000,
   });
   assert.equal(resent.resent, true);
+  const duplicateResend = resendRegistrationChallenge({
+    db, challengeId: first.challengeId, phone: "9876543215",
+    purpose: "CUSTOMER_REGISTRATION", ipAddress: "192.0.2.15",
+    code: "777777", now: now + 62000,
+  });
+  assert.deepEqual(duplicateResend, { resent: false, reason: "INVALID_OR_EXPIRED" });
   assert.equal(consumeRegistrationChallenge({
     db, challengeId: first.challengeId, phone: "9876543215",
     purpose: "CUSTOMER_REGISTRATION", code: "555555", now: now + 62000,
