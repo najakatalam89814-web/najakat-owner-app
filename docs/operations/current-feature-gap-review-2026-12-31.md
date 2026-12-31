@@ -2,7 +2,7 @@
 
 ## Scope and evidence
 
-This review is based on PR #14 head `493c7652603073fd8246923f3c8b8fb279c9389f`. It covers the shared Android registration path, backend authentication routes, OTP-related service foundations, and registration-payload encryption tests.
+This review is based on PR #14 head `57c2dde6dc662414df014cfc64f6c070ab8c3449`. It covers the shared Android registration path, backend authentication routes, OTP-related service foundations, registration-payload encryption, and current release gates.
 
 This is a source-code and CI review. It does not represent physical-device acceptance, production security approval, or a live-service test.
 
@@ -13,8 +13,11 @@ This is a source-code and CI review. It does not represent physical-device accep
 - Seller and Delivery Partner registration creates inactive, pending accounts; login rejects inactive accounts.
 - Owner approval UI and backend approval workflow are present.
 - Registration OTP foundations include challenge/usage storage, throttling, secure code hashing, encrypted pending payloads, and append-only spend reservations.
-- Registration-payload encryption uses AES-256-GCM, a fresh nonce, authenticated context (challenge ID, phone, and purpose), and strict envelope/key encoding checks.
-- Commit `493c7652603073fd8246923f3c8b8fb279c9389f` passed GitHub Actions Build #1911 (run `52987185249`): backend syntax/tests and production-container build passed; all four Android Debug APKs built and the artifact uploaded. The artifact's four APK SHA-256 checksums were verified after download.
+- Registration-payload encryption now supports a versioned `v2` AES-256-GCM envelope with a key identifier, fresh nonce, authenticated context (envelope version, key ID, challenge ID, phone, and purpose), and strict envelope/key encoding checks. Reads can use retained key-ring entries; legacy `v1` payloads remain readable through the legacy key during migration.
+- Production writes require the configured versioned key ring. The active key ID and key-ring JSON are documented in `docs/operations/registration-payload-key-management.md`; no real key material is committed.
+- Key-management operations are documented, including secure secret custody, backup, rotation, rollback, old-key retention/retirement, restore drills, and incident response. Actual production secret provisioning and operational drills remain uncompleted.
+- The exact current head `57c2dde6dc662414df014cfc64f6c070ab8c3449` passed both GitHub Actions run #1933 (push, run `52991650700`) and run #1934 (pull request, run `52991653540`). Backend syntax/tests and production-container build passed; all four Android Debug APK builds and artifact upload passed.
+- The downloaded artifact from run #1933 contains Owner, Customer, Seller, and Delivery Debug APKs. All four APK SHA-256 checksums matched `SHA256SUMS.txt`. The artifact is a Debug/Test build, not a production-signed release.
 
 CI proves automated tests and compilation only. It does not prove a working production OTP provider, physical-device acceptance, or production readiness.
 
@@ -25,24 +28,26 @@ CI proves automated tests and compilation only. It does not prove a working prod
 - Android registration still submits directly to `auth/register`, `auth/register-seller`, or `auth/register-delivery`.
 - Customer registration currently creates an active account and returns a bearer token without a phone-verification step.
 - Seller and Delivery Partner applications are stored as pending without phone verification.
-- There is no complete public challenge-to-provider-to-verified-account flow wired to the Android registration screen.
+- The challenge, resend, and verify routes in `docs/operations/registration-otp-api-contract.md` are a documented target contract, not a completed public Android-to-provider flow.
 - The OTP sender remains fail-closed; no SMS provider is active and no SMS should be sent or paid balance added without explicit Owner approval.
+- Spend-reservation foundations are not wired to a provider send path and no positive monthly budget has been approved.
 
-**Required completion:** define and implement one coherent challenge lifecycle; connect Android screens to request, enter, resend, and verify OTP; create or activate an account only after successful verification; enforce verified-phone policy on login and protected account actions; migrate existing accounts safely; and add API plus Android end-to-end tests. Do not disable existing registration routes until the replacement flow is fully implemented and tested.
+**Required completion:** implement one coherent challenge lifecycle; connect Android screens to request, enter, resend, and verify OTP; create or activate an account only after successful verification; enforce verified-phone policy on login and protected account actions; migrate existing accounts safely; and add API plus Android end-to-end tests. Do not disable existing registration routes until the replacement flow is fully implemented and tested.
 
-### 2. Registration encryption key rotation is not production-ready
+### 2. Registration encryption operations are not production-ready
 
-- The current encrypted payload envelope is `v1` and does not include a key identifier.
-- Decryption reads one environment key only. Replacing that key while pending encrypted challenges exist makes those payloads unreadable.
-- The operational runbook therefore requires key-versioned selection, overlapping read keys, retention-aware retirement, recovery tests, and rollback design before production use.
+- The versioned v2 envelope and key-ring selection are implemented and covered by backend tests; this supersedes the earlier single-key-only v1 design.
+- Production key-ring values have not been provisioned in a secure production secret store.
+- Key custody, backup/restore, rotation and rollback drills, retention-based retirement, and incident-response readiness have not been performed in production.
 
-**Required completion:** implement and test a versioned envelope/key-selection design before any production registration payload is stored. Keep OTP registration disabled until key custody, backup/restore, and rotation are approved.
+**Required completion:** provision and protect the key ring through an approved secret-management process, complete backup/restore and rotation drills, and obtain Owner approval before storing production registration payloads. Keep registration OTP disabled until these operational controls are validated.
 
 ### 3. Some menu entries are information-only
 
 - Known operational screens route to dedicated implementations.
 - Unmatched menu entries fall back to a generic information page that states the feature is not active in the test version.
-- The home screen also discloses that some menu items are informational only.
+- The Owner AI Manager is not a working autonomous AI service; provider actions, voice workflow, confirmation flow, and AI action auditing are not connected.
+- The home screen discloses that some menu items are informational only.
 
 **Required completion:** maintain a role-by-role feature matrix, connect each promised launch feature to a real API and screen, or hide/disable it with a clear explanation until implemented. Do not present informational pages as completed features.
 
@@ -52,17 +57,17 @@ CI proves automated tests and compilation only. It does not prove a working prod
 - Physical Android-device installation, role isolation, QR scanning, network recovery, and the full parcel lifecycle remain to be accepted on real devices.
 - Production database persistence, backup/restore drills, payment reconciliation, OTP provider configuration, production secrets, and release signing require independent validation.
 - Cash and UPI QR remain the launch payment methods. A payment screenshot alone must never be treated as proof of UPI payment.
+- The current test backend and its deployment are not a production service commitment.
 
 ## Safe implementation order
 
-1. Finish the OTP API contract and backend integration without enabling an external provider.
-2. Add Android OTP registration screens and API error/retry handling against a non-sending test adapter.
-3. Add end-to-end tests proving unverified accounts cannot receive a usable session and verified registration is idempotent.
-4. Reconcile legacy accounts and routes with an explicit migration plan; preserve existing approved accounts.
-5. Implement and test key-versioned encryption before enabling pending registration payload storage in production.
-6. Complete the role-by-role feature matrix and remove or clearly disable unfinished launch menus.
-7. Run CI on the exact final head, then perform physical-device acceptance.
-8. Only after Owner review, configure paid providers, production secrets, production hosting, signing, and public release.
+1. Complete the Android registration OTP screens and a non-sending test path against the documented challenge contract.
+2. Add end-to-end tests proving unverified accounts cannot receive a usable session and verified registration is idempotent.
+3. Reconcile legacy accounts and routes with an explicit migration plan; preserve existing approved accounts.
+4. Provision and test versioned encryption keys through an approved secure process before enabling production pending-payload storage.
+5. Complete the role-by-role feature matrix and remove or clearly disable unfinished launch menus.
+6. Run CI on the exact final head, then perform physical-device acceptance.
+7. Only after Owner review, configure paid providers, production secrets, production hosting, signing, and public release.
 
 ## Approval boundaries
 
