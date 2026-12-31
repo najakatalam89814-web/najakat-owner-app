@@ -137,3 +137,19 @@ This source inspection is not an implementation or a live OTP test. The three le
 - The `backend-test` job and the `build` job both completed with `success`. The build job generated the four Debug/Test APKs and uploaded artifact `Najakat-Express-Test-APKs` (artifact ID `18260614065`).
 - This CI result verifies the code currently on that branch builds and its existing backend tests pass. It does **not** verify registration OTP: the current auth routes still expose the legacy one-step registration endpoints, the login query does not require `phone_verified_at`, and the Android registration screen still calls those legacy endpoints.
 - The APK artifact is for testing only; it is not a production-signed release. No OTP provider was enabled and no paid SMS was sent.
+
+
+## Latest verified status — 2026-12-31
+
+This section supersedes older statements above where the migration number or CI status has since changed.
+
+- The registration-verification foundation is now present in `backend/src/config/database.js`: migration v8 creates `phone_verification_challenges` and the append-only `phone_verification_usage` ledger; migration v9 adds one-active-challenge, immutable-identity, lifecycle-transition, and no-delete guards.
+- `backend/src/services/phoneVerificationService.js` now provides secure six-digit code generation, keyed HMAC verification, five-minute expiry, 60-second resend cooldown, five-attempt limit, one-hour phone/IP throttles, atomic challenge consumption, and serialized resend. These are service-layer capabilities, not a completed registration API.
+- `sendRegistrationOtp` intentionally fails closed. It returns a disabled/not-configured/adapter-unavailable result and does not send a message. No registration SMS provider adapter, provider credentials, DLT template approval, or live send is configured.
+- The three legacy one-step registration routes are still active. Customer registration can still create an active unverified account and return a token; Seller and Delivery can still create unverified pending applications. Login does not yet enforce `phone_verified_at`. The Android shared registration form still calls those legacy endpoints.
+- GitHub Actions run `52935174480` (Build #1853), validating the PR merge ref for source commit `cead53411b653e5ec2432dee2624e8c0e24b659d`, completed successfully on 2026-12-31. Both `backend-test` and `build` jobs succeeded. The build uploaded artifact `Najakat-Express-Test-APKs` (ID `18317583145`, 10,595,735 bytes). The artifact is not expired and contains the four Debug/Test APKs and verification files. This confirms CI compilation/tests, not phone OTP integration or physical-device acceptance.
+- PR #14 remains Draft, open, and unmerged. No production deployment, signed release, paid service, or live SMS activation was performed.
+
+### Next implementation gate
+
+The next code change must be coordinated across backend and Android: add a provider boundary with a test fake and a real provider adapter only after explicit provider/cost approval; implement start/verify/resend endpoints with account creation inside the successful verification transaction; make login require a verified phone for newly registered accounts; and replace the shared Android one-step registration screen with the matching two-stage OTP flow. Only after the complete flow and all four app builds pass should the legacy registration endpoints be disabled. Until then, do not claim that registration OTP is live or complete.
