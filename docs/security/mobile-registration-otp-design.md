@@ -23,7 +23,7 @@ Status: implementation specification; not a claim that registration OTP is imple
 ## Spend guard
 
 - Add an auditable usage ledger and a server-side fail-closed budget guard before each provider submission.
-- Treat the approved ₹1,000 as a one-time total cap, not a recurring monthly allowance.
+- No monetary cap has been approved or configured. Do not send registration SMS until the Owner explicitly approves a spend limit after the provider tariff, billing model, and provider-side controls are verified.
 - Use a conservative configurable per-message cost. If the cost is missing, invalid, or the remaining budget is insufficient, do not submit.
 - A successful provider submission must be recorded exactly once; use a reservation/idempotency design so concurrent sends cannot exceed the cap.
 - This software guard does not replace provider-side prepaid balance or billing limits.
@@ -115,7 +115,7 @@ The shared `showAuthScreen(register = true)` should become a two-stage screen wi
 - Add backend unit/integration tests for the full lifecycle, concurrent verification, concurrent spend reservation, and all fail-closed conditions before wiring the Android UI.
 - Implement the Android shared flow and add UI-level or API contract tests where the current project supports them.
 - Run the complete backend test suite, backend syntax check/container build, and all four Android flavor builds on the exact final commit.
-- Keep SMS sending disabled in all environments until provider identity, approved template/DLT, actual per-message cost, credentials, provider-side spending cap, and explicit activation approval are verified. The approved ₹1,000 remains a one-time software cap only; it is not permission to top up or send live SMS.
+- Keep SMS sending disabled in all environments until provider identity, approved template/DLT, actual per-message cost, credentials, provider-side spending cap, and explicit activation approval are verified. No ₹1,000 cap (or other positive spend limit) is approved or configured. A future software cap is not permission to top up a provider wallet or send live SMS.
 
 
 ## Verified backend implementation notes (2026-12-30)
