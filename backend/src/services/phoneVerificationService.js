@@ -130,33 +130,38 @@ export function createRegistrationChallengeRecord({ db, phone, purpose, payload,
 }
 
 export function resendRegistrationChallenge({ db, challengeId, phone, purpose, ipAddress, code, now = Date.now() }) {
-  if (!db || typeof challengeId !== "string" || !/^\d{10}$/.test(phone) ||
+  if (!db || typeof challengeId !== "string" || !/^\\d{10}$/.test(phone) ||
       !PURPOSES.has(purpose) || typeof ipAddress !== "string" || !ipAddress ||
-      !/^\d{6}$/.test(code)) throw new TypeError("Invalid OTP resend request.");
+      !/^\\d{6}$/.test(code)) throw new TypeError("Invalid OTP resend request.");
 
-  const current = db.prepare(
-    "SELECT * FROM phone_verification_challenges WHERE id = ? AND phone = ? AND purpose = ?",
-  ).get(challengeId, phone, purpose);
-  if (!current || current.consumed_at || current.invalidated_at ||
-      Date.parse(current.expires_at) <= now || current.attempts >= MAX_ATTEMPTS) {
-    return { resent: false, reason: "INVALID_OR_EXPIRED" };
-  }
-  if (Date.parse(current.resend_after) > now) {
-    return { resent: false, reason: "RESEND_COOLDOWN" };
-  }
+  // Serialize lookup, cooldown, throttle and replacement so two simultaneous
+  // resend requests cannot both replace the same active challenge.
+  const resend = db.transaction(() => {
+    const current = db.prepare(
+      "SELECT * FROM phone_verification_challenges WHERE id = ? AND phone = ? AND purpose = ?",
+    ).get(challengeId, phone, purpose);
+    if (!current || current.consumed_at || current.invalidated_at ||
+        Date.parse(current.expires_at) <= now || current.attempts >= MAX_ATTEMPTS) {
+      return { resent: false, reason: "INVALID_OR_EXPIRED" };
+    }
+    if (Date.parse(current.resend_after) > now) {
+      return { resent: false, reason: "RESEND_COOLDOWN" };
+    }
 
-  const throttle = recordRegistrationOtpAttempt({
-    db, phone, purpose, ipAddress, eventType: "OTP_RESENT", now,
+    const throttle = recordRegistrationOtpAttempt({
+      db, phone, purpose, ipAddress, eventType: "OTP_RESENT", now,
+    });
+    if (!throttle.allowed) return { resent: false, reason: "RATE_LIMITED" };
+
+    const replacement = createRegistrationChallengeRecord({
+      db, phone, purpose,
+      payload: JSON.parse(current.payload_json),
+      passwordHash: current.password_hash,
+      ipAddress, code, now,
+    });
+    return { resent: true, ...replacement };
   });
-  if (!throttle.allowed) return { resent: false, reason: "RATE_LIMITED" };
-
-  const replacement = createRegistrationChallengeRecord({
-    db, phone, purpose,
-    payload: JSON.parse(current.payload_json),
-    passwordHash: current.password_hash,
-    ipAddress, code, now,
-  });
-  return { resent: true, ...replacement };
+  return resend.immediate();
 }
 
 export async function sendRegistrationOtp({ phone, code, purpose }) {
