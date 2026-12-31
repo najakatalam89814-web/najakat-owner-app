@@ -17,6 +17,7 @@ import {
 } from "../src/services/phoneVerificationService.js";
 
 process.env.PHONE_OTP_HMAC_SECRET = "test-only-secret-with-at-least-32-characters";
+process.env.REGISTRATION_PAYLOAD_ENCRYPTION_KEY = Buffer.from("test-only-registration-payload-key-32").subarray(0, 32).toString("base64");
 const testDirectory = mkdtempSync(join(tmpdir(), "najakat-phone-otp-"));
 process.env.DATABASE_PATH = join(testDirectory, "phone-otp.sqlite");
 const { db, initializeDatabase, closeDatabase } = await import("../src/config/database.js");
@@ -71,6 +72,9 @@ test("challenge verification increments failed attempts and consumes a valid cod
   });
   assert.deepEqual(wrong, { verified: false, reason: "INVALID_OR_EXPIRED" });
   assert.equal(db.prepare("SELECT attempts FROM phone_verification_challenges WHERE id = ?").get(challenge.challengeId).attempts, 1);
+  const storedPayload = db.prepare("SELECT payload_json FROM phone_verification_challenges WHERE id = ?").get(challenge.challengeId).payload_json;
+  assert.equal(storedPayload.includes("Test Customer"), false);
+  assert.match(storedPayload, /^v1\\./);
 
   const valid = consumeRegistrationChallenge({
     db, challengeId: challenge.challengeId, phone: "9876543210",
