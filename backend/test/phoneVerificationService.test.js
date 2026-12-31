@@ -14,6 +14,7 @@ import {
   resendRegistrationChallenge,
   consumeRegistrationChallenge,
   recordRegistrationOtpAttempt,
+  reserveRegistrationOtpSpend,
 } from "../src/services/phoneVerificationService.js";
 
 process.env.PHONE_OTP_HMAC_SECRET = "test-only-secret-with-at-least-32-characters";
@@ -292,4 +293,70 @@ test("database lifecycle guards reject skipped attempts and terminal-state rewri
 test.after(() => {
   closeDatabase();
   rmSync(testDirectory, { recursive: true, force: true });
+});
+
+
+test("OTP spend reservation is disabled without an explicit positive monthly cap", () => {
+  const result = reserveRegistrationOtpSpend({
+    db, requestKey: "request-key-disabled-0001",
+    phone: "9876543201", purpose: "CUSTOMER_REGISTRATION",
+    ipAddress: "192.0.2.201", estimatedCostPaise: 25,
+    monthlyLimitPaise: 0, now: Date.UTC(2026, 11, 31),
+  });
+  assert.deepEqual(result, { allowed: false, reason: "SPEND_LIMIT_NOT_CONFIGURED" });
+  assert.equal(db.prepare(
+    "SELECT COUNT(*) AS count FROM phone_verification_spend_reservations WHERE request_key = ?",
+  ).get("request-key-disabled-0001").count, 0);
+});
+
+test("OTP spend reservations enforce the monthly cap atomically and are idempotent", () => {
+  const now = Date.UTC(2026, 11, 31, 12);
+  const first = reserveRegistrationOtpSpend({
+    db, requestKey: "request-key-monthly-cap-0001",
+    phone: "9876543202", purpose: "CUSTOMER_REGISTRATION",
+    ipAddress: "192.0.2.202", estimatedCostPaise: 40,
+    monthlyLimitPaise: 100, now,
+  });
+  const duplicate = reserveRegistrationOtpSpend({
+    db, requestKey: "request-key-monthly-cap-0001",
+    phone: "9876543202", purpose: "CUSTOMER_REGISTRATION",
+    ipAddress: "192.0.2.202", estimatedCostPaise: 40,
+    monthlyLimitPaise: 100, now: now + 1000,
+  });
+  const second = reserveRegistrationOtpSpend({
+    db, requestKey: "request-key-monthly-cap-0002",
+    phone: "9876543203", purpose: "SELLER_REGISTRATION",
+    ipAddress: "192.0.2.203", estimatedCostPaise: 60,
+    monthlyLimitPaise: 100, now: now + 2000,
+  });
+  const blocked = reserveRegistrationOtpSpend({
+    db, requestKey: "request-key-monthly-cap-0003",
+    phone: "9876543204", purpose: "DELIVERY_REGISTRATION",
+    ipAddress: "192.0.2.204", estimatedCostPaise: 1,
+    monthlyLimitPaise: 100, now: now + 3000,
+  });
+  assert.equal(first.allowed, true);
+  assert.equal(first.duplicate, false);
+  assert.equal(duplicate.allowed, true);
+  assert.equal(duplicate.duplicate, true);
+  assert.equal(second.allowed, true);
+  assert.deepEqual(blocked, {
+    allowed: false, reason: "MONTHLY_SPEND_LIMIT_REACHED",
+    spentPaise: 100, limitPaise: 100,
+  });
+  assert.equal(db.prepare(
+    "SELECT SUM(estimated_cost_paise) AS total FROM phone_verification_spend_reservations",
+  ).get().total, 100);
+});
+
+test("OTP spend reservations reject invalid cost, missing cap and malformed keys", () => {
+  const base = {
+    db, requestKey: "request-key-validation-0001",
+    phone: "9876543205", purpose: "CUSTOMER_REGISTRATION",
+    ipAddress: "192.0.2.205", estimatedCostPaise: 10,
+    monthlyLimitPaise: 100, now: Date.UTC(2026, 11, 31),
+  };
+  assert.equal(reserveRegistrationOtpSpend({ ...base, estimatedCostPaise: 0 }).allowed, false);
+  assert.equal(reserveRegistrationOtpSpend({ ...base, monthlyLimitPaise: -1 }).allowed, false);
+  assert.equal(reserveRegistrationOtpSpend({ ...base, requestKey: "short" }).allowed, false);
 });
