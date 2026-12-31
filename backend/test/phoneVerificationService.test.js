@@ -105,6 +105,55 @@ test("challenge verification increments failed attempts and consumes a valid cod
   assert.deepEqual(replay, { verified: false, reason: "INVALID_OR_EXPIRED" });
 });
 
+test("verified registration completion creates the account in the same transaction as challenge consumption", () => {
+  const now = Date.now();
+  const phone = "9876543280";
+  const challenge = createRegistrationChallengeRecord({
+    db, phone, purpose: "CUSTOMER_REGISTRATION",
+    payload: { fullName: "Atomic Customer" }, passwordHash: "atomic-password-hash",
+    ipAddress: "192.0.2.80", code: "808080", now,
+  });
+
+  const result = consumeRegistrationChallenge({
+    db, challengeId: challenge.challengeId, phone,
+    purpose: "CUSTOMER_REGISTRATION", code: "808080", now: now + 1000,
+    complete: ({ payload, passwordHash }) => {
+      const created = db.prepare(
+        "INSERT INTO users (full_name, phone, password_hash, role) VALUES (?, ?, ?, 'CUSTOMER')",
+      ).run(payload.fullName, phone, passwordHash);
+      return Number(created.lastInsertRowid);
+    },
+  });
+
+  assert.equal(result.verified, true);
+  assert.equal(db.prepare("SELECT full_name FROM users WHERE phone = ?").get(phone).full_name, "Atomic Customer");
+  assert.ok(db.prepare("SELECT consumed_at FROM phone_verification_challenges WHERE id = ?").get(challenge.challengeId).consumed_at);
+});
+
+test("failed account creation rolls back OTP consumption and all callback database writes", () => {
+  const now = Date.now();
+  const phone = "9876543281";
+  const challenge = createRegistrationChallengeRecord({
+    db, phone, purpose: "CUSTOMER_REGISTRATION",
+    payload: { fullName: "Rollback Customer" }, passwordHash: "rollback-password-hash",
+    ipAddress: "192.0.2.81", code: "818181", now,
+  });
+
+  assert.throws(() => consumeRegistrationChallenge({
+    db, challengeId: challenge.challengeId, phone,
+    purpose: "CUSTOMER_REGISTRATION", code: "818181", now: now + 1000,
+    complete: () => {
+      db.prepare(
+        "INSERT INTO users (full_name, phone, password_hash, role) VALUES (?, ?, ?, 'CUSTOMER')",
+      ).run("Rollback Customer", phone, "rollback-password-hash");
+      throw new Error("simulated account creation failure");
+    },
+  }), /simulated account creation failure/);
+
+  assert.equal(db.prepare("SELECT id FROM users WHERE phone = ?").get(phone), undefined);
+  assert.equal(db.prepare("SELECT consumed_at FROM phone_verification_challenges WHERE id = ?").get(challenge.challengeId).consumed_at, null);
+});
+
 test("expired challenges and exhausted attempts cannot be consumed", () => {
   const now = Date.now();
   const expired = createRegistrationChallengeRecord({
