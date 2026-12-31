@@ -2,7 +2,7 @@
 
 ## Scope and evidence
 
-This review is based on PR #14 head `188df59fad3e31a443fa5262b34e4a00e1b37d97`. It covers the shared Android registration path, backend authentication routes, OTP-related service foundations, registration-payload encryption, and current release gates.
+This review was refreshed against PR #14 head `a49286fa0b19aa8a22f80ce82e6fc675fb807d3a` on 2026-12-31. The OTP/auth source findings below were checked against the branch files; the latest head includes a documentation-only refresh after the source commit `188df59fad3e31a443fa5262b34e4a00e1b37d97`. It covers the shared Android registration path, backend authentication routes, OTP-related service foundations, registration-payload encryption, and current release gates.
 
 This is a source-code and CI review. It does not represent physical-device acceptance, production security approval, or a live-service test.
 
@@ -16,7 +16,7 @@ This is a source-code and CI review. It does not represent physical-device accep
 - Registration-payload encryption now supports a versioned `v2` AES-256-GCM envelope with a key identifier, fresh nonce, authenticated context (envelope version, key ID, challenge ID, phone, and purpose), and strict envelope/key encoding checks. Reads can use retained key-ring entries; legacy `v1` payloads remain readable through the legacy key during migration.
 - Production writes require the configured versioned key ring. The active key ID and key-ring JSON are documented in `docs/operations/registration-payload-key-management.md`; no real key material is committed.
 - Key-management operations are documented, including secure secret custody, backup, rotation, rollback, old-key retention/retirement, restore drills, and incident response. Actual production secret provisioning and operational drills remain uncompleted.
-- The exact current head `188df59fad3e31a443fa5262b34e4a00e1b37d97` passed GitHub Actions run #1935 (push, run `52992222925`) and run #1936 (pull request, run `52992227684`). In both runs, backend syntax checks, backend tests, and production-container build passed; all four Android Debug APK builds and artifact uploads passed.
+- Source commit `188df59fad3e31a443fa5262b34e4a00e1b37d97` passed GitHub Actions run #1935 (push, run `52992222925`) and run #1936 (pull request, run `52992227684`). The current branch head `a49286fa0b19aa8a22f80ce82e6fc675fb807d3a` is a subsequent documentation-only commit; no workflow run was returned for that commit, so the current head itself is not claimed as independently CI-verified. In both runs, backend syntax checks, backend tests, and production-container build passed; all four Android Debug APK builds and artifact uploads passed.
 - Run #1935 artifact `18340258782` and PR run #1936 artifact `18339614877` each contain Owner, Customer, Seller, and Delivery Debug APKs plus verification files. The downloaded run #1935 artifact was checksum-verified; all four APK SHA-256 entries matched `SHA256SUMS.txt`. Both artifacts are Debug/Test builds, not production-signed releases.
 
 CI proves automated tests and compilation only. It does not prove a working production OTP provider, physical-device acceptance, or production readiness.
@@ -72,3 +72,12 @@ CI proves automated tests and compilation only. It does not prove a working prod
 ## Approval boundaries
 
 This review authorizes no spending, SMS/WhatsApp activation, payment-provider activation, production deployment, signing-key creation, PR merge, or public app release.
+
+
+## Branch refresh — 2026-12-31
+
+- PR #14 current head is `a49286fa0b19aa8a22f80ce82e6fc675fb807d3a`; PR remains open, Draft, and unmerged.
+- The two successful CI runs cited above validate source commit `188df59fad3e31a443fa5262b34e4a00e1b37d97`, not the later documentation-only head. No CI run was returned for the documentation-only refresh commit.
+- Rechecked the current branch authentication route: public Customer registration still creates an active account and returns a bearer token without phone verification. Seller and Delivery Partner registration remain pending Owner approval. The OTP challenge routes remain a documented target contract and are not mounted in the API server.
+- Therefore, do not represent phone verification as implemented. Keep the public release blocked until the Android/API challenge lifecycle and a real approved delivery provider are completed and tested, or an explicitly approved alternative verification method is adopted.
+- No runtime code, provider configuration, production secret, paid service, deployment, or PR merge was changed by this refresh.
