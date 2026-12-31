@@ -1021,6 +1021,54 @@ export function initializeDatabase() {
     }).immediate();
   }
 
+
+  // Version 9 enforces challenge identity, one-active-challenge and append-only lifecycle rules.
+  const phoneVerificationIntegrityVersion = 9;
+  const phoneVerificationIntegrityApplied = db.prepare(
+    "SELECT 1 FROM schema_migrations WHERE version = ?",
+  ).get(phoneVerificationIntegrityVersion);
+
+  if (!phoneVerificationIntegrityApplied) {
+    db.transaction(() => {
+      db.exec(`
+        CREATE UNIQUE INDEX idx_phone_verification_one_active
+          ON phone_verification_challenges(phone, purpose)
+          WHERE consumed_at IS NULL AND invalidated_at IS NULL;
+
+        CREATE TRIGGER phone_verification_challenge_identity_no_update
+        BEFORE UPDATE OF id, phone, purpose, payload_json, password_hash, code_hmac,
+          expires_at, resend_after, created_ip_hash, created_at
+        ON phone_verification_challenges
+        BEGIN
+          SELECT RAISE(ABORT, 'Phone verification challenge identity is immutable');
+        END;
+
+        CREATE TRIGGER phone_verification_challenge_lifecycle_guard
+        BEFORE UPDATE ON phone_verification_challenges
+        WHEN NEW.attempts < OLD.attempts
+          OR NEW.attempts > OLD.attempts + 1
+          OR (OLD.consumed_at IS NOT NULL AND NEW.consumed_at IS NOT OLD.consumed_at)
+          OR (OLD.invalidated_at IS NOT NULL AND NEW.invalidated_at IS NOT OLD.invalidated_at)
+          OR (OLD.consumed_at IS NOT NULL AND NEW.attempts <> OLD.attempts)
+          OR (OLD.invalidated_at IS NOT NULL AND NEW.attempts <> OLD.attempts)
+          OR (NEW.consumed_at IS NOT NULL AND OLD.invalidated_at IS NOT NULL)
+          OR (NEW.invalidated_at IS NOT NULL AND OLD.consumed_at IS NOT NULL)
+        BEGIN
+          SELECT RAISE(ABORT, 'Invalid phone verification challenge lifecycle transition');
+        END;
+
+        CREATE TRIGGER phone_verification_challenge_no_delete
+        BEFORE DELETE ON phone_verification_challenges
+        BEGIN
+          SELECT RAISE(ABORT, 'Phone verification challenge history cannot be deleted');
+        END;
+
+        INSERT INTO schema_migrations (version, name)
+        VALUES (9, 'phone_verification_challenge_integrity_guards');
+      `);
+    }).immediate();
+  }
+
   return db;
 }
 
