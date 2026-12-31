@@ -153,3 +153,11 @@ This section supersedes older statements above where the migration number or CI 
 ### Next implementation gate
 
 The next code change must be coordinated across backend and Android: add a provider boundary with a test fake and a real provider adapter only after explicit provider/cost approval; implement start/verify/resend endpoints with account creation inside the successful verification transaction; make login require a verified phone for newly registered accounts; and replace the shared Android one-step registration screen with the matching two-stage OTP flow. Only after the complete flow and all four app builds pass should the legacy registration endpoints be disabled. Until then, do not claim that registration OTP is live or complete.
+
+## CI re-check and shared Android form confirmation (2026-12-31)
+
+- GitHub Actions runs #1856 (run ID `52978125449`) and #1857 (run ID `52978131541`) for head commit `0d14e56c661a2b239f04449f9c27932fd0e5e0c9` both completed successfully. In each run, `backend-test` and `build` jobs concluded `success`; the backend syntax/tests/container build, four Android Debug APK builds, checksum manifest creation, and artifact upload steps all succeeded.
+- A fresh source inspection reconfirmed that the single shared Android screen is `app/src/main/java/com/najakat/express/MainActivity.kt`, and its current endpoint selection still posts to `auth/register`, `auth/register-seller`, or `auth/register-delivery`. The shared HTTPS client is `app/src/main/java/com/najakat/express/ApiClient.kt`.
+- The backend auth routes still permit the one-step registration behavior described above. The new regression assertion in `backend/test/authLogin.test.js` makes the unverified Customer registration/login behavior explicit; it does not close the bypass.
+- Therefore the latest CI is green for the current source, but the product security gate remains open. The next implementation must change backend and shared Android registration together; no isolated backend-only cutover should disable registration for all three roles.
+- No SMS provider was activated, no provider credentials or production variables were changed, no paid message was sent, and PR #14 remains Draft and unmerged.
