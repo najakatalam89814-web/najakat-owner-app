@@ -37,3 +37,18 @@ test("registration payload encryption fails closed without a valid 32-byte key",
   process.env.REGISTRATION_PAYLOAD_ENCRYPTION_KEY = Buffer.from("short").toString("base64");
   assert.throws(() => encryptRegistrationPayload({}, context), /32-byte key/);
 });
+
+test("registration payload decryption rejects non-canonical base64url envelope segments", () => {
+  process.env.REGISTRATION_PAYLOAD_ENCRYPTION_KEY = keyA;
+  const encrypted = encryptRegistrationPayload({ fullName: "Private" }, context);
+  const parts = encrypted.split(".");
+  for (const malformed of [
+    [parts[0], parts[1] + "=", parts[2], parts[3]].join("."),
+    [parts[0], parts[1], parts[2], parts[3] + "!"].join("."),
+    [parts[0], "", parts[2], parts[3]].join("."),
+    [parts[0], parts[1], parts[2], ""].join("."),
+    [parts[0], parts[1], parts[2], parts[3], "extra"].join("."),
+  ]) {
+    assert.throws(() => decryptRegistrationPayload(malformed, context));
+  }
+});
