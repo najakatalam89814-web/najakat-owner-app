@@ -19,4 +19,4 @@ Use **8095915180** as the single approved NAJAKAT EXPRESS company contact number
 
 ## Implementation and release note
 
-This document records the Owner-approved contact policy. It does not by itself update app screens, configure WhatsApp Business, provision a telephone/IVR service, or activate a live helpline. Any app/API implementation must use a single shared configuration where practical, and must be tested in all four apps before release.
+This document records the Owner-approved contact policy. It does not by itself update app screens, configure WhatsApp Business, provision a telephone/IVR service, or activate a live helpline. The Android apps now use the shared `NajakatCompanyContact` constants for the Help & Support screen in the common app activity, so the same approved phone and WhatsApp destinations are used by the Owner, Customer, Seller, and Delivery app flavors. This is a code-level implementation; it still requires install/device testing in all four app flavors before release. Website/API contact surfaces and live telephony routing must be checked/configured separately.
