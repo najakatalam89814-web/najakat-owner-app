@@ -11,6 +11,7 @@ import {
   registrationOtpPolicy,
   sendRegistrationOtp,
   createRegistrationChallengeRecord,
+  resendRegistrationChallenge,
   consumeRegistrationChallenge,
   recordRegistrationOtpAttempt,
 } from "../src/services/phoneVerificationService.js";
@@ -157,6 +158,37 @@ test("durable OTP usage throttle stores only keyed hashes and limits repeated re
   assert.equal(stored.event_type, "RATE_LIMITED");
   assert.notEqual(stored.phone_hash, "9876543214");
   assert.notEqual(stored.ip_hash, "192.0.2.14");
+});
+
+
+test("OTP resend observes cooldown, throttling and invalidates the previous code", () => {
+  const now = Date.now();
+  const first = createRegistrationChallengeRecord({
+    db, phone: "9876543215", purpose: "CUSTOMER_REGISTRATION",
+    payload: { fullName: "Resend Customer" }, passwordHash: "hash",
+    ipAddress: "192.0.2.15", code: "555555", now,
+  });
+  const tooSoon = resendRegistrationChallenge({
+    db, challengeId: first.challengeId, phone: "9876543215",
+    purpose: "CUSTOMER_REGISTRATION", ipAddress: "192.0.2.15",
+    code: "666666", now: now + 30000,
+  });
+  assert.deepEqual(tooSoon, { resent: false, reason: "RESEND_COOLDOWN" });
+
+  const resent = resendRegistrationChallenge({
+    db, challengeId: first.challengeId, phone: "9876543215",
+    purpose: "CUSTOMER_REGISTRATION", ipAddress: "192.0.2.15",
+    code: "666666", now: now + 61000,
+  });
+  assert.equal(resent.resent, true);
+  assert.equal(consumeRegistrationChallenge({
+    db, challengeId: first.challengeId, phone: "9876543215",
+    purpose: "CUSTOMER_REGISTRATION", code: "555555", now: now + 62000,
+  }).verified, false);
+  assert.equal(consumeRegistrationChallenge({
+    db, challengeId: resent.challengeId, phone: "9876543215",
+    purpose: "CUSTOMER_REGISTRATION", code: "666666", now: now + 62000,
+  }).verified, true);
 });
 
 test("registration OTP delivery fails closed when sending is disabled", async () => {
