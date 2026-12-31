@@ -34,3 +34,55 @@
 - [ ] End-to-end test calls completed before public advertising.
 
 This document records an implementation specification only. It does not claim that a telephone IVR provider, recorded vocal track, vehicle booking service or live call routing is configured.
+
+
+## Approved lyric master
+
+The following text is the Owner-approved lyric master for the recording brief. Preserve the wording and sequence; production may adjust musical tempo, pauses and orchestration without changing the words.
+
+### Grand Musical Intro
+Flute, shehnai, piano and orchestra.
+
+### Female Voice 1 – Sweet, Royal and Melodious
+आइए… आइए… आपका स्वागत है, NAJAKAT EXPRESS में, खुशियों और भरोसे के, इस प्यारे से सफ़र में।
+
+### Female Voice 2 – Deep, Powerful and Melodious
+आपका हर सामान, हमारी ज़िम्मेदारी, समय पर सेवा देना, हमारी है तैयारी।
+
+### Female Voice 1 – Sweet Singing
+पार्सल हो या कोई सामान, हम पहुँचाएँ हर अरमान। ऑटो हो या कार की सवारी, हर सफ़र की होगी तैयारी।
+
+### Female Voice 2 – Powerful Singing
+तेज़ सेवा, सुरक्षित साथ, भरोसा रखिए हमारे हाथ। फोर व्हीलर हो या ऑटो का काम, NAJAKAT EXPRESS है आपका नाम!
+
+### Both Female Voices – Grand Chorus
+NAJAKAT EXPRESS… आपका अपना विश्वास! NAJAKAT EXPRESS… हर मंज़िल, हर बार आपके पास!
+
+### Female Voice 1 – Musical IVR
+ग्राहक सेवा के लिए, एक दबाएँ…
+
+### Female Voice 2 – Musical IVR
+दुकानदार सेवा के लिए, दो दबाएँ…
+
+### Female Voice 1 – Musical IVR
+डिलीवरी पार्टनर के लिए, तीन दबाएँ…
+
+### Female Voice 2 – Musical IVR
+बुकिंग और पार्सल के लिए, चार दबाएँ…
+
+### Female Voice 1 – Musical IVR
+सहायता और शिकायत के लिए, पाँच दबाएँ…
+
+### Female Voice 2 – Musical IVR
+ऑटो और फोर व्हीलर सेवा के लिए, छह दबाएँ…
+
+### Both Female Voices – Grand Musical Ending
+NAJAKAT EXPRESS… हर दिल का विश्वास! पार्सल हो या गाड़ी, हमेशा आपके साथ! आपके साथ… हर पल… हर बार… हर बार!
+
+## Recording and routing production notes
+- Record Voice 1 and Voice 2 as distinct female performances; use a duet/chorus layer only where marked.
+- Keep the keypad digit word prominent and leave a short pause after each instruction so callers can press the key.
+- Produce a clean master plus a telephone-optimized version; check intelligibility on a basic mobile speaker and over a real test call.
+- The recorded line for key 6 is a menu announcement only. Until vehicle service is operational, route key 6 to a clear planned-service/unavailable message or support contact, never to a live booking flow.
+- Keep the music bed under speech/lyrics and duck it during each keypad instruction so every word remains clear.
+- Store the final reviewed audio master, telephone mix, recording date, version and Owner approval record before enabling production routing.
