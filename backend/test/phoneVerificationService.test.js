@@ -53,6 +53,19 @@ test("registration OTP policy defines expiry, cooldown, attempt and hourly limit
   });
 });
 
+test("challenge creation rejects invalid timestamps before writing to the database", () => {
+  const base = {
+    db, phone: "9876543288", purpose: "CUSTOMER_REGISTRATION",
+    payload: {}, passwordHash: "hash", ipAddress: "192.0.2.188", code: "888888",
+  };
+  for (const now of [Number.NaN, Number.POSITIVE_INFINITY, Number.MAX_VALUE, -Number.MAX_VALUE]) {
+    assert.throws(() => createRegistrationChallengeRecord({ ...base, now }), /Invalid registration challenge timestamp/);
+  }
+  assert.equal(db.prepare(
+    "SELECT COUNT(*) AS count FROM phone_verification_challenges WHERE phone = ?",
+  ).get(base.phone).count, 0);
+});
+
 test("challenge verification increments failed attempts and consumes a valid code once", () => {
   const now = Date.now();
   const code = "004271";
