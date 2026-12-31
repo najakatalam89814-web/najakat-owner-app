@@ -1,0 +1,39 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { encryptRegistrationPayload, decryptRegistrationPayload } from "../src/services/registrationPayloadCrypto.js";
+
+const keyA = Buffer.from("registration-payload-test-key-32b").subarray(0, 32).toString("base64");
+const keyB = Buffer.from("different-registration-test-key!").subarray(0, 32).toString("base64");
+const context = { challengeId: "challenge-123", phone: "9876543210", purpose: "CUSTOMER_REGISTRATION" };
+
+test("registration payload encryption round-trips and hides personal data", () => {
+  process.env.REGISTRATION_PAYLOAD_ENCRYPTION_KEY = keyA;
+  const payload = { fullName: "Private Test Name", address: "Private Test Address" };
+  const encrypted = encryptRegistrationPayload(payload, context);
+  assert.match(encrypted, /^v1\./);
+  assert.equal(encrypted.includes("Private Test Name"), false);
+  assert.deepEqual(decryptRegistrationPayload(encrypted, context), payload);
+});
+
+test("registration payload decryption rejects a changed challenge context", () => {
+  process.env.REGISTRATION_PAYLOAD_ENCRYPTION_KEY = keyA;
+  const encrypted = encryptRegistrationPayload({ fullName: "Private" }, context);
+  assert.throws(() => decryptRegistrationPayload(encrypted, { ...context, phone: "9876543211" }));
+});
+
+test("registration payload decryption rejects tampering and a different key", () => {
+  process.env.REGISTRATION_PAYLOAD_ENCRYPTION_KEY = keyA;
+  const encrypted = encryptRegistrationPayload({ fullName: "Private" }, context);
+  const parts = encrypted.split(".");
+  parts[3] = (parts[3][0] === "A" ? "B" : "A") + parts[3].slice(1);
+  assert.throws(() => decryptRegistrationPayload(parts.join("."), context));
+  process.env.REGISTRATION_PAYLOAD_ENCRYPTION_KEY = keyB;
+  assert.throws(() => decryptRegistrationPayload(encrypted, context));
+});
+
+test("registration payload encryption fails closed without a valid 32-byte key", () => {
+  process.env.REGISTRATION_PAYLOAD_ENCRYPTION_KEY = "";
+  assert.throws(() => encryptRegistrationPayload({}, context), /32-byte key/);
+  process.env.REGISTRATION_PAYLOAD_ENCRYPTION_KEY = Buffer.from("short").toString("base64");
+  assert.throws(() => encryptRegistrationPayload({}, context), /32-byte key/);
+});
