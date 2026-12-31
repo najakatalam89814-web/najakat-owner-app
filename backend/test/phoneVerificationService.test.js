@@ -380,3 +380,20 @@ test("OTP spend reservation rejects reuse of an idempotency key for different re
     ...base, estimatedCostPaise: 21,
   }), { allowed: false, reason: "REQUEST_KEY_CONFLICT" });
 });
+
+test("OTP spend reservation ledger is append-only", () => {
+  const now = Date.UTC(2026, 11, 31, 14);
+  const requestKey = "request-key-append-only-0001";
+  const reserved = reserveRegistrationOtpSpend({
+    db, requestKey, phone: "9876543208",
+    purpose: "CUSTOMER_REGISTRATION", ipAddress: "192.0.2.208",
+    estimatedCostPaise: 15, monthlyLimitPaise: 100, now,
+  });
+  assert.equal(reserved.allowed, true);
+  assert.throws(() => db.prepare(
+    "UPDATE phone_verification_spend_reservations SET estimated_cost_paise = 1 WHERE request_key = ?",
+  ).run(requestKey), /append-only/);
+  assert.throws(() => db.prepare(
+    "DELETE FROM phone_verification_spend_reservations WHERE request_key = ?",
+  ).run(requestKey), /cannot be deleted/);
+});
