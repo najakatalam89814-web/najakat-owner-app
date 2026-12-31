@@ -1,5 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 import {
   createRegistrationOtp,
@@ -7,21 +10,26 @@ import {
   verifyRegistrationOtp,
   registrationOtpPolicy,
   sendRegistrationOtp,
+  createRegistrationChallengeRecord,
+  consumeRegistrationChallenge,
+  recordRegistrationOtpAttempt,
 } from "../src/services/phoneVerificationService.js";
 
+process.env.PHONE_OTP_HMAC_SECRET = "test-only-secret-with-at-least-32-characters";
+const testDirectory = mkdtempSync(join(tmpdir(), "najakat-phone-otp-"));
+process.env.DATABASE_PATH = join(testDirectory, "phone-otp.sqlite");
+const { db, initializeDatabase, closeDatabase } = await import("../src/config/database.js");
+initializeDatabase();
+
 test("registration OTP is a six-digit cryptographically generated decimal string", () => {
-  for (let index = 0; index < 100; index += 1) {
-    assert.match(createRegistrationOtp(), /^[0-9]{6}$/);
-  }
+  for (let index = 0; index < 100; index += 1) assert.match(createRegistrationOtp(), /^[0-9]{6}$/);
 });
 
 test("registration OTP HMAC is bound to challenge and phone and verifies safely", () => {
-  process.env.PHONE_OTP_HMAC_SECRET = "test-only-secret-with-at-least-32-characters";
   const challengeId = "test-challenge-id-1234567890123456";
   const phone = "9876543210";
   const code = "004271";
   const digest = hashRegistrationOtp(challengeId, phone, code);
-
   assert.match(digest, /^[a-f0-9]{64}$/);
   assert.equal(verifyRegistrationOtp(challengeId, phone, code, digest), true);
   assert.equal(verifyRegistrationOtp(challengeId, phone, "004272", digest), false);
@@ -31,22 +39,129 @@ test("registration OTP HMAC is bound to challenge and phone and verifies safely"
   assert.equal(verifyRegistrationOtp(challengeId, phone, code, "not-a-hash"), false);
 });
 
-test("registration OTP policy enforces short expiry, cooldown and five attempts", () => {
+test("registration OTP policy defines expiry, cooldown, attempt and hourly limits", () => {
   assert.deepEqual(registrationOtpPolicy(), {
     digits: 6,
     ttlMs: 300000,
     resendCooldownMs: 60000,
     maxAttempts: 5,
+    phoneHourlyLimit: 3,
+    ipHourlyLimit: 10,
   });
+});
+
+test("challenge verification increments failed attempts and consumes a valid code once", () => {
+  const now = Date.now();
+  const code = "004271";
+  const challenge = createRegistrationChallengeRecord({
+    db,
+    phone: "9876543210",
+    purpose: "CUSTOMER_REGISTRATION",
+    payload: { fullName: "Test Customer" },
+    passwordHash: "test-password-hash",
+    ipAddress: "192.0.2.10",
+    code,
+    now,
+  });
+
+  const wrong = consumeRegistrationChallenge({
+    db, challengeId: challenge.challengeId, phone: "9876543210",
+    purpose: "CUSTOMER_REGISTRATION", code: "004272", now: now + 1000,
+  });
+  assert.deepEqual(wrong, { verified: false, reason: "INVALID_OR_EXPIRED" });
+  assert.equal(db.prepare("SELECT attempts FROM phone_verification_challenges WHERE id = ?").get(challenge.challengeId).attempts, 1);
+
+  const valid = consumeRegistrationChallenge({
+    db, challengeId: challenge.challengeId, phone: "9876543210",
+    purpose: "CUSTOMER_REGISTRATION", code, now: now + 2000,
+  });
+  assert.equal(valid.verified, true);
+  assert.deepEqual(valid.payload, { fullName: "Test Customer" });
+  assert.equal(valid.passwordHash, "test-password-hash");
+
+  const replay = consumeRegistrationChallenge({
+    db, challengeId: challenge.challengeId, phone: "9876543210",
+    purpose: "CUSTOMER_REGISTRATION", code, now: now + 3000,
+  });
+  assert.deepEqual(replay, { verified: false, reason: "INVALID_OR_EXPIRED" });
+});
+
+test("expired challenges and exhausted attempts cannot be consumed", () => {
+  const now = Date.now();
+  const expired = createRegistrationChallengeRecord({
+    db, phone: "9876543211", purpose: "CUSTOMER_REGISTRATION",
+    payload: {}, passwordHash: "hash", ipAddress: "192.0.2.11", code: "111111", now: now - 600000,
+  });
+  assert.equal(consumeRegistrationChallenge({
+    db, challengeId: expired.challengeId, phone: "9876543211",
+    purpose: "CUSTOMER_REGISTRATION", code: "111111", now,
+  }).verified, false);
+
+  const exhausted = createRegistrationChallengeRecord({
+    db, phone: "9876543212", purpose: "CUSTOMER_REGISTRATION",
+    payload: {}, passwordHash: "hash", ipAddress: "192.0.2.12", code: "222222", now,
+  });
+  db.prepare("UPDATE phone_verification_challenges SET attempts = 5 WHERE id = ?").run(exhausted.challengeId);
+  assert.equal(consumeRegistrationChallenge({
+    db, challengeId: exhausted.challengeId, phone: "9876543212",
+    purpose: "CUSTOMER_REGISTRATION", code: "222222", now: now + 1000,
+  }).verified, false);
+});
+
+test("new challenge invalidates the previous active challenge for the same phone and purpose", () => {
+  const now = Date.now();
+  const first = createRegistrationChallengeRecord({
+    db, phone: "9876543213", purpose: "SELLER_REGISTRATION",
+    payload: { businessName: "First Shop" }, passwordHash: "hash-1",
+    ipAddress: "192.0.2.13", code: "333333", now,
+  });
+  const second = createRegistrationChallengeRecord({
+    db, phone: "9876543213", purpose: "SELLER_REGISTRATION",
+    payload: { businessName: "Second Shop" }, passwordHash: "hash-2",
+    ipAddress: "192.0.2.13", code: "444444", now: now + 1000,
+  });
+  assert.equal(db.prepare("SELECT invalidated_at FROM phone_verification_challenges WHERE id = ?").get(first.challengeId).invalidated_at !== null, true);
+  assert.equal(consumeRegistrationChallenge({
+    db, challengeId: first.challengeId, phone: "9876543213",
+    purpose: "SELLER_REGISTRATION", code: "333333", now: now + 2000,
+  }).verified, false);
+  assert.equal(consumeRegistrationChallenge({
+    db, challengeId: second.challengeId, phone: "9876543213",
+    purpose: "SELLER_REGISTRATION", code: "444444", now: now + 2000,
+  }).verified, true);
+});
+
+test("durable OTP usage throttle stores only keyed hashes and limits repeated requests", () => {
+  const now = Date.now();
+  const first = recordRegistrationOtpAttempt({
+    db, phone: "9876543214", purpose: "DELIVERY_REGISTRATION",
+    ipAddress: "192.0.2.14", eventType: "CHALLENGE_CREATED", now,
+  });
+  const second = recordRegistrationOtpAttempt({
+    db, phone: "9876543214", purpose: "DELIVERY_REGISTRATION",
+    ipAddress: "192.0.2.14", eventType: "CHALLENGE_CREATED", now: now + 1000,
+  });
+  const third = recordRegistrationOtpAttempt({
+    db, phone: "9876543214", purpose: "DELIVERY_REGISTRATION",
+    ipAddress: "192.0.2.14", eventType: "CHALLENGE_CREATED", now: now + 2000,
+  });
+  const fourth = recordRegistrationOtpAttempt({
+    db, phone: "9876543214", purpose: "DELIVERY_REGISTRATION",
+    ipAddress: "192.0.2.14", eventType: "CHALLENGE_CREATED", now: now + 3000,
+  });
+  assert.equal(first.allowed, true);
+  assert.equal(second.allowed, true);
+  assert.equal(third.allowed, true);
+  assert.equal(fourth.allowed, false);
+  const stored = db.prepare("SELECT phone_hash, ip_hash, event_type FROM phone_verification_usage WHERE purpose = 'DELIVERY_REGISTRATION' ORDER BY id DESC LIMIT 1").get();
+  assert.equal(stored.event_type, "RATE_LIMITED");
+  assert.notEqual(stored.phone_hash, "9876543214");
+  assert.notEqual(stored.ip_hash, "192.0.2.14");
 });
 
 test("registration OTP delivery fails closed when sending is disabled", async () => {
   delete process.env.REGISTRATION_OTP_SEND_ENABLED;
-  const result = await sendRegistrationOtp({
-    phone: "9876543210",
-    code: "004271",
-    purpose: "CUSTOMER_REGISTRATION",
-  });
+  const result = await sendRegistrationOtp({ phone: "9876543210", code: "004271", purpose: "CUSTOMER_REGISTRATION" });
   assert.deepEqual(result, { sent: false, reason: "PROVIDER_DISABLED" });
 });
 
@@ -54,13 +169,14 @@ test("registration OTP delivery never sends without a configured provider adapte
   process.env.REGISTRATION_OTP_SEND_ENABLED = "true";
   process.env.REGISTRATION_OTP_PROVIDER = "unreviewed-provider";
   process.env.REGISTRATION_OTP_PROVIDER_API_KEY = "placeholder-test-key";
-  const result = await sendRegistrationOtp({
-    phone: "9876543210",
-    code: "004271",
-    purpose: "CUSTOMER_REGISTRATION",
-  });
+  const result = await sendRegistrationOtp({ phone: "9876543210", code: "004271", purpose: "CUSTOMER_REGISTRATION" });
   assert.deepEqual(result, { sent: false, reason: "PROVIDER_ADAPTER_UNAVAILABLE" });
   delete process.env.REGISTRATION_OTP_SEND_ENABLED;
   delete process.env.REGISTRATION_OTP_PROVIDER;
   delete process.env.REGISTRATION_OTP_PROVIDER_API_KEY;
+});
+
+test.after(() => {
+  closeDatabase();
+  rmSync(testDirectory, { recursive: true, force: true });
 });
