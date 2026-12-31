@@ -52,3 +52,28 @@ test("registration payload decryption rejects non-canonical base64url envelope s
     assert.throws(() => decryptRegistrationPayload(malformed, context));
   }
 });
+
+
+test("registration payload encryption uses a fresh nonce for each envelope", () => {
+  process.env.REGISTRATION_PAYLOAD_ENCRYPTION_KEY = keyA;
+  const first = encryptRegistrationPayload({ fullName: "Same Payload" }, context).split(".");
+  const second = encryptRegistrationPayload({ fullName: "Same Payload" }, context).split(".");
+  assert.notEqual(first[1], second[1]);
+  assert.notEqual(first[2] + first[3], second[2] + second[3]);
+  assert.deepEqual(decryptRegistrationPayload(first.join("."), context), { fullName: "Same Payload" });
+  assert.deepEqual(decryptRegistrationPayload(second.join("."), context), { fullName: "Same Payload" });
+});
+
+test("registration payload decryption rejects a changed challenge ID or purpose", () => {
+  process.env.REGISTRATION_PAYLOAD_ENCRYPTION_KEY = keyA;
+  const encrypted = encryptRegistrationPayload({ fullName: "Private" }, context);
+  assert.throws(() => decryptRegistrationPayload(encrypted, { ...context, challengeId: "another-challenge" }));
+  assert.throws(() => decryptRegistrationPayload(encrypted, { ...context, purpose: "SELLER_REGISTRATION" }));
+});
+
+test("registration payload encryption rejects non-canonical standard Base64 keys", () => {
+  process.env.REGISTRATION_PAYLOAD_ENCRYPTION_KEY = keyA + "\\n";
+  assert.throws(() => encryptRegistrationPayload({}, context), /canonical base64/);
+  process.env.REGISTRATION_PAYLOAD_ENCRYPTION_KEY = Buffer.from("short").toString("base64");
+  assert.throws(() => encryptRegistrationPayload({}, context), /32-byte key/);
+});
