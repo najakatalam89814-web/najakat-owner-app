@@ -421,6 +421,13 @@ class MainActivity : Activity() {
             setOnClickListener { showContextualHelpScreen() }
         }, itemParams())
 
+        page.addView(Button(this).apply {
+            text = "सभी धुनें सुनें"
+            setTextColor(white)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(gold)
+            setOnClickListener { showSoundPreviewScreen() }
+        }, itemParams())
+
         getMenu(role).forEachIndexed { index, item ->
             val card = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
@@ -6626,6 +6633,48 @@ class MainActivity : Activity() {
                 LinearLayout.LayoutParams.WRAP_CONTENT
             )
         )
+    }
+
+    private fun showSoundPreviewScreen() {
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(18), dp(20), dp(28))
+            setBackgroundColor(backgroundColor)
+        }
+        val scroll = ScrollView(this).apply { addView(page) }
+        addHeader(page, "NAJAKAT EXPRESS धुनें")
+        page.addView(makeText("हर बटन दबाकर अलग धुन सुनें। आवाज़ सुनने के लिए फोन का मीडिया वॉल्यूम बढ़ाएँ।", 14, muted, false).apply {
+            setPadding(0, dp(10), 0, dp(14))
+        })
+
+        val sounds = listOf(
+            "ग्राहक की धुन" to NajakatSoundPreview.SoundKind.CUSTOMER,
+            "Seller की धुन" to NajakatSoundPreview.SoundKind.SELLER,
+            "Delivery Partner की धुन" to NajakatSoundPreview.SoundKind.DELIVERY_PARTNER,
+            "कार बुकिंग की धुन" to NajakatSoundPreview.SoundKind.VEHICLE,
+            "Owner की धुन" to NajakatSoundPreview.SoundKind.OWNER,
+            "भुगतान की धुन" to NajakatSoundPreview.SoundKind.PAYMENT,
+            "नए ऑर्डर की धुन" to NajakatSoundPreview.SoundKind.NEW_ORDER,
+            "सहायता / शिकायत की धुन" to NajakatSoundPreview.SoundKind.SUPPORT_ALERT
+        )
+        sounds.forEach { (label, kind) ->
+            page.addView(Button(this).apply {
+                text = "▶  $label सुनें"
+                setOnClickListener { NajakatSoundPreview.play(kind) }
+            }, itemParams())
+        }
+        page.addView(Button(this).apply {
+            text = "धुन रोकें"
+            setOnClickListener { NajakatSoundPreview.stop() }
+        }, itemParams())
+        page.addView(Button(this).apply {
+            text = "वापस जाएँ"
+            setOnClickListener {
+                NajakatSoundPreview.stop()
+                showHome()
+            }
+        }, itemParams())
+        setContentView(scroll)
     }
 
     private fun makeText(
