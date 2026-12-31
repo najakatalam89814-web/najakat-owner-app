@@ -132,11 +132,19 @@ export function reserveRegistrationOtpSpend({
     return { allowed: false, reason: "SPEND_LIMIT_NOT_CONFIGURED" };
   }
 
+  const timestamp = new Date(now);
+  if (!Number.isFinite(timestamp.getTime())) {
+    return { allowed: false, reason: "SPEND_LIMIT_NOT_CONFIGURED" };
+  }
+
   const phoneHash = usageHash(`phone:${phone}`);
   const ipHash = usageHash(`ip:${ipAddress}`);
-  const createdAt = new Date(now).toISOString();
+  const createdAt = timestamp.toISOString();
   const monthStart = new Date(Date.UTC(
-    new Date(now).getUTCFullYear(), new Date(now).getUTCMonth(), 1,
+    timestamp.getUTCFullYear(), timestamp.getUTCMonth(), 1,
+  )).toISOString();
+  const nextMonthStart = new Date(Date.UTC(
+    timestamp.getUTCFullYear(), timestamp.getUTCMonth() + 1, 1,
   )).toISOString();
 
   const reserve = db.transaction(() => {
@@ -153,8 +161,8 @@ export function reserveRegistrationOtpSpend({
     }
 
     const spent = db.prepare(
-      "SELECT COALESCE(SUM(estimated_cost_paise), 0) AS total FROM phone_verification_spend_reservations WHERE created_at >= ?",
-    ).get(monthStart).total;
+      "SELECT COALESCE(SUM(estimated_cost_paise), 0) AS total FROM phone_verification_spend_reservations WHERE created_at >= ? AND created_at < ?",
+    ).get(monthStart, nextMonthStart).total;
     if (spent + estimatedCostPaise > monthlyLimitPaise) {
       return { allowed: false, reason: "MONTHLY_SPEND_LIMIT_REACHED", spentPaise: spent, limitPaise: monthlyLimitPaise };
     }
