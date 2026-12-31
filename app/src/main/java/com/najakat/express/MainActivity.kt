@@ -35,6 +35,10 @@ import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 
 class MainActivity : Activity() {
 
+    // Owner-approved company contact; never use as a payment address.
+    private val companyContactPhone = "8095915180"
+    private val companyContactWhatsApp = "https://wa.me/918095915180"
+
     private val navy = Color.rgb(15, 31, 58)
     private val gold = Color.rgb(205, 166, 74)
     private val white = Color.WHITE
@@ -979,16 +983,16 @@ class MainActivity : Activity() {
 
         page.addView(
             makeText(
-                "NAJAKAT EXPRESS कंपनी सहायता: 8095915180",
+                "NAJAKAT EXPRESS कंपनी सहायता: $companyContactPhone",
                 14, navy, true
             ),
             itemParams()
         )
         val callButton = Button(this).apply {
-            text = "कंपनी को फोन करें: 8095915180"
+            text = "कंपनी को फोन करें: $companyContactPhone"
             isAllCaps = false
             setOnClickListener {
-                startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:8095915180")))
+                startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:$companyContactPhone")))
             }
         }
         page.addView(callButton, itemParams())
@@ -996,7 +1000,7 @@ class MainActivity : Activity() {
             text = "WhatsApp पर संदेश भेजें"
             isAllCaps = false
             setOnClickListener {
-                startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://wa.me/918095915180")))
+                startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(companyContactWhatsApp)))
             }
         }
         page.addView(whatsappButton, itemParams())
