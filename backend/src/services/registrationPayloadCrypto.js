@@ -67,6 +67,9 @@ function decodeEnvelopeSegments(segments, expectedCount) {
 export function encryptRegistrationPayload(payload, context) {
   const ring = keyRing();
   if (!ring) {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("A versioned registration payload encryption key ring is required in production.");
+    }
     const nonce = randomBytes(12);
     const cipher = createCipheriv(ALGORITHM, legacyEncryptionKey(), nonce);
     cipher.setAAD(associatedData(LEGACY_VERSION, context));
