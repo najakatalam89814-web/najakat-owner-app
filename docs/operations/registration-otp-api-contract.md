@@ -158,6 +158,7 @@ Responses must not include stack traces, raw SQL errors, OTP values, hashes, sec
 
 Existing reusable foundations:
 - `backend/src/services/phoneVerificationService.js`: challenge creation, resend, consumption, OTP hashing, throttling, and spend reservation.
+  - The challenge-consumption service now accepts an optional synchronous `complete` callback and runs it inside the same SQLite transaction as OTP consumption. The future verify route must use this callback for user/profile creation; if account creation fails, both the account writes and OTP consumption roll back. Async callbacks are rejected.
 - `backend/src/services/registrationPayloadCrypto.js`: AES-256-GCM v2 key-ring encryption with key IDs and retained-key reads; legacy v1 reads remain available during migration. Operational key storage, backup, rotation, rollback, and retirement procedures remain a production release gate.
 - `backend/src/routes/authRoutes.js`: current legacy registration/login routes; not yet wired to the challenge lifecycle.
 
