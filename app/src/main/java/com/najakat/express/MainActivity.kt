@@ -3194,7 +3194,7 @@ class MainActivity : Activity() {
                 setPadding(0, dp(16), 0, dp(8))
             })
             if (entries == null || entries.length() == 0) {
-                page.addView(makeText(
+                content.addView(makeText(
                     "अभी आपके खाते में कोई सत्यापित Seller कमाई दर्ज नहीं है। कमाई की रकम अपने-आप अनुमान से नहीं जोड़ी जाएगी।",
                     14, muted, false
                 ))
