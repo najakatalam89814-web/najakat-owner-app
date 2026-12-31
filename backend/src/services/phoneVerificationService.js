@@ -178,6 +178,11 @@ export function createRegistrationChallengeRecord({ db, phone, purpose, payload,
   if (!db || !/^\d{10}$/.test(phone) || !PURPOSES.has(purpose) ||
       typeof passwordHash !== "string" || !passwordHash || typeof ipAddress !== "string" || !ipAddress ||
       !/^\d{6}$/.test(code)) throw new TypeError("Invalid registration challenge.");
+  if (!Number.isFinite(now) || !Number.isFinite(new Date(now).getTime()) ||
+      !Number.isFinite(new Date(now + OTP_TTL_MS).getTime()) ||
+      !Number.isFinite(new Date(now + RESEND_COOLDOWN_MS).getTime())) {
+    throw new TypeError("Invalid registration challenge timestamp.");
+  }
   const challengeId = randomUUID();
   const createdAt = new Date(now).toISOString();
   const expiresAt = new Date(now + OTP_TTL_MS).toISOString();
