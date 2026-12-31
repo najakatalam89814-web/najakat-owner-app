@@ -523,3 +523,31 @@ test("a callback that returns a thenable is rejected and rolls back the transact
   assert.equal(db.prepare("SELECT id FROM users WHERE phone = ?").get(phone), undefined);
   assert.equal(db.prepare("SELECT consumed_at FROM phone_verification_challenges WHERE id = ?").get(challenge.challengeId).consumed_at, null);
 });
+
+
+test("an async completion callback is rejected before its body can write outside the transaction", () => {
+  const now = Date.now();
+  const phone = "9876543283";
+  const challenge = createRegistrationChallengeRecord({
+    db, phone, purpose: "CUSTOMER_REGISTRATION",
+    payload: { fullName: "Async Callback Customer" }, passwordHash: "async-callback-password-hash",
+    ipAddress: "192.0.2.83", code: "838383", now,
+  });
+  let callbackStarted = false;
+
+  const result = consumeRegistrationChallenge({
+    db, challengeId: challenge.challengeId, phone,
+    purpose: "CUSTOMER_REGISTRATION", code: "838383", now: now + 1000,
+    complete: async () => {
+      callbackStarted = true;
+      db.prepare(
+        "INSERT INTO users (full_name, phone, password_hash, role) VALUES (?, ?, ?, 'CUSTOMER')",
+      ).run("Async Callback Customer", phone, "async-callback-password-hash");
+    },
+  });
+
+  assert.deepEqual(result, { verified: false, reason: "INVALID_OR_EXPIRED" });
+  assert.equal(callbackStarted, false);
+  assert.equal(db.prepare("SELECT id FROM users WHERE phone = ?").get(phone), undefined);
+  assert.equal(db.prepare("SELECT consumed_at FROM phone_verification_challenges WHERE id = ?").get(challenge.challengeId).consumed_at, null);
+});
