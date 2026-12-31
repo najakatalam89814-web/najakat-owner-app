@@ -231,6 +231,33 @@ test("registration OTP delivery never sends without a configured provider adapte
   delete process.env.REGISTRATION_OTP_PROVIDER_API_KEY;
 });
 
+
+test("database guards keep challenge identity immutable and prevent history deletion", () => {
+  const now = Date.now();
+  const challenge = createRegistrationChallengeRecord({
+    db, phone: "9876543299", purpose: "CUSTOMER_REGISTRATION",
+    payload: { fullName: "Protected Customer" }, passwordHash: "protected-hash",
+    ipAddress: "192.0.2.199", code: "909090", now,
+  });
+
+  const activeCount = db.prepare(
+    "SELECT COUNT(*) AS count FROM phone_verification_challenges WHERE phone = ? AND purpose = ? AND consumed_at IS NULL AND invalidated_at IS NULL",
+  ).get("9876543299", "CUSTOMER_REGISTRATION").count;
+  assert.equal(activeCount, 1);
+
+  assert.throws(() => db.prepare(
+    "UPDATE phone_verification_challenges SET code_hmac = ? WHERE id = ?",
+  ).run("0".repeat(64), challenge.challengeId), /identity is immutable/);
+
+  assert.throws(() => db.prepare(
+    "DELETE FROM phone_verification_challenges WHERE id = ?",
+  ).run(challenge.challengeId), /cannot be deleted/);
+
+  assert.equal(db.prepare(
+    "SELECT code_hmac FROM phone_verification_challenges WHERE id = ?",
+  ).get(challenge.challengeId).code_hmac.length, 64);
+});
+
 test.after(() => {
   closeDatabase();
   rmSync(testDirectory, { recursive: true, force: true });
