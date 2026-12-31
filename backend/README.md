@@ -189,7 +189,7 @@ See [Registration OTP integration plan](../docs/operations/registration-otp-inte
 ### Registration OTP spend reservation safety (not activated)
 
 - Database migration 10 adds the append-only `phone_verification_spend_reservations` ledger. It stores only keyed phone/IP hashes, purpose, an estimated cost in paise, an idempotency key, and a timestamp.
-- The service function `reserveRegistrationOtpSpend` must be called before any future registration OTP provider request. It atomically checks the UTC calendar-month total against an explicitly supplied positive cap; duplicate request keys do not reserve twice.
+- The service function `reserveRegistrationOtpSpend` must be called before any future registration OTP provider request. It atomically checks reservations from the first instant of the current UTC month up to (but not including) the first instant of the next UTC month against an explicitly supplied positive cap; duplicate request keys do not reserve twice. Invalid timestamps fail closed.
 - A zero, missing, or invalid monthly cap fails closed. Reservations conservatively count against the monthly cap even if a later provider request fails; this avoids silently releasing budget after uncertain provider outcomes.
 - This is a safety foundation only. It is not yet wired into a provider adapter or public registration route, does not estimate a provider's real tariff, does not authorize a budget, and cannot send a message. Registration OTP sending remains disabled/fail-closed.
 - No ₹1,000 limit is approved or configured. Do not set a positive cap or activate a paid provider without explicit Owner approval after the provider's actual per-message price and billing rules are verified.
