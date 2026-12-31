@@ -259,6 +259,32 @@ test("database guards keep challenge identity immutable and prevent history dele
   ).get(challenge.challengeId).code_hmac.length, 64);
 });
 
+
+test("database lifecycle guards reject skipped attempts and terminal-state rewrites", () => {
+  const now = Date.now();
+  const challenge = createRegistrationChallengeRecord({
+    db, phone: "9876543298", purpose: "CUSTOMER_REGISTRATION",
+    payload: { fullName: "Lifecycle Guard Customer" }, passwordHash: "lifecycle-hash",
+    ipAddress: "192.0.2.198", code: "818181", now,
+  });
+
+  assert.throws(() => db.prepare(
+    "UPDATE phone_verification_challenges SET attempts = attempts + 2 WHERE id = ?",
+  ).run(challenge.challengeId), /lifecycle transition/);
+
+  assert.equal(consumeRegistrationChallenge({
+    db, challengeId: challenge.challengeId, phone: "9876543298",
+    purpose: "CUSTOMER_REGISTRATION", code: "818181", now: now + 1000,
+  }).verified, true);
+
+  assert.throws(() => db.prepare(
+    "UPDATE phone_verification_challenges SET attempts = attempts + 1 WHERE id = ?",
+  ).run(challenge.challengeId), /lifecycle transition/);
+  assert.throws(() => db.prepare(
+    "UPDATE phone_verification_challenges SET consumed_at = NULL WHERE id = ?",
+  ).run(challenge.challengeId), /lifecycle transition/);
+});
+
 test.after(() => {
   closeDatabase();
   rmSync(testDirectory, { recursive: true, force: true });
