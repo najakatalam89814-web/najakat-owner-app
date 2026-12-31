@@ -82,6 +82,18 @@ test("legacy customer registration remains unverified until OTP cutover", async 
   assert.equal(typeof result.body.accessToken, "string");
   const verification = db.prepare("SELECT phone_verified_at FROM users WHERE phone = ?").get("9120000103");
   assert.equal(verification.phone_verified_at, null);
+
+  // This is the known legacy bypass: until the OTP cutover is complete,
+  // the old customer endpoint still issues a token and login accepts the
+  // unverified phone. Keep this explicit so it cannot be mistaken for OTP security.
+  const legacyLogin = await login("9120000103", "CustomerPass123");
+  assert.equal(legacyLogin.status, 200);
+  assert.equal(legacyLogin.body.success, true);
+  assert.equal(legacyLogin.body.user.phone, "9120000103");
+  assert.equal(
+    db.prepare("SELECT phone_verified_at FROM users WHERE phone = ?").get("9120000103").phone_verified_at,
+    null,
+  );
 });
 
 test("seller registration stays pending and cannot log in before Owner approval", async () => {
