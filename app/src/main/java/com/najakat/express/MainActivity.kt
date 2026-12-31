@@ -3161,6 +3161,8 @@ class MainActivity : Activity() {
             setPadding(0, dp(14), 0, dp(12))
         }
         page.addView(status)
+        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        page.addView(content, itemParams())
         setContentView(scroll)
 
         fun money(paise: Long): String = String.format("₹%.2f", paise / 100.0)
@@ -3175,7 +3177,7 @@ class MainActivity : Activity() {
             card.addView(makeText(value, 20, navy, true).apply {
                 setPadding(0, dp(5), 0, 0)
             })
-            page.addView(card, itemParams())
+            content.addView(card, itemParams())
         }
 
         var selectedStatus = "ALL"
@@ -3184,11 +3186,11 @@ class MainActivity : Activity() {
             val totals = response.optJSONObject("totals") ?: JSONObject()
             val entries = response.optJSONArray("entries")
             val pagination = response.optJSONObject("pagination")
-            page.removeViews(6, (page.childCount - 6).coerceAtLeast(0))
+            content.removeAllViews()
             addMetric("लंबित Seller कमाई", money(totals.optLong("pendingPaise")))
             addMetric("मंजूर भुगतान", money(totals.optLong("approvedPaise")))
             addMetric("भुगतान हो चुका", money(totals.optLong("paidPaise")))
-            page.addView(makeText("कमाई का रिकॉर्ड", 17, navy, true).apply {
+            content.addView(makeText("कमाई का रिकॉर्ड", 17, navy, true).apply {
                 setPadding(0, dp(16), 0, dp(8))
             })
             if (entries == null || entries.length() == 0) {
@@ -3218,11 +3220,11 @@ class MainActivity : Activity() {
                     "रकम: ${money(entry.optLong("amount_paise"))}\nस्थिति: $state\nनोट: ${entry.optString("reference_note", "—")}",
                     14, muted, false
                 ).apply { setPadding(0, dp(6), 0, 0) })
-                page.addView(card, itemParams())
+                content.addView(card, itemParams())
             }
             val total = pagination?.optInt("total", entries?.length() ?: 0) ?: (entries?.length() ?: 0)
             val hasMore = pagination?.optBoolean("hasMore", false) ?: false
-            page.addView(makeText(
+            content.addView(makeText(
                 "रिकॉर्ड ${if (total == 0) 0 else selectedOffset + 1}–${selectedOffset + (entries?.length() ?: 0)} / $total",
                 13, muted, false
             ).apply { setPadding(0, dp(12), 0, dp(6)) })
@@ -3242,7 +3244,7 @@ class MainActivity : Activity() {
                     setOnClickListener { loadPage(selectedStatus, selectedOffset + 50) }
                 }, LinearLayout.LayoutParams(0, dp(48), 1f))
             }
-            if (pageControls.childCount > 0) page.addView(pageControls, itemParams())
+            if (pageControls.childCount > 0) content.addView(pageControls, itemParams())
         }
 
         fun loadLedger(filter: String = selectedStatus, offset: Int = 0) {
