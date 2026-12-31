@@ -89,22 +89,27 @@ export function consumeRegistrationChallenge({ db, challengeId, phone, purpose, 
  * raw phone numbers and IP addresses from entering the audit table.
  */
 export function recordRegistrationOtpAttempt({ db, phone, purpose, ipAddress, eventType, now = Date.now() }) {
-  if (!db || !/^\d{10}$/.test(phone) || !PURPOSES.has(purpose) ||
+  if (!db || !/^\\d{10}$/.test(phone) || !PURPOSES.has(purpose) ||
       typeof ipAddress !== "string" || !ipAddress ||
       !["CHALLENGE_CREATED", "OTP_SENT", "OTP_RESENT", "VERIFY_FAILED", "VERIFY_SUCCEEDED", "PROVIDER_FAILED", "RATE_LIMITED"].includes(eventType)) {
     throw new TypeError("Invalid registration OTP usage event.");
   }
   const phoneHash = usageHash(`phone:${phone}`);
   const ipHash = usageHash(`ip:${ipAddress}`);
-  const count = db.prepare(
-    "SELECT SUM(CASE WHEN phone_hash = ? THEN 1 ELSE 0 END) AS phone_count, SUM(CASE WHEN ip_hash = ? THEN 1 ELSE 0 END) AS ip_count FROM phone_verification_usage WHERE created_at >= datetime(?, '-1 hour') AND event_type IN ('CHALLENGE_CREATED', 'OTP_SENT', 'OTP_RESENT')",
-  ).get(phoneHash, ipHash, new Date(now).toISOString());
-  const limited = (count.phone_count || 0) >= PHONE_HOURLY_LIMIT || (count.ip_count || 0) >= IP_HOURLY_LIMIT;
-  const recordedType = limited ? "RATE_LIMITED" : eventType;
-  db.prepare(
-    "INSERT INTO phone_verification_usage (phone_hash, ip_hash, purpose, event_type, created_at) VALUES (?, ?, ?, ?, ?)",
-  ).run(phoneHash, ipHash, purpose, recordedType, new Date(now).toISOString());
-  return { allowed: !limited, phoneCount: count.phone_count || 0, ipCount: count.ip_count || 0 };
+  // The count and append must be one write transaction; otherwise concurrent
+  // requests can all observe the same count and exceed the configured limit.
+  const record = db.transaction(() => {
+    const count = db.prepare(
+      "SELECT SUM(CASE WHEN phone_hash = ? THEN 1 ELSE 0 END) AS phone_count, SUM(CASE WHEN ip_hash = ? THEN 1 ELSE 0 END) AS ip_count FROM phone_verification_usage WHERE created_at >= datetime(?, '-1 hour') AND event_type IN ('CHALLENGE_CREATED', 'OTP_SENT', 'OTP_RESENT')",
+    ).get(phoneHash, ipHash, new Date(now).toISOString());
+    const limited = (count.phone_count || 0) >= PHONE_HOURLY_LIMIT || (count.ip_count || 0) >= IP_HOURLY_LIMIT;
+    const recordedType = limited ? "RATE_LIMITED" : eventType;
+    db.prepare(
+      "INSERT INTO phone_verification_usage (phone_hash, ip_hash, purpose, event_type, created_at) VALUES (?, ?, ?, ?, ?)",
+    ).run(phoneHash, ipHash, purpose, recordedType, new Date(now).toISOString());
+    return { allowed: !limited, phoneCount: count.phone_count || 0, ipCount: count.ip_count || 0 };
+  });
+  return record.immediate();
 }
 
 export function createRegistrationChallengeRecord({ db, phone, purpose, payload, passwordHash, ipAddress, code, now = Date.now() }) {
