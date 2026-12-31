@@ -16,7 +16,7 @@ test("v2 registration payload encryption round-trips and hides personal data", (
   setRing();
   const payload = { fullName: "Private Test Name", address: "Private Test Address" };
   const encrypted = encryptRegistrationPayload(payload, context);
-  assert.match(encrypted, /^v2\\.key-a\\./);
+  assert.match(encrypted, /^v2\.key-a\./);
   assert.equal(encrypted.includes("Private Test Name"), false);
   assert.deepEqual(decryptRegistrationPayload(encrypted, context), payload);
 });
@@ -59,8 +59,8 @@ test("v2 key rotation keeps old challenges readable while new writes use the act
   const oldEnvelope = encryptRegistrationPayload({ label: "old" }, context);
   setRing("key-b", { "key-a": keyA, "key-b": keyB });
   const newEnvelope = encryptRegistrationPayload({ label: "new" }, context);
-  assert.match(oldEnvelope, /^v2\\.key-a\\./);
-  assert.match(newEnvelope, /^v2\\.key-b\\./);
+  assert.match(oldEnvelope, /^v2\.key-a\./);
+  assert.match(newEnvelope, /^v2\.key-b\./);
   assert.deepEqual(decryptRegistrationPayload(oldEnvelope, context), { label: "old" });
   assert.deepEqual(decryptRegistrationPayload(newEnvelope, context), { label: "new" });
 });
@@ -70,7 +70,7 @@ test("v1 legacy envelopes remain readable during key-ring migration", () => {
   delete process.env.REGISTRATION_PAYLOAD_ENCRYPTION_KEYS;
   process.env.REGISTRATION_PAYLOAD_ENCRYPTION_KEY = keyA;
   const legacy = encryptRegistrationPayload({ label: "legacy" }, context);
-  assert.match(legacy, /^v1\\./);
+  assert.match(legacy, /^v1\./);
   setRing("key-b", { "key-b": keyB, "key-a": keyA });
   assert.deepEqual(decryptRegistrationPayload(legacy, context), { label: "legacy" });
 });
