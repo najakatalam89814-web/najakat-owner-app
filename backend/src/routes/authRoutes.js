@@ -1,4 +1,5 @@
 import { Router } from "express";
+import rateLimit from "express-rate-limit";
 import jwt from "jsonwebtoken";
 import { z } from "zod";
 
@@ -8,6 +9,19 @@ import { requireAuth } from "../middleware/auth.js";
 import { hashPassword, verifyPassword } from "../services/passwordService.js";
 
 const router = Router();
+
+// Limit failed sign-in attempts separately from the general API request limit.
+const loginRateLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  skipSuccessfulRequests: true,
+  message: {
+    success: false,
+    message: "Too many failed login attempts. Please wait 15 minutes before trying again.",
+  },
+});
 
 const phoneSchema = z.string().trim().regex(/^[6-9]\d{9}$/, "Enter a valid 10-digit Indian mobile number.");
 const registerSchema = z.object({
@@ -194,7 +208,7 @@ router.post("/register-delivery", async (req, res, next) => {
   }
 });
 
-router.post("/login", async (req, res, next) => {
+router.post("/login", loginRateLimit, async (req, res, next) => {
   try {
     const parsed = loginSchema.safeParse(req.body);
     if (!parsed.success) {
