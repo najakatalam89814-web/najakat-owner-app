@@ -766,11 +766,16 @@ class MainActivity : Activity() {
             showCustomerUpiQrScanner()
             return
         }
-        if (BuildConfig.APP_ROLE == "customer" &&
-            item.title in setOf("Booking History", "Pickup & Delivery", "Payment")) {
-            // These customer views share the authenticated parcel record so the
-            // customer sees the server-confirmed delivery and payment status.
+        if (BuildConfig.APP_ROLE == "customer" && item.title == "Booking History") {
             showCustomerBookingsScreen()
+            return
+        }
+        if (BuildConfig.APP_ROLE == "customer" && item.title == "Pickup & Delivery") {
+            showCustomerDeliveryOverviewScreen()
+            return
+        }
+        if (BuildConfig.APP_ROLE == "customer" && item.title == "Payment") {
+            showCustomerPaymentOverviewScreen()
             return
         }
         if (BuildConfig.APP_ROLE == "seller" && item.title == "My Parcel Bookings") {
@@ -2393,6 +2398,151 @@ class MainActivity : Activity() {
             .addOnFailureListener { error ->
                 showMessage(error.message ?: "UPI QR स्कैनर शुरू नहीं हो सका।")
             }
+    }
+
+
+    /**
+     * Customer delivery overview is a dedicated page, separate from booking history.
+     * All parcel states are read from the authenticated backend response.
+     */
+    private fun showCustomerDeliveryOverviewScreen() {
+        val scroll = ScrollView(this).apply { setBackgroundColor(backgroundColor); isFillViewport = true }
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(22), dp(20), dp(30))
+        }
+        scroll.addView(page)
+        addHeader(page, "Pickup & Delivery")
+        addContextualHelp(page, "Pickup और Delivery", "हर पार्सल की Pickup और Delivery स्थिति सर्वर से जाँची जाती है। Tracking ID और स्थिति मिलाएँ। देरी होने पर Help & Support में शिकायत दर्ज करें।")
+        val status = makeText("डिलीवरी की स्थिति लोड हो रही है...", 14, muted, false)
+        page.addView(status, itemParams())
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        page.addView(list, itemParams())
+        page.addView(Button(this).apply { text = "Refresh"; setOnClickListener { load() } }, itemParams())
+        page.addView(Button(this).apply { text = "मुख्य पेज पर वापस जाएँ"; setOnClickListener { showHome() } }, itemParams())
+        setContentView(scroll)
+        if (accessToken.isNullOrBlank()) { status.text = "पहले Customer लॉगिन करें।"; return }
+        fun load() {
+            status.text = "डिलीवरी की स्थिति लोड हो रही है..."
+            list.removeAllViews()
+            ApiClient.request("parcels?limit=50&page=1", accessToken = accessToken) { result ->
+                result.fold(
+                    onSuccess = { response ->
+                        val parcels = response.optJSONArray("parcels")
+                        if (parcels == null || parcels.length() == 0) {
+                            status.text = "अभी कोई पार्सल नहीं है।"
+                        } else {
+                            status.text = "आपके Pickup और Delivery रिकॉर्ड"
+                            for (i in 0 until parcels.length()) {
+                                val parcel = parcels.optJSONObject(i) ?: continue
+                                val card = LinearLayout(this).apply {
+                                    orientation = LinearLayout.VERTICAL
+                                    setPadding(dp(14), dp(12), dp(14), dp(12))
+                                    background = rounded(white, 12)
+                                }
+                                card.addView(makeText(parcel.optString("tracking_id"), 16, navy, true))
+                                card.addView(makeText(
+                                    "वर्तमान स्थिति: ${parcel.optString("status", "—")}\nप्राप्तकर्ता: ${parcel.optString("receiver_name", "—")}\nवजन: ${parcel.optDouble("weight_kg", 0.0)} kg",
+                                    14, muted, false
+                                ).apply { setPadding(0, dp(7), 0, dp(8)) })
+                                card.addView(Button(this).apply {
+                                    text = "Tracking देखें"
+                                    setOnClickListener { showTrackingPage() }
+                                })
+                                list.addView(card, itemParams())
+                            }
+                        }
+                    },
+                    onFailure = { error -> status.text = error.message ?: "डिलीवरी रिकॉर्ड नहीं मिल सके।" }
+                )
+            }
+        }
+        load()
+    }
+
+    /**
+     * Dedicated customer payment page. It displays backend payment states only;
+     * it never treats a screenshot or an unverified UPI claim as payment proof.
+     */
+    private fun showCustomerPaymentOverviewScreen() {
+        val scroll = ScrollView(this).apply { setBackgroundColor(backgroundColor); isFillViewport = true }
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(22), dp(20), dp(30))
+        }
+        scroll.addView(page)
+        addHeader(page, "Payment & Receipts")
+        addContextualHelp(page, "भुगतान सहायता", "CASH या कंपनी के UPI QR से भुगतान करें। भुगतान तभी पूरा मानें जब ऐप में सत्यापित स्थिति दिखे।")
+        val status = makeText("भुगतान रिकॉर्ड लोड हो रहे हैं...", 14, muted, false)
+        page.addView(status, itemParams())
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        page.addView(list, itemParams())
+        page.addView(Button(this).apply { text = "Refresh"; setOnClickListener { load() } }, itemParams())
+        page.addView(Button(this).apply { text = "मुख्य पेज पर वापस जाएँ"; setOnClickListener { showHome() } }, itemParams())
+        setContentView(scroll)
+        if (accessToken.isNullOrBlank()) { status.text = "पहले Customer लॉगिन करें।"; return }
+        fun load() {
+            status.text = "भुगतान रिकॉर्ड लोड हो रहे हैं..."
+            list.removeAllViews()
+            ApiClient.request("parcels?limit=50&page=1", accessToken = accessToken) { result ->
+                result.fold(
+                    onSuccess = { response ->
+                        val parcels = response.optJSONArray("parcels")
+                        if (parcels == null || parcels.length() == 0) {
+                            status.text = "अभी कोई भुगतान रिकॉर्ड नहीं है।"
+                        } else {
+                            status.text = "पार्सल के भुगतान और रसीद"
+                            for (i in 0 until parcels.length()) {
+                                val parcel = parcels.optJSONObject(i) ?: continue
+                                val tracking = parcel.optString("tracking_id")
+                                val card = LinearLayout(this).apply {
+                                    orientation = LinearLayout.VERTICAL
+                                    setPadding(dp(14), dp(12), dp(14), dp(12))
+                                    background = rounded(white, 12)
+                                }
+                                card.addView(makeText(tracking, 16, navy, true))
+                                card.addView(makeText(
+                                    "भुगतान स्थिति: ${parcel.optString("payment_status", "—")}\nतरीका: ${parcel.optString("payment_method", "—")}\nराशि: ₹${String.format("%.2f", parcel.optLong("final_amount_paise") / 100.0)}",
+                                    14, muted, false
+                                ).apply { setPadding(0, dp(7), 0, dp(8)) })
+                                card.addView(Button(this).apply {
+                                    text = "भुगतान / रसीद / रिफंड विवरण"
+                                    setOnClickListener {
+                                        isEnabled = false
+                                        ApiClient.request("payments/parcel/$tracking", accessToken = accessToken) { paymentResult ->
+                                            isEnabled = true
+                                            paymentResult.fold(
+                                                onSuccess = { payment ->
+                                                    val message = buildString {
+                                                        append("Tracking ID: $tracking\n")
+                                                        append("स्थिति: ${payment.optString("paymentStatus", "—")}\n")
+                                                        append("तरीका: ${payment.optString("paymentMethod", "—")}\n")
+                                                        append("राशि: ₹${String.format("%.2f", payment.optLong("amountPaise") / 100.0)}\n\n")
+                                                        val payments = payment.optJSONArray("payments")
+                                                        if (payments == null || payments.length() == 0) append("अभी सत्यापित रसीद उपलब्ध नहीं है।")
+                                                        else for (j in 0 until payments.length()) {
+                                                            val entry = payments.optJSONObject(j) ?: continue
+                                                            append("रसीद: ${entry.optString("receiptNumber", "—")}\n")
+                                                            append("स्थिति: ${entry.optString("status", "—")}\n")
+                                                            append("रकम: ₹${String.format("%.2f", entry.optLong("amountPaise") / 100.0)}\n\n")
+                                                        }
+                                                    }
+                                                    AlertDialog.Builder(this@MainActivity).setTitle("भुगतान विवरण").setMessage(message).setPositiveButton("ठीक है", null).show()
+                                                },
+                                                onFailure = { error -> showMessage(error.message ?: "भुगतान विवरण नहीं मिल सका।") }
+                                            )
+                                        }
+                                    }
+                                })
+                                list.addView(card, itemParams())
+                            }
+                        }
+                    },
+                    onFailure = { error -> status.text = error.message ?: "भुगतान रिकॉर्ड नहीं मिल सके।" }
+                )
+            }
+        }
+        load()
     }
 
     private fun showCustomerBookingsScreen() {
