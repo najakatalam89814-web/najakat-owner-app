@@ -802,17 +802,24 @@ class MainActivity : Activity() {
             showSellerPackingScreen()
             return
         }
-        if (BuildConfig.APP_ROLE == "delivery" &&
-            item.title in setOf(
-                "My Delivery Tasks",
-                "Pickup Verification",
-                "Hub Scanning",
-                "Delivery Verification",
-                "Delivery History"
-            )) {
-            // Keep all delivery actions in one live task list. Available actions are
-            // determined by each parcel's server-controlled status.
+        if (BuildConfig.APP_ROLE == "delivery" && item.title == "My Delivery Tasks") {
             showDeliveryTasks()
+            return
+        }
+        if (BuildConfig.APP_ROLE == "delivery" && item.title == "Pickup Verification") {
+            showDeliveryTasks(setOf("PICKUP_ASSIGNED"))
+            return
+        }
+        if (BuildConfig.APP_ROLE == "delivery" && item.title == "Hub Scanning") {
+            showDeliveryTasks(setOf("PICKED_UP", "HUB_RECEIVED"))
+            return
+        }
+        if (BuildConfig.APP_ROLE == "delivery" && item.title == "Delivery Verification") {
+            showDeliveryTasks(setOf("OUT_FOR_DELIVERY"))
+            return
+        }
+        if (BuildConfig.APP_ROLE == "delivery" && item.title == "Delivery History") {
+            showDeliveryTasks(setOf("DELIVERED"))
             return
         }
         if (BuildConfig.APP_ROLE == "delivery" && item.title == "My Earnings") {
@@ -3430,7 +3437,7 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun showDeliveryTasks() {
+    private fun showDeliveryTasks(statusFilter: Set<String>? = null) {
         val scroll = ScrollView(this).apply {
             setBackgroundColor(backgroundColor)
             isFillViewport = true
@@ -3440,7 +3447,7 @@ class MainActivity : Activity() {
             setPadding(dp(20), dp(22), dp(20), dp(30))
         }
         scroll.addView(page)
-        addHeader(page, "My Delivery Tasks")
+        addHeader(page, when (statusFilter) {\n            setOf("PICKUP_ASSIGNED") -> "Pickup Verification"\n            setOf("PICKED_UP", "HUB_RECEIVED") -> "Hub Scanning"\n            setOf("OUT_FOR_DELIVERY") -> "Delivery Verification"\n            setOf("DELIVERED") -> "Delivery History"\n            else -> "My Delivery Tasks"\n        })
         addContextualHelp(
             page,
             "Delivery Partner के लिए सहायता",
@@ -3569,7 +3576,7 @@ class MainActivity : Activity() {
                             for (i in 0 until parcels.length()) {
                                 val parcel = parcels.optJSONObject(i) ?: continue
                                 val tracking = parcel.optString("tracking_id")
-                                val state = parcel.optString("status")
+                                val state = parcel.optString("status")\n                                if (statusFilter != null && state !in statusFilter) continue
                                 val weight = parcel.optDouble("weight_kg", 0.0)
                                 val card = LinearLayout(this@MainActivity).apply {
                                     orientation = LinearLayout.VERTICAL
