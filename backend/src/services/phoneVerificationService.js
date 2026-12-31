@@ -113,6 +113,52 @@ export function recordRegistrationOtpAttempt({ db, phone, purpose, ipAddress, ev
   return record.immediate();
 }
 
+
+/**
+ * Conservatively reserves an estimated OTP provider cost before any provider
+ * call. A zero/invalid cap blocks reservations. Reservations are append-only
+ * and count against the UTC calendar-month cap even if delivery later fails.
+ */
+export function reserveRegistrationOtpSpend({
+  db, requestKey, phone, purpose, ipAddress, estimatedCostPaise,
+  monthlyLimitPaise, now = Date.now(),
+}) {
+  if (!db || typeof requestKey !== "string" || requestKey.length < 16 || requestKey.length > 120 ||
+      !/^\\d{10}$/.test(phone) || !PURPOSES.has(purpose) ||
+      typeof ipAddress !== "string" || !ipAddress ||
+      !Number.isSafeInteger(estimatedCostPaise) || estimatedCostPaise <= 0 ||
+      !Number.isSafeInteger(monthlyLimitPaise) || monthlyLimitPaise <= 0 ||
+      !Number.isFinite(now)) {
+    return { allowed: false, reason: "SPEND_LIMIT_NOT_CONFIGURED" };
+  }
+
+  const phoneHash = usageHash(`phone:${phone}`);
+  const ipHash = usageHash(`ip:${ipAddress}`);
+  const createdAt = new Date(now).toISOString();
+  const monthStart = new Date(Date.UTC(
+    new Date(now).getUTCFullYear(), new Date(now).getUTCMonth(), 1,
+  )).toISOString();
+
+  const reserve = db.transaction(() => {
+    const existing = db.prepare(
+      "SELECT estimated_cost_paise FROM phone_verification_spend_reservations WHERE request_key = ?",
+    ).get(requestKey);
+    if (existing) return { allowed: true, reserved: true, duplicate: true, reservedCostPaise: existing.estimated_cost_paise };
+
+    const spent = db.prepare(
+      "SELECT COALESCE(SUM(estimated_cost_paise), 0) AS total FROM phone_verification_spend_reservations WHERE created_at >= ?",
+    ).get(monthStart).total;
+    if (spent + estimatedCostPaise > monthlyLimitPaise) {
+      return { allowed: false, reason: "MONTHLY_SPEND_LIMIT_REACHED", spentPaise: spent, limitPaise: monthlyLimitPaise };
+    }
+    db.prepare(
+      "INSERT INTO phone_verification_spend_reservations (request_key, phone_hash, ip_hash, purpose, estimated_cost_paise, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+    ).run(requestKey, phoneHash, ipHash, purpose, estimatedCostPaise, createdAt);
+    return { allowed: true, reserved: true, duplicate: false, spentPaise: spent + estimatedCostPaise, limitPaise: monthlyLimitPaise };
+  });
+  return reserve.immediate();
+}
+
 export function createRegistrationChallengeRecord({ db, phone, purpose, payload, passwordHash, ipAddress, code, now = Date.now() }) {
   if (!db || !/^\d{10}$/.test(phone) || !PURPOSES.has(purpose) ||
       typeof passwordHash !== "string" || !passwordHash || typeof ipAddress !== "string" || !ipAddress ||
