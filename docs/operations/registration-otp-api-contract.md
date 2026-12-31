@@ -146,7 +146,7 @@ Responses must not include stack traces, raw SQL errors, OTP values, hashes, sec
 
 ## Security and implementation gates
 
-1. **Encryption key versioning first:** the current v1 envelope has no key ID and only one read key. Do not persist production pending payloads until key-versioned writes, overlapping read keys, unknown-key rejection, rotation tests, and rollback are implemented.
+1. **Encryption key versioning:** v2 envelopes now include a key ID; writes use `REGISTRATION_PAYLOAD_ENCRYPTION_ACTIVE_KEY_ID` and `REGISTRATION_PAYLOAD_ENCRYPTION_KEYS` (a JSON object mapping key IDs to canonical base64 32-byte keys). Reads accept any retained key ID in that ring and reject unknown IDs. Legacy v1 reads remain available through `REGISTRATION_PAYLOAD_ENCRYPTION_KEY` during migration. Non-production may still use v1 for compatibility, but production writes fail closed unless a valid v2 key ring is configured. Before production use, document secure key storage, backup, rotation, old-key retirement, and rollback procedures; never commit real key values.
 2. **No test bypass in production:** a local test adapter may use deterministic codes only in an isolated test environment. It must be impossible to enable through production environment configuration.
 3. **No provider without approval:** a reviewed provider adapter, verified tariff, explicit positive monthly spend cap, and Owner approval are required before sending. Reservation must occur before provider call.
 4. **No unsafe legacy cutover:** keep existing registration routes unchanged until the Android flow, API tests, existing-account migration plan, and rollback are reviewed together. Do not silently mark existing accounts verified.
