@@ -1069,6 +1069,46 @@ export function initializeDatabase() {
     }).immediate();
   }
 
+
+  // Version 10 records conservative, append-only OTP spend reservations.
+  // No positive budget is configured by default; this table alone never sends SMS.
+  const phoneVerificationSpendVersion = 10;
+  const phoneVerificationSpendApplied = db.prepare(
+    "SELECT 1 FROM schema_migrations WHERE version = ?",
+  ).get(phoneVerificationSpendVersion);
+
+  if (!phoneVerificationSpendApplied) {
+    db.transaction(() => {
+      db.exec(`
+        CREATE TABLE phone_verification_spend_reservations (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          request_key TEXT NOT NULL UNIQUE CHECK (length(request_key) BETWEEN 16 AND 120),
+          phone_hash TEXT NOT NULL,
+          ip_hash TEXT NOT NULL,
+          purpose TEXT NOT NULL CHECK (
+            purpose IN ('CUSTOMER_REGISTRATION', 'SELLER_REGISTRATION', 'DELIVERY_REGISTRATION', 'PHONE_CHANGE')
+          ),
+          estimated_cost_paise INTEGER NOT NULL CHECK (estimated_cost_paise > 0),
+          created_at TEXT NOT NULL
+        );
+        CREATE INDEX idx_phone_verification_spend_created
+          ON phone_verification_spend_reservations(created_at);
+        CREATE TRIGGER phone_verification_spend_no_update
+        BEFORE UPDATE ON phone_verification_spend_reservations
+        BEGIN
+          SELECT RAISE(ABORT, 'OTP spend reservations are append-only');
+        END;
+        CREATE TRIGGER phone_verification_spend_no_delete
+        BEFORE DELETE ON phone_verification_spend_reservations
+        BEGIN
+          SELECT RAISE(ABORT, 'OTP spend reservations cannot be deleted');
+        END;
+        INSERT INTO schema_migrations (version, name)
+        VALUES (10, 'registration_otp_spend_reservation_ledger');
+      `);
+    }).immediate();
+  }
+
   return db;
 }
 
