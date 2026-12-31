@@ -72,6 +72,7 @@ test("v1 legacy envelopes remain readable during key-ring migration", () => {
   const legacy = encryptRegistrationPayload({ label: "legacy" }, context);
   assert.match(legacy, /^v1\./);
   setRing("key-b", { "key-b": keyB, "key-a": keyA });
+  process.env.REGISTRATION_PAYLOAD_ENCRYPTION_KEY = keyA;
   assert.deepEqual(decryptRegistrationPayload(legacy, context), { label: "legacy" });
 });
 
