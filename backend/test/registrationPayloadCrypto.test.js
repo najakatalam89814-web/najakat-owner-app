@@ -21,6 +21,21 @@ test("v2 registration payload encryption round-trips and hides personal data", (
   assert.deepEqual(decryptRegistrationPayload(encrypted, context), payload);
 });
 
+test("production encryption refuses legacy unversioned key configuration", () => {
+  const oldNodeEnv = process.env.NODE_ENV;
+  delete process.env.REGISTRATION_PAYLOAD_ENCRYPTION_ACTIVE_KEY_ID;
+  delete process.env.REGISTRATION_PAYLOAD_ENCRYPTION_KEYS;
+  process.env.REGISTRATION_PAYLOAD_ENCRYPTION_KEY = keyA;
+  process.env.NODE_ENV = "production";
+  try {
+    assert.throws(() => encryptRegistrationPayload({}, context), /versioned registration payload encryption key ring is required/);
+  } finally {
+    if (oldNodeEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = oldNodeEnv;
+    setRing();
+  }
+});
+
 test("v2 decryption rejects a changed challenge context", () => {
   setRing();
   const encrypted = encryptRegistrationPayload({ fullName: "Private" }, context);
