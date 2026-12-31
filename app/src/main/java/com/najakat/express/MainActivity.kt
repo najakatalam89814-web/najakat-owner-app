@@ -867,7 +867,7 @@ class MainActivity : Activity() {
             return
         }
         if (BuildConfig.APP_ROLE == "owner" && item.title == "Delivery Management") {
-            showOwnerControlCenterScreen()
+            showOwnerDeliveryPartnersScreen()
             return
         }
         val scroll = ScrollView(this).apply {
