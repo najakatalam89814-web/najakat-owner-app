@@ -87,3 +87,28 @@ test("does not approve a zero-total tariff as a usable price", () => {
   assert.equal(result.suggestionStatus, "NEEDS_OWNER_INPUT");
   assert.equal(result.canShowCustomerPrice, false);
 });
+
+
+test("rounds fractional distance and weight charges to paise and rounds commission half-up", () => {
+  const result = calculateParcelPriceSuggestion({
+    weightKg: 0.5,
+    distanceKm: 2.25,
+    tariff: {
+      baseFeePaise: 1,
+      perKmPaise: 101,
+      perKgPaise: 101,
+      handlingFeePaise: 0,
+      packagingFeePaise: 0,
+      companyCommissionBps: 100,
+    },
+  });
+
+  assert.equal(result.suggestionStatus, "READY_FOR_OWNER_REVIEW");
+  assert.equal(result.breakdown.distanceChargePaise, 227);
+  assert.equal(result.breakdown.weightChargePaise, 51);
+  assert.equal(result.breakdown.operationalSubtotalPaise, 279);
+  assert.equal(result.breakdown.companyCommissionPaise, 3);
+  assert.equal(result.suggestedAmountPaise, 282);
+  assert.equal(result.canShowCustomerPrice, false);
+});
+
