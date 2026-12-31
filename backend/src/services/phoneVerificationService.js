@@ -1,4 +1,5 @@
 import { createHmac, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
+import { decryptRegistrationPayload, encryptRegistrationPayload } from "./registrationPayloadCrypto.js";
 
 const OTP_DIGITS = 6;
 const OTP_TTL_MS = 5 * 60 * 1000;
@@ -79,7 +80,7 @@ export function consumeRegistrationChallenge({ db, challengeId, phone, purpose, 
       "UPDATE phone_verification_challenges SET consumed_at = ? WHERE id = ? AND consumed_at IS NULL AND invalidated_at IS NULL AND attempts < ?",
     ).run(new Date(now).toISOString(), challengeId, MAX_ATTEMPTS);
     if (updated.changes !== 1) return { verified: false, reason: "INVALID_OR_EXPIRED" };
-    return { verified: true, payload: JSON.parse(challenge.payload_json), passwordHash: challenge.password_hash };
+    return { verified: true, payload: decryptRegistrationPayload(challenge.payload_json, { challengeId, phone, purpose }), passwordHash: challenge.password_hash };
   });
   return consume.immediate();
 }
@@ -127,7 +128,7 @@ export function createRegistrationChallengeRecord({ db, phone, purpose, payload,
     ).run(createdAt, phone, purpose);
     db.prepare(
       "INSERT INTO phone_verification_challenges (id, phone, purpose, payload_json, password_hash, code_hmac, expires_at, resend_after, created_ip_hash, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-    ).run(challengeId, phone, purpose, JSON.stringify(payload ?? {}), passwordHash,
+    ).run(challengeId, phone, purpose, encryptRegistrationPayload(payload ?? {}, { challengeId, phone, purpose }), passwordHash,
       hashRegistrationOtp(challengeId, phone, code), expiresAt, resendAfter, ipHash, createdAt);
   });
   create.immediate();
@@ -160,7 +161,7 @@ export function resendRegistrationChallenge({ db, challengeId, phone, purpose, i
 
     const replacement = createRegistrationChallengeRecord({
       db, phone, purpose,
-      payload: JSON.parse(current.payload_json),
+      payload: decryptRegistrationPayload(current.payload_json, { challengeId, phone, purpose }),
       passwordHash: current.password_hash,
       ipAddress, code, now,
     });
