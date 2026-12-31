@@ -36,10 +36,17 @@ export function decryptRegistrationPayload(envelope, context) {
   if (version !== VERSION || !nonceText || !tagText || ciphertextText === undefined || extra !== undefined) {
     throw new Error("Unsupported or malformed registration payload envelope.");
   }
-  const nonce = Buffer.from(nonceText, "base64url");
-  const tag = Buffer.from(tagText, "base64url");
-  const ciphertext = Buffer.from(ciphertextText, "base64url");
-  if (nonce.length !== 12 || tag.length !== 16) throw new Error("Malformed registration payload envelope.");
+  // Buffer's base64url decoder is permissive. Require canonical, unpadded
+  // base64url segments so malformed or alternate encodings are rejected.
+  const segments = [nonceText, tagText, ciphertextText];
+  if (segments.some(value => !/^[A-Za-z0-9_-]+$/.test(value))) {
+    throw new Error("Malformed registration payload envelope.");
+  }
+  const [nonce, tag, ciphertext] = segments.map(value => Buffer.from(value, "base64url"));
+  if (segments.some((value, index) => [nonce, tag, ciphertext][index].toString("base64url") !== value) ||
+      nonce.length !== 12 || tag.length !== 16 || ciphertext.length === 0) {
+    throw new Error("Malformed registration payload envelope.");
+  }
   const decipher = createDecipheriv(ALGORITHM, encryptionKey(), nonce);
   decipher.setAAD(associatedData(context));
   decipher.setAuthTag(tag);
