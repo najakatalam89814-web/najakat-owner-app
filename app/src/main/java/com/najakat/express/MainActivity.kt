@@ -2425,11 +2425,12 @@ class MainActivity : Activity() {
         page.addView(status, itemParams())
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         page.addView(list, itemParams())
+        lateinit var load: () -> Unit
         page.addView(Button(this).apply { text = "Refresh"; setOnClickListener { load() } }, itemParams())
         page.addView(Button(this).apply { text = "मुख्य पेज पर वापस जाएँ"; setOnClickListener { showHome() } }, itemParams())
         setContentView(scroll)
         if (accessToken.isNullOrBlank()) { status.text = "पहले Customer लॉगिन करें।"; return }
-        fun load() {
+        load = {
             status.text = "डिलीवरी की स्थिति लोड हो रही है..."
             list.removeAllViews()
             ApiClient.request("parcels?limit=50&page=1", accessToken = accessToken) { result ->
@@ -2484,11 +2485,12 @@ class MainActivity : Activity() {
         page.addView(status, itemParams())
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         page.addView(list, itemParams())
+        lateinit var load: () -> Unit
         page.addView(Button(this).apply { text = "Refresh"; setOnClickListener { load() } }, itemParams())
         page.addView(Button(this).apply { text = "मुख्य पेज पर वापस जाएँ"; setOnClickListener { showHome() } }, itemParams())
         setContentView(scroll)
         if (accessToken.isNullOrBlank()) { status.text = "पहले Customer लॉगिन करें।"; return }
-        fun load() {
+        load = {
             status.text = "भुगतान रिकॉर्ड लोड हो रहे हैं..."
             list.removeAllViews()
             ApiClient.request("parcels?limit=50&page=1", accessToken = accessToken) { result ->
