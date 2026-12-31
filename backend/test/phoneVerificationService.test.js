@@ -362,7 +362,7 @@ test("OTP spend reservations reject invalid cost, missing cap and malformed keys
 });
 
 test("OTP spend reservation rejects reuse of an idempotency key for different request details", () => {
-  const now = Date.UTC(2026, 11, 31, 13);
+  const now = Date.UTC(2027, 0, 1, 13);
   const base = {
     db, requestKey: "request-key-conflict-check-01",
     phone: "9876543206", purpose: "CUSTOMER_REGISTRATION",
@@ -382,7 +382,7 @@ test("OTP spend reservation rejects reuse of an idempotency key for different re
 });
 
 test("OTP spend reservation ledger is append-only", () => {
-  const now = Date.UTC(2026, 11, 31, 14);
+  const now = Date.UTC(2027, 1, 1, 14);
   const requestKey = "request-key-append-only-0001";
   const reserved = reserveRegistrationOtpSpend({
     db, requestKey, phone: "9876543208",
