@@ -89,7 +89,7 @@ export function consumeRegistrationChallenge({ db, challengeId, phone, purpose, 
  * raw phone numbers and IP addresses from entering the audit table.
  */
 export function recordRegistrationOtpAttempt({ db, phone, purpose, ipAddress, eventType, now = Date.now() }) {
-  if (!db || !/^\\d{10}$/.test(phone) || !PURPOSES.has(purpose) ||
+  if (!db || !/^\d{10}$/.test(phone) || !PURPOSES.has(purpose) ||
       typeof ipAddress !== "string" || !ipAddress ||
       !["CHALLENGE_CREATED", "OTP_SENT", "OTP_RESENT", "VERIFY_FAILED", "VERIFY_SUCCEEDED", "PROVIDER_FAILED", "RATE_LIMITED"].includes(eventType)) {
     throw new TypeError("Invalid registration OTP usage event.");
@@ -135,9 +135,9 @@ export function createRegistrationChallengeRecord({ db, phone, purpose, payload,
 }
 
 export function resendRegistrationChallenge({ db, challengeId, phone, purpose, ipAddress, code, now = Date.now() }) {
-  if (!db || typeof challengeId !== "string" || !/^\\d{10}$/.test(phone) ||
+  if (!db || typeof challengeId !== "string" || !/^\d{10}$/.test(phone) ||
       !PURPOSES.has(purpose) || typeof ipAddress !== "string" || !ipAddress ||
-      !/^\\d{6}$/.test(code)) throw new TypeError("Invalid OTP resend request.");
+      !/^\d{6}$/.test(code)) throw new TypeError("Invalid OTP resend request.");
 
   // Serialize lookup, cooldown, throttle and replacement so two simultaneous
   // resend requests cannot both replace the same active challenge.
