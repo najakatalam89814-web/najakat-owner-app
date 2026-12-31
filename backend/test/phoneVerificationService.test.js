@@ -499,3 +499,27 @@ test("OTP spend reservation rejects timestamps outside the JavaScript date range
   });
   assert.deepEqual(result, { allowed: false, reason: "SPEND_LIMIT_NOT_CONFIGURED" });
 });
+
+test("a callback that returns a thenable is rejected and rolls back the transaction", () => {
+  const now = Date.now();
+  const phone = "9876543282";
+  const challenge = createRegistrationChallengeRecord({
+    db, phone, purpose: "CUSTOMER_REGISTRATION",
+    payload: { fullName: "Thenable Customer" }, passwordHash: "thenable-password-hash",
+    ipAddress: "192.0.2.82", code: "828282", now,
+  });
+
+  assert.throws(() => consumeRegistrationChallenge({
+    db, challengeId: challenge.challengeId, phone,
+    purpose: "CUSTOMER_REGISTRATION", code: "828282", now: now + 1000,
+    complete: () => {
+      db.prepare(
+        "INSERT INTO users (full_name, phone, password_hash, role) VALUES (?, ?, ?, 'CUSTOMER')",
+      ).run("Thenable Customer", phone, "thenable-password-hash");
+      return Promise.resolve("must not escape transaction");
+    },
+  }), /Registration challenge completion must be synchronous/);
+
+  assert.equal(db.prepare("SELECT id FROM users WHERE phone = ?").get(phone), undefined);
+  assert.equal(db.prepare("SELECT consumed_at FROM phone_verification_challenges WHERE id = ?").get(challenge.challengeId).consumed_at, null);
+});
