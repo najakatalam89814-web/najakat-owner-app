@@ -397,3 +397,43 @@ test("OTP spend reservation ledger is append-only", () => {
     "DELETE FROM phone_verification_spend_reservations WHERE request_key = ?",
   ).run(requestKey), /cannot be deleted/);
 });
+
+test("OTP spend cap counts only reservations inside the UTC calendar month", () => {
+  const futureMonth = Date.UTC(2027, 3, 10, 12);
+  const currentMonth = Date.UTC(2027, 2, 31, 23, 59);
+  const future = reserveRegistrationOtpSpend({
+    db, requestKey: "request-key-future-month-0001",
+    phone: "9876543211", purpose: "CUSTOMER_REGISTRATION",
+    ipAddress: "192.0.2.211", estimatedCostPaise: 90,
+    monthlyLimitPaise: 100, now: futureMonth,
+  });
+  const current = reserveRegistrationOtpSpend({
+    db, requestKey: "request-key-current-month-0001",
+    phone: "9876543212", purpose: "CUSTOMER_REGISTRATION",
+    ipAddress: "192.0.2.212", estimatedCostPaise: 90,
+    monthlyLimitPaise: 100, now: currentMonth,
+  });
+  const overLimit = reserveRegistrationOtpSpend({
+    db, requestKey: "request-key-current-month-0002",
+    phone: "9876543213", purpose: "CUSTOMER_REGISTRATION",
+    ipAddress: "192.0.2.213", estimatedCostPaise: 11,
+    monthlyLimitPaise: 100, now: currentMonth + 1000,
+  });
+
+  assert.equal(future.allowed, true);
+  assert.equal(current.allowed, true);
+  assert.deepEqual(overLimit, {
+    allowed: false, reason: "MONTHLY_SPEND_LIMIT_REACHED",
+    spentPaise: 90, limitPaise: 100,
+  });
+});
+
+test("OTP spend reservation rejects timestamps outside the JavaScript date range", () => {
+  const result = reserveRegistrationOtpSpend({
+    db, requestKey: "request-key-invalid-date-0001",
+    phone: "9876543214", purpose: "CUSTOMER_REGISTRATION",
+    ipAddress: "192.0.2.214", estimatedCostPaise: 10,
+    monthlyLimitPaise: 100, now: Number.MAX_VALUE,
+  });
+  assert.deepEqual(result, { allowed: false, reason: "SPEND_LIMIT_NOT_CONFIGURED" });
+});
