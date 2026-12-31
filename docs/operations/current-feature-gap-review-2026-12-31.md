@@ -91,3 +91,14 @@ This review authorizes no spending, SMS/WhatsApp activation, payment-provider ac
 - Artifact `Najakat-Express-Test-APKs` (ID `18341242550`) was downloaded. It contains Owner, Customer, Seller, and Delivery Debug APKs plus `SHA256SUMS.txt`; all four APK SHA-256 entries were independently verified against the archive contents. These remain Debug/Test APKs, not production-signed releases.
 - PR #14 remains open, Draft, and unmerged. The new atomic callback is a tested service foundation only: the OTP challenge routes are still not mounted, Android still has no OTP registration flow, and no SMS provider is configured. Do not represent end-to-end phone verification as complete.
 - No paid provider, production secret, deployment, signing key, billing, or public release was enabled or changed.
+
+
+## Synchronous completion callback guard and Build #1950 verification — 2026-12-31
+
+- Added a regression test proving that a completion callback returning a thenable (including a Promise) is rejected and the SQLite transaction rolls back both the attempted account insert and challenge consumption.
+- Exact PR head: `c4d0bc99aaa2733fccdff03aacda3c484e5eaaf7`.
+- GitHub Actions Build #1949 (push, run `52994337963`) and Build #1950 (pull request, run `52994344007`) both completed successfully. For each run, the backend-test job passed syntax checks, the full backend test suite, and production-container build; the Android build job passed all four Debug APK builds and artifact upload.
+- PR artifact `Najakat-Express-Test-APKs` (ID `18341442503`) was downloaded. It contains Owner, Customer, Seller, and Delivery Debug APKs plus `SHA256SUMS.txt`; all four APK hashes independently matched the manifest.
+- Build #1950's workflow checkout is merge commit `1e6eaef441b0b2c47e606104a9dbb60fc004ba7b`, which includes the PR head above. This is CI verification, not physical-device acceptance or a signed production release.
+- PR #14 remains open, Draft, and unmerged. The OTP completion callback remains a service foundation; challenge routes are not mounted, Android registration still lacks the OTP flow, and no SMS provider is configured.
+- No paid provider, production secret, deployment, signing key, billing, or public release was enabled or changed.
