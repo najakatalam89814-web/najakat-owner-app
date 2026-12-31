@@ -63,3 +63,33 @@ Start with a small Purnia pilot and expand only when service quality, supply and
 ## Important limitation
 
 This document defines intended principles only. Actual commission percentages, delivery fees, cancellation fees and settlement schedules must be calculated from real costs and reviewed for legal/tax compliance before being shown to users or collected.
+
+## Delivery-partner activity and referral incentive (illustrative proposal)
+
+The partner may earn from two separate, auditable sources: (A) their own completed deliveries and (B) eligible referrals. Referral income is not a payment merely for registering a person.
+
+### A. Completed-order bonus
+
+For a simple worked example only, assume the base partner payout is ₹40 per eligible completed order. The ₹40 is a placeholder, not an approved Purnia tariff; actual payout must be set after route, distance, time, fuel and service-cost analysis.
+
+| Eligible completed orders in a calendar week | Base payout at ₹40/order | Illustrative extra bonus | Total |
+|---:|---:|---:|---:|
+| 20 | ₹800 | 5% = ₹40 | ₹840 |
+| 40 | ₹1,600 | 8% = ₹128 | ₹1,728 |
+| 60 | ₹2,400 | 10% = ₹240 | ₹2,640 |
+
+Apply only the highest tier reached in that week, not cumulative tiers. Count only completed, paid/settled, non-fraudulent orders; exclude cancelled, refunded, duplicate and self-booked orders. The percentage applies to the partner's eligible base delivery payout, never to the customer's full order value. Publish the week window and payout date in the app.
+
+### B. Referral reward
+
+Illustrative rule: a referring partner receives ₹100 only after the referred, approved partner completes their first 20 eligible deliveries within the defined qualification period. No reward for signup alone. Prevent self-referrals, duplicate accounts, collusion and recycled phone/device/payment identities. Show referral status (invited, approved, qualifying, earned, paid) and the exact terms in the app. A proposed initial cap is five successful referral rewards per referring partner per calendar month (maximum ₹500/month); Owner may revise only after reviewing fraud and unit economics.
+
+### Cost and fairness safeguards
+
+- Fund bonuses only from a pre-approved incentive budget and only where expected net contribution remains positive.
+- Do not reduce the advertised base payout to disguise a bonus.
+- Do not promise guaranteed earnings; demand, service area, distance, availability and cancellations affect actual work.
+- Show base payout, bonus, referral reward, deductions and net payable separately in the partner earnings ledger.
+- Apply the same published rules to all eligible partners; record rule version, effective dates and Owner approval.
+- Run a limited Purnia pilot and review completion, partner earnings, customer price, fraud, cancellations and company net contribution weekly before expanding.
+- These figures are examples for planning, not a live offer, contract or approved payment commitment. Final amounts require cost, legal and tax review and Owner approval.
