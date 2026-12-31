@@ -161,6 +161,23 @@ test("durable OTP usage throttle stores only keyed hashes and limits repeated re
 });
 
 
+test("durable OTP usage throttle also limits a shared IP across different phone numbers", () => {
+  const now = Date.now();
+  for (let index = 0; index < 10; index += 1) {
+    const result = recordRegistrationOtpAttempt({
+      db, phone: String(9876500000 + index), purpose: "CUSTOMER_REGISTRATION",
+      ipAddress: "192.0.2.99", eventType: "CHALLENGE_CREATED", now: now + index,
+    });
+    assert.equal(result.allowed, true);
+  }
+  const blocked = recordRegistrationOtpAttempt({
+    db, phone: "9876500010", purpose: "CUSTOMER_REGISTRATION",
+    ipAddress: "192.0.2.99", eventType: "CHALLENGE_CREATED", now: now + 20,
+  });
+  assert.equal(blocked.allowed, false);
+  assert.equal(blocked.ipCount, 10);
+});
+
 test("OTP resend observes cooldown, throttling and invalidates the previous code", () => {
   const now = Date.now();
   const first = createRegistrationChallengeRecord({
