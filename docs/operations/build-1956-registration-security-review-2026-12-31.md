@@ -42,3 +42,12 @@
 ## Approval boundary
 
 This review authorizes no paid messaging, SMS balance top-up, production deployment, production signing, PR merge, or public release.
+
+## Follow-up CI verification — 2026-12-31
+- The documentation commit `73408778ef34c2ed877286f448abef5797b929a8` was subsequently validated by GitHub Actions:
+  - Push Build #1957 (run `53001832588`): backend-test and four-app Android build jobs both succeeded.
+  - Pull-request Build #1958 (run `53001841480`): backend-test and four-app Android build jobs both succeeded.
+- Both runs completed backend syntax checks, backend tests, production-container build, all four Android Debug/Test APK builds, checksum-manifest creation, and artifact upload.
+- This validates CI for the documentation commit and the checked-out branch source. It does not close the registration OTP integration gap: current public Customer registration still creates an active account without phone verification; Seller and Delivery registrations remain pending Owner approval but are also not phone-verified.
+- The registration challenge endpoints remain specification-only and are not mounted. No SMS provider, approved positive spend cap, production encryption key ring, live deployment, or production signing has been enabled.
+- PR #14 remains open, Draft, and unmerged. GitHub currently reports it mergeable; no merge was performed.
