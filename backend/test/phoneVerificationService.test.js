@@ -360,3 +360,23 @@ test("OTP spend reservations reject invalid cost, missing cap and malformed keys
   assert.equal(reserveRegistrationOtpSpend({ ...base, monthlyLimitPaise: -1 }).allowed, false);
   assert.equal(reserveRegistrationOtpSpend({ ...base, requestKey: "short" }).allowed, false);
 });
+
+test("OTP spend reservation rejects reuse of an idempotency key for different request details", () => {
+  const now = Date.UTC(2026, 11, 31, 13);
+  const base = {
+    db, requestKey: "request-key-conflict-check-01",
+    phone: "9876543206", purpose: "CUSTOMER_REGISTRATION",
+    ipAddress: "192.0.2.206", estimatedCostPaise: 20,
+    monthlyLimitPaise: 100, now,
+  };
+  assert.equal(reserveRegistrationOtpSpend(base).allowed, true);
+  assert.deepEqual(reserveRegistrationOtpSpend({
+    ...base, phone: "9876543207", ipAddress: "192.0.2.207",
+  }), { allowed: false, reason: "REQUEST_KEY_CONFLICT" });
+  assert.deepEqual(reserveRegistrationOtpSpend({
+    ...base, purpose: "SELLER_REGISTRATION",
+  }), { allowed: false, reason: "REQUEST_KEY_CONFLICT" });
+  assert.deepEqual(reserveRegistrationOtpSpend({
+    ...base, estimatedCostPaise: 21,
+  }), { allowed: false, reason: "REQUEST_KEY_CONFLICT" });
+});
