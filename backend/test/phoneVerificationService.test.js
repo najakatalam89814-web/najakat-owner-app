@@ -102,7 +102,8 @@ test("expired challenges and exhausted attempts cannot be consumed", () => {
     db, phone: "9876543212", purpose: "CUSTOMER_REGISTRATION",
     payload: {}, passwordHash: "hash", ipAddress: "192.0.2.12", code: "222222", now,
   });
-  db.prepare("UPDATE phone_verification_challenges SET attempts = 5 WHERE id = ?").run(exhausted.challengeId);
+  const recordFailedAttempt = db.prepare("UPDATE phone_verification_challenges SET attempts = attempts + 1 WHERE id = ?");
+  for (let attempt = 0; attempt < 5; attempt += 1) recordFailedAttempt.run(exhausted.challengeId);
   assert.equal(consumeRegistrationChallenge({
     db, challengeId: exhausted.challengeId, phone: "9876543212",
     purpose: "CUSTOMER_REGISTRATION", code: "222222", now: now + 1000,
