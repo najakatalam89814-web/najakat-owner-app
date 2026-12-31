@@ -74,7 +74,7 @@ test("challenge verification increments failed attempts and consumes a valid cod
   assert.equal(db.prepare("SELECT attempts FROM phone_verification_challenges WHERE id = ?").get(challenge.challengeId).attempts, 1);
   const storedPayload = db.prepare("SELECT payload_json FROM phone_verification_challenges WHERE id = ?").get(challenge.challengeId).payload_json;
   assert.equal(storedPayload.includes("Test Customer"), false);
-  assert.match(storedPayload, /^v1\\./);
+  assert.match(storedPayload, /^v1\./);
 
   const valid = consumeRegistrationChallenge({
     db, challengeId: challenge.challengeId, phone: "9876543210",
