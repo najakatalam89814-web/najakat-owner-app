@@ -182,3 +182,10 @@ The next code change must be coordinated across backend and Android: add a provi
 - This change only protects pending registration payloads at rest. It does not add HTTP routes, provider sending, monetary spend reservations, account-creation transaction, Android OTP UI, or verified-login enforcement. Legacy registration/login behavior remains active until the coordinated cutover.
 - Commits: `8ad1cf13c557d6e1c2ba849aad87af2854f4ca7f` (crypto module), `9cc4efe632c8dd332ecd7d4130185f80fe13fef4` (service integration), `aefb892347dd6de4d7dc9183e73128b6b0e0afb3` (service test), `8f190746fbd6f89c0146b188bdf6f75bb43c0139` (crypto tests).
 - CI for the latest commit has not yet returned a run. Do not treat this source change as CI-verified or production-ready until the backend test suite and all four Android builds pass on the resulting head commit.
+
+
+## Encryption-test correction — 2026-12-31
+
+- The first CI run after encryption integration exposed one test-only regex escaping error in the assertion checking the stored `v1.` envelope. The encryption/decryption, tamper, context-binding, and wrong-key tests passed; the failing assertion expected a literal backslash that is not part of the envelope.
+- Corrected the assertion in `backend/test/phoneVerificationService.test.js` (commit `61cde145dfad9d8ee20c8477eeb4008044a7029f`). This is a test correction, not a weakening of encryption or authentication checks.
+- The first run's Android build job was still in progress when the backend test failure was inspected. A fresh CI run for the corrected head has not yet appeared in the available lookup. Treat both backend tests and four-app build verification as pending until a run for the corrected head completes successfully.
