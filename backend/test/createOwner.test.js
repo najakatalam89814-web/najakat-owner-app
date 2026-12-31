@@ -28,7 +28,7 @@ test("first-owner setup creates one active OWNER and an audit entry", async () =
 
   const owner = db.prepare("SELECT full_name, phone, role, is_active, password_hash FROM users WHERE id = ?")
     .get(result.ownerId);
-  const audit = db.prepare("SELECT action, actor_user_id FROM audit_logs WHERE actor_user_id = ?")
+  const audit = db.prepare("SELECT action, actor_user_id, details_json FROM audit_logs WHERE actor_user_id = ?")
     .get(result.ownerId);
 
   assert.equal(owner.full_name, validEnv.OWNER_NAME);
@@ -38,6 +38,8 @@ test("first-owner setup creates one active OWNER and an audit entry", async () =
   assert.ok(owner.password_hash.startsWith("$2"));
   assert.equal(audit.action, "OWNER_ACCOUNT_BOOTSTRAPPED");
   assert.equal(audit.actor_user_id, result.ownerId);
+  assert.deepEqual(JSON.parse(audit.details_json), { role: "OWNER" });
+  assert.equal(audit.details_json.includes(validEnv.OWNER_PHONE), false);
 });
 
 test("first-owner setup refuses to create a second Owner", async () => {

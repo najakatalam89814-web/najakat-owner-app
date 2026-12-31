@@ -11,6 +11,14 @@ import authRoutes from "./routes/authRoutes.js";
 import parcelRoutes from "./routes/parcelRoutes.js";
 import bookingRoutes from "./routes/bookingRoutes.js";
 import ownerRoutes from "./routes/ownerRoutes.js";
+import ownerOperationsRoutes from "./routes/ownerOperationsRoutes.js";
+import sellerRoutes from "./routes/sellerRoutes.js";
+import supportRoutes from "./routes/supportRoutes.js";
+import catalogRoutes from "./routes/catalogRoutes.js";
+import cartRoutes from "./routes/cartRoutes.js";
+import paymentRoutes from "./routes/paymentRoutes.js";
+import catalogOrderRoutes from "./routes/catalogOrderRoutes.js";
+import pickupLocationRoutes from "./routes/pickupLocationRoutes.js";
 
 const app = express();
 const PORT = Number.parseInt(process.env.PORT || "3000", 10);
@@ -78,6 +86,14 @@ app.use(`${API_PREFIX}/auth`, authRoutes);
 app.use(`${API_PREFIX}/parcels`, parcelRoutes);
 app.use(`${API_PREFIX}/bookings`, bookingRoutes);
 app.use(`${API_PREFIX}/owner`, ownerRoutes);
+app.use(`${API_PREFIX}/owner-operations`, ownerOperationsRoutes);
+app.use(`${API_PREFIX}/seller`, sellerRoutes);
+app.use(`${API_PREFIX}/support`, supportRoutes);
+app.use(`${API_PREFIX}`, catalogRoutes);
+app.use(`${API_PREFIX}`, cartRoutes);
+app.use(`${API_PREFIX}`, catalogOrderRoutes);
+app.use(`${API_PREFIX}/payments`, paymentRoutes);
+app.use(`${API_PREFIX}`, pickupLocationRoutes);
 
 app.get(`${API_PREFIX}/health`, (_req, res) => {
   res.status(HTTP_STATUS.OK).json({
@@ -96,6 +112,13 @@ app.use((req, res) => {
   });
 });
 
+// Log only stable error metadata; raw messages can contain SQL, paths, or user data.
+export function logApiError(error, environment = NODE_ENV) {
+  if (environment !== "test") {
+    console.error("[API_ERROR]", error?.name || "Error", error?.type || "unknown");
+  }
+}
+
 // Keep the error handler after routes and the not-found handler.
 app.use((error, _req, res, _next) => {
   if (error.message === "Origin is not allowed by CORS.") {
@@ -112,10 +135,14 @@ app.use((error, _req, res, _next) => {
     });
   }
 
-  // Do not expose stack traces, SQL details, or internal errors to API clients.
-  if (NODE_ENV !== "test") {
-    console.error("[API_ERROR]", error.message);
+  if (error.type === "entity.too.large" || error.status === HTTP_STATUS.PAYLOAD_TOO_LARGE) {
+    return res.status(HTTP_STATUS.PAYLOAD_TOO_LARGE).json({
+      success: false,
+      message: "Request body is too large. Please reduce the submitted data.",
+    });
   }
+
+  logApiError(error);
 
   return res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({
     success: false,

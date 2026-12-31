@@ -13,6 +13,8 @@ import java.util.concurrent.Executors
  * Callbacks are delivered on the Android main thread.
  * Access tokens are supplied by the caller and are never persisted here.
  */
+class ApiHttpException(val statusCode: Int, message: String) : IOException(message)
+
 object ApiClient {
     private val executor = Executors.newFixedThreadPool(2)
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -22,6 +24,7 @@ object ApiClient {
         method: String = "GET",
         accessToken: String? = null,
         body: JSONObject? = null,
+        headers: Map<String, String> = emptyMap(),
         callback: (Result<JSONObject>) -> Unit
     ) {
         executor.execute {
@@ -40,9 +43,13 @@ object ApiClient {
 
                 val connection = (endpoint.openConnection() as HttpURLConnection).apply {
                     requestMethod = method
+                    // Never follow redirects for authenticated API calls. A redirect can
+                    // change the destination host and must be handled as an explicit error.
+                    instanceFollowRedirects = false
                     connectTimeout = 10000
                     readTimeout = 15000
                     setRequestProperty("Accept", "application/json")
+                    headers.forEach { (name, value) -> setRequestProperty(name, value) }
                     if (accessToken != null) {
                         setRequestProperty("Authorization", "Bearer $accessToken")
                     }
@@ -74,7 +81,7 @@ object ApiClient {
                         val message = response.optString("message").ifBlank {
                             "Server request failed (HTTP $statusCode)."
                         }
-                        throw IOException(message)
+                        throw ApiHttpException(statusCode, message)
                     }
                     response
                 } finally {

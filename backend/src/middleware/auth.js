@@ -11,12 +11,16 @@ function unauthorized(res, message = "Authentication required.") {
 }
 
 export function requireAuth(req, res, next) {
-  const authorization = req.headers.authorization || "";
-  const [scheme, token] = authorization.split(" ");
+  const authorization = typeof req.headers.authorization === "string"
+    ? req.headers.authorization.trim()
+    : "";
+  // Bearer is case-insensitive, but reject extra token segments or malformed headers.
+  const match = authorization.match(/^Bearer\s+([^\s]+)$/i);
 
-  if (scheme !== "Bearer" || !token) {
+  if (!match) {
     return unauthorized(res);
   }
+  const token = match[1];
 
   const secret = process.env.JWT_SECRET || "";
   if (!secret || secret === "REPLACE_WITH_A_LONG_RANDOM_SECRET") {

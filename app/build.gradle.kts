@@ -7,15 +7,19 @@ android {
     namespace = "com.najakat.express"
     compileSdk = 35
 
-    val najakatApiBaseUrl = providers.gradleProperty("NAJAKAT_API_BASE_URL").orElse("").get()
+    val najakatApiBaseUrl = providers.gradleProperty("NAJAKAT_API_BASE_URL")
+        .orElse(providers.environmentVariable("NAJAKAT_API_BASE_URL"))
+        .orElse("").get()
         .replace("\\", "\\\\").replace("\"", "\\\"")
+    val najakatVersionCode = providers.gradleProperty("NAJAKAT_VERSION_CODE").orElse("1").get().toInt()
+    val najakatVersionName = providers.gradleProperty("NAJAKAT_VERSION_NAME").orElse("1.0.0").get()
 
     defaultConfig {
         applicationId = "com.najakat.express"
         minSdk = 23
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = najakatVersionCode
+        versionName = najakatVersionName
         buildConfigField("String", "API_BASE_URL", "\"${najakatApiBaseUrl}\"")
     }
 
@@ -47,6 +51,23 @@ android {
         }
     }
 
+    signingConfigs {
+        create("release") {
+            val storePath = System.getenv("NAJAKAT_UPLOAD_STORE_FILE")
+            if (!storePath.isNullOrBlank()) storeFile = file(storePath)
+            storePassword = System.getenv("NAJAKAT_UPLOAD_STORE_PASSWORD")
+            keyAlias = System.getenv("NAJAKAT_UPLOAD_KEY_ALIAS")
+            keyPassword = System.getenv("NAJAKAT_UPLOAD_KEY_PASSWORD")
+        }
+    }
+
+    buildTypes {
+        getByName("release") {
+            signingConfig = signingConfigs.getByName("release")
+            isMinifyEnabled = false
+        }
+    }
+
     buildFeatures {
         buildConfig = true
     }
@@ -59,4 +80,9 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+}
+
+dependencies {
+    implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
+    implementation("com.google.zxing:core:3.5.2")
 }

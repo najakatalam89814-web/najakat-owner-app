@@ -67,6 +67,25 @@ test("Seller ledger shows only that Seller's recorded earnings and totals", asyn
   assert.equal(body.entries.some((entry) => entry.amount_paise === 99000), false);
 });
 
+test("Seller earnings filters paginate entries without changing lifetime totals", async () => {
+  const response = await fetch(`${baseUrl}/api/v1/parcels/seller-payments?status=PAID&limit=1&offset=0`, {
+    headers: { Authorization: `Bearer ${tokenFor(sellerId, "SELLER")}` },
+  });
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.entries.length, 1);
+  assert.ok(body.entries.every((entry) => entry.status === "PAID"));
+  assert.equal(body.totals.pendingPaise, 12500);
+  assert.equal(body.totals.paidPaise, 5000);
+  assert.equal(body.pagination.total, 1);
+  assert.equal(body.pagination.hasMore, false);
+
+  const invalid = await fetch(`${baseUrl}/api/v1/parcels/seller-payments?status=FAILED`, {
+    headers: { Authorization: `Bearer ${tokenFor(sellerId, "SELLER")}` },
+  });
+  assert.equal(invalid.status, 400);
+});
+
 test("Customer parcel history includes payment method and final amount for its own bookings", async () => {
   db.prepare(`
     INSERT INTO parcels (
@@ -131,6 +150,25 @@ test("Delivery Partner earnings endpoint shows only recorded delivery ledger ent
   assert.ok(body.entries.every((entry) => entry.entry_type === "DELIVERY_EARNING"));
 });
 
+test("Delivery earnings filters paginate entries without changing lifetime totals", async () => {
+  const response = await fetch(`${baseUrl}/api/v1/parcels/delivery-earnings?status=PAID&limit=1&offset=0`, {
+    headers: { Authorization: `Bearer ${tokenFor(deliveryId, "DELIVERY")}` },
+  });
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.entries.length, 1);
+  assert.ok(body.entries.every((entry) => entry.status === "PAID"));
+  assert.equal(body.totals.pendingPaise, 8400);
+  assert.equal(body.totals.paidPaise, 3200);
+  assert.equal(body.pagination.total, 1);
+  assert.equal(body.pagination.hasMore, false);
+
+  const invalid = await fetch(`${baseUrl}/api/v1/parcels/delivery-earnings?limit=101`, {
+    headers: { Authorization: `Bearer ${tokenFor(deliveryId, "DELIVERY")}` },
+  });
+  assert.equal(invalid.status, 400);
+});
+
 test("Delivery earnings endpoint denies other roles and anonymous requests", async () => {
   const sellerResponse = await fetch(`${baseUrl}/api/v1/parcels/delivery-earnings`, {
     headers: { Authorization: `Bearer ${tokenFor(sellerId, "SELLER")}` },
@@ -187,6 +225,62 @@ test("Owner can review and approve a pending payout ledger entry with audit trai
     body: JSON.stringify({}),
   });
   assert.equal(commissionApproval.status, 409);
+});
+
+test("simultaneous Owner approval requests approve a payout ledger entry only once", async () => {
+  const inserted = db.prepare(
+    "INSERT INTO payout_ledger (user_id, entry_type, amount_paise, status, reference_note) VALUES (?, 'DELIVERY_EARNING', 6200, 'PENDING', 'Concurrent approval test')",
+  ).run(deliveryId);
+  const entryId = Number(inserted.lastInsertRowid);
+  const headers = {
+    Authorization: `Bearer ${tokenFor(ownerId, "OWNER")}`,
+    "Content-Type": "application/json",
+  };
+
+  const responses = await Promise.all([
+    fetch(`${baseUrl}/api/v1/owner/payout-ledger/${entryId}/approval`, {
+      method: "PATCH", headers, body: JSON.stringify({}),
+    }),
+    fetch(`${baseUrl}/api/v1/owner/payout-ledger/${entryId}/approval`, {
+      method: "PATCH", headers, body: JSON.stringify({}),
+    }),
+  ]);
+  const statuses = responses.map((response) => response.status).sort((a, b) => a - b);
+  assert.deepEqual(statuses, [200, 409]);
+
+  const entry = db.prepare("SELECT status FROM payout_ledger WHERE id = ?").get(entryId);
+  assert.equal(entry.status, "APPROVED");
+  const auditCount = db.prepare(
+    "SELECT COUNT(*) AS count FROM audit_logs WHERE action = 'PAYOUT_LEDGER_APPROVED' AND entity_id = ?",
+  ).get(String(entryId)).count;
+  assert.equal(auditCount, 1);
+});
+
+test("Owner company revenue view lists commission separately and cannot approve it as a partner payout", async () => {
+  const before = db.prepare(
+    "SELECT COALESCE(SUM(amount_paise), 0) AS total, COUNT(*) AS count FROM payout_ledger WHERE entry_type = 'COMPANY_COMMISSION'",
+  ).get();
+  const inserted = db.prepare(
+    "INSERT INTO payout_ledger (user_id, entry_type, amount_paise, status, reference_note) VALUES (?, 'COMPANY_COMMISSION', 4321, 'APPROVED', 'Company retained revenue')",
+  ).run(ownerId);
+  const entryId = Number(inserted.lastInsertRowid);
+  const headers = { Authorization: `Bearer ${tokenFor(ownerId, "OWNER")}` };
+
+  const response = await fetch(`${baseUrl}/api/v1/owner/company-revenue?limit=10&offset=0`, { headers });
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.success, true);
+  assert.equal(body.totals.totalCommissionPaise, before.total + 4321);
+  assert.equal(body.totals.entryCount, before.count + 1);
+  assert.equal(body.pagination.hasMore, false);
+  assert.ok(body.entries.some((entry) => entry.id === entryId && entry.amount_paise === 4321));
+
+  const customerResponse = await fetch(`${baseUrl}/api/v1/owner/company-revenue`, {
+    headers: { Authorization: `Bearer ${tokenFor(customerId, "CUSTOMER")}` },
+  });
+  assert.equal(customerResponse.status, 403);
+  const invalidResponse = await fetch(`${baseUrl}/api/v1/owner/company-revenue?limit=101`, { headers });
+  assert.equal(invalidResponse.status, 400);
 });
 
 test("Only Owner can access payout ledger review", async () => {
