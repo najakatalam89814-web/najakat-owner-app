@@ -3459,7 +3459,13 @@ class MainActivity : Activity() {
             setPadding(dp(20), dp(22), dp(20), dp(30))
         }
         scroll.addView(page)
-        addHeader(page, when (statusFilter) {\n            setOf("PICKUP_ASSIGNED") -> "Pickup Verification"\n            setOf("PICKED_UP", "HUB_RECEIVED") -> "Hub Scanning"\n            setOf("OUT_FOR_DELIVERY") -> "Delivery Verification"\n            setOf("DELIVERED") -> "Delivery History"\n            else -> "My Delivery Tasks"\n        })
+        addHeader(page, when (statusFilter) {
+            setOf("PICKUP_ASSIGNED") -> "Pickup Verification"
+            setOf("PICKED_UP", "HUB_RECEIVED") -> "Hub Scanning"
+            setOf("OUT_FOR_DELIVERY") -> "Delivery Verification"
+            setOf("DELIVERED") -> "Delivery History"
+            else -> "My Delivery Tasks"
+        })
         addContextualHelp(
             page,
             "Delivery Partner के लिए सहायता",
@@ -3588,7 +3594,8 @@ class MainActivity : Activity() {
                             for (i in 0 until parcels.length()) {
                                 val parcel = parcels.optJSONObject(i) ?: continue
                                 val tracking = parcel.optString("tracking_id")
-                                val state = parcel.optString("status")\n                                if (statusFilter != null && state !in statusFilter) continue
+                                val state = parcel.optString("status")
+                                if (statusFilter != null && state !in statusFilter) continue
                                 val weight = parcel.optDouble("weight_kg", 0.0)
                                 val card = LinearLayout(this@MainActivity).apply {
                                     orientation = LinearLayout.VERTICAL
