@@ -1,20 +1,25 @@
-import { createHmac, randomInt, timingSafeEqual } from "node:crypto";
+import { createHmac, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
 
-/**
- * Registration OTP primitives. The provider deliberately fails closed until a
- * reviewed SMS adapter and credentials are configured. Never log or return codes.
- */
 const OTP_DIGITS = 6;
 const OTP_TTL_MS = 5 * 60 * 1000;
 const RESEND_COOLDOWN_MS = 60 * 1000;
 const MAX_ATTEMPTS = 5;
+const PHONE_HOURLY_LIMIT = 3;
+const IP_HOURLY_LIMIT = 10;
+const PURPOSES = new Set(["CUSTOMER_REGISTRATION", "SELLER_REGISTRATION", "DELIVERY_REGISTRATION", "PHONE_CHANGE"]);
 
 function getPepper() {
   const pepper = process.env.PHONE_OTP_HMAC_SECRET || "";
-  if (pepper.length < 32) {
-    throw new Error("PHONE_OTP_HMAC_SECRET must contain at least 32 characters.");
-  }
+  if (pepper.length < 32) throw new Error("PHONE_OTP_HMAC_SECRET must contain at least 32 characters.");
   return pepper;
+}
+
+function hmac(value) {
+  return createHmac("sha256", getPepper()).update(value).digest("hex");
+}
+
+function usageHash(value) {
+  return hmac(`NAJAKAT-OTP-USAGE:v1:${value}`);
 }
 
 export function createRegistrationOtp() {
@@ -23,15 +28,11 @@ export function createRegistrationOtp() {
 
 export function hashRegistrationOtp(challengeId, phone, code) {
   if (!/^[0-9]{6}$/.test(code)) throw new TypeError("OTP must be six digits.");
-  return createHmac("sha256", getPepper())
-    .update(`NAJAKAT-REGISTRATION-OTP:v1:${challengeId}:${phone}:${code}`)
-    .digest("hex");
+  return hmac(`NAJAKAT-REGISTRATION-OTP:v1:${challengeId}:${phone}:${code}`);
 }
 
 export function verifyRegistrationOtp(challengeId, phone, code, expectedHmac) {
-  if (!/^[0-9]{6}$/.test(code) || typeof expectedHmac !== "string" || !/^[a-f0-9]{64}$/i.test(expectedHmac)) {
-    return false;
-  }
+  if (!/^[0-9]{6}$/.test(code) || typeof expectedHmac !== "string" || !/^[a-f0-9]{64}$/i.test(expectedHmac)) return false;
   const actual = Buffer.from(hashRegistrationOtp(challengeId, phone, code), "hex");
   const expected = Buffer.from(expectedHmac, "hex");
   return actual.length === expected.length && timingSafeEqual(actual, expected);
@@ -43,19 +44,96 @@ export function registrationOtpPolicy() {
     ttlMs: OTP_TTL_MS,
     resendCooldownMs: RESEND_COOLDOWN_MS,
     maxAttempts: MAX_ATTEMPTS,
+    phoneHourlyLimit: PHONE_HOURLY_LIMIT,
+    ipHourlyLimit: IP_HOURLY_LIMIT,
   });
 }
 
-export async function sendRegistrationOtp({ phone, code, purpose }) {
-  // No provider is selected or authorized. Do not fall back to console output,
-  // development responses, or any channel that exposes the secret code.
-  if (process.env.REGISTRATION_OTP_SEND_ENABLED !== "true") {
-    return { sent: false, reason: "PROVIDER_DISABLED" };
+/**
+ * Atomically validates and consumes a challenge. Account creation must be
+ * performed by the caller in the same DB transaction in a later API layer.
+ */
+export function consumeRegistrationChallenge({ db, challengeId, phone, purpose, code, now = Date.now() }) {
+  if (!db || typeof challengeId !== "string" || !/^\d{10}$/.test(phone) ||
+      !PURPOSES.has(purpose) || !/^\d{6}$/.test(code)) {
+    return { verified: false, reason: "INVALID_OR_EXPIRED" };
   }
+
+  const consume = db.transaction(() => {
+    const challenge = db.prepare(
+      "SELECT * FROM phone_verification_challenges WHERE id = ? AND phone = ? AND purpose = ?",
+    ).get(challengeId, phone, purpose);
+    if (!challenge || challenge.consumed_at || challenge.invalidated_at ||
+        Date.parse(challenge.expires_at) <= now || challenge.attempts >= MAX_ATTEMPTS) {
+      return { verified: false, reason: "INVALID_OR_EXPIRED" };
+    }
+
+    if (!verifyRegistrationOtp(challengeId, phone, code, challenge.code_hmac)) {
+      db.prepare(
+        "UPDATE phone_verification_challenges SET attempts = attempts + 1 WHERE id = ? AND consumed_at IS NULL AND invalidated_at IS NULL",
+      ).run(challengeId);
+      return { verified: false, reason: "INVALID_OR_EXPIRED" };
+    }
+
+    const updated = db.prepare(
+      "UPDATE phone_verification_challenges SET consumed_at = ? WHERE id = ? AND consumed_at IS NULL AND invalidated_at IS NULL AND attempts < ?",
+    ).run(new Date(now).toISOString(), challengeId, MAX_ATTEMPTS);
+    if (updated.changes !== 1) return { verified: false, reason: "INVALID_OR_EXPIRED" };
+    return { verified: true, payload: JSON.parse(challenge.payload_json), passwordHash: challenge.password_hash };
+  });
+  return consume.immediate();
+}
+
+/**
+ * Durable usage accounting and throttle check for the API layer. Hashes prevent
+ * raw phone numbers and IP addresses from entering the audit table.
+ */
+export function recordRegistrationOtpAttempt({ db, phone, purpose, ipAddress, eventType, now = Date.now() }) {
+  if (!db || !/^\d{10}$/.test(phone) || !PURPOSES.has(purpose) ||
+      typeof ipAddress !== "string" || !ipAddress ||
+      !["CHALLENGE_CREATED", "OTP_SENT", "OTP_RESENT", "VERIFY_FAILED", "VERIFY_SUCCEEDED", "PROVIDER_FAILED", "RATE_LIMITED"].includes(eventType)) {
+    throw new TypeError("Invalid registration OTP usage event.");
+  }
+  const phoneHash = usageHash(`phone:${phone}`);
+  const ipHash = usageHash(`ip:${ipAddress}`);
+  const count = db.prepare(
+    "SELECT SUM(CASE WHEN phone_hash = ? THEN 1 ELSE 0 END) AS phone_count, SUM(CASE WHEN ip_hash = ? THEN 1 ELSE 0 END) AS ip_count FROM phone_verification_usage WHERE created_at >= datetime(?, '-1 hour') AND event_type IN ('CHALLENGE_CREATED', 'OTP_SENT', 'OTP_RESENT')",
+  ).get(phoneHash, ipHash, new Date(now).toISOString());
+  const limited = (count.phone_count || 0) >= PHONE_HOURLY_LIMIT || (count.ip_count || 0) >= IP_HOURLY_LIMIT;
+  const recordedType = limited ? "RATE_LIMITED" : eventType;
+  db.prepare(
+    "INSERT INTO phone_verification_usage (phone_hash, ip_hash, purpose, event_type, created_at) VALUES (?, ?, ?, ?, ?)",
+  ).run(phoneHash, ipHash, purpose, recordedType, new Date(now).toISOString());
+  return { allowed: !limited, phoneCount: count.phone_count || 0, ipCount: count.ip_count || 0 };
+}
+
+export function createRegistrationChallengeRecord({ db, phone, purpose, payload, passwordHash, ipAddress, code, now = Date.now() }) {
+  if (!db || !/^\d{10}$/.test(phone) || !PURPOSES.has(purpose) ||
+      typeof passwordHash !== "string" || !passwordHash || typeof ipAddress !== "string" || !ipAddress ||
+      !/^\d{6}$/.test(code)) throw new TypeError("Invalid registration challenge.");
+  const challengeId = randomUUID();
+  const createdAt = new Date(now).toISOString();
+  const expiresAt = new Date(now + OTP_TTL_MS).toISOString();
+  const resendAfter = new Date(now + RESEND_COOLDOWN_MS).toISOString();
+  const ipHash = usageHash(`ip:${ipAddress}`);
+  const create = db.transaction(() => {
+    db.prepare(
+      "UPDATE phone_verification_challenges SET invalidated_at = ? WHERE phone = ? AND purpose = ? AND consumed_at IS NULL AND invalidated_at IS NULL",
+    ).run(createdAt, phone, purpose);
+    db.prepare(
+      "INSERT INTO phone_verification_challenges (id, phone, purpose, payload_json, password_hash, code_hmac, expires_at, resend_after, created_ip_hash, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    ).run(challengeId, phone, purpose, JSON.stringify(payload ?? {}), passwordHash,
+      hashRegistrationOtp(challengeId, phone, code), expiresAt, resendAfter, ipHash, createdAt);
+  });
+  create.immediate();
+  return { challengeId, expiresAt, resendAfter };
+}
+
+export async function sendRegistrationOtp({ phone, code, purpose }) {
+  if (process.env.REGISTRATION_OTP_SEND_ENABLED !== "true") return { sent: false, reason: "PROVIDER_DISABLED" };
   if (!process.env.REGISTRATION_OTP_PROVIDER || !process.env.REGISTRATION_OTP_PROVIDER_API_KEY) {
     return { sent: false, reason: "PROVIDER_NOT_CONFIGURED" };
   }
-  // A provider-specific adapter must be reviewed and implemented before this
-  // switch can send messages. Unknown provider names always fail closed.
+  // A reviewed provider-specific adapter must replace this fail-closed branch.
   return { sent: false, reason: "PROVIDER_ADAPTER_UNAVAILABLE" };
 }
