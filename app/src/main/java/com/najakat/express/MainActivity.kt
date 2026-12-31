@@ -778,6 +778,14 @@ class MainActivity : Activity() {
             showCustomerPaymentOverviewScreen()
             return
         }
+        if (BuildConfig.APP_ROLE == "seller" && item.title == "Parcel Booking") {
+            showBookingScreen()
+            return
+        }
+        if (BuildConfig.APP_ROLE == "seller" && item.title == "Parcel Tracking") {
+            showTrackingPage()
+            return
+        }
         if (BuildConfig.APP_ROLE == "seller" && item.title == "My Parcel Bookings") {
             showSellerParcelsScreen()
             return
