@@ -124,7 +124,7 @@ export function reserveRegistrationOtpSpend({
   monthlyLimitPaise, now = Date.now(),
 }) {
   if (!db || typeof requestKey !== "string" || requestKey.length < 16 || requestKey.length > 120 ||
-      !/^\\d{10}$/.test(phone) || !PURPOSES.has(purpose) ||
+      !/^\d{10}$/.test(phone) || !PURPOSES.has(purpose) ||
       typeof ipAddress !== "string" || !ipAddress ||
       !Number.isSafeInteger(estimatedCostPaise) || estimatedCostPaise <= 0 ||
       !Number.isSafeInteger(monthlyLimitPaise) || monthlyLimitPaise <= 0 ||
