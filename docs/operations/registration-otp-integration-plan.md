@@ -48,3 +48,30 @@ Do not describe registration as phone-verified. Do not expose an OTP challenge a
 - Do not place provider keys, OTPs, passwords or keystores in source control, APKs, chat or issue comments.
 - Do not switch off legacy registration until the new end-to-end flow is live and the coordinated cutover is tested.
 - No paid provider, production secrets, production deployment or public release is authorized by this plan.
+
+
+## Android-to-API payload mapping verified — 2026-12-31
+
+The current shared Android authentication screen in `app/src/main/java/com/najakat/express/MainActivity.kt` submits the following role-specific fields. Keep these names stable when replacing the legacy submit with a two-step challenge/verify flow; do not silently drop existing Seller or Delivery details.
+
+| App role | Registration fields currently submitted |
+|---|---|
+| CUSTOMER | `fullName`, `phone`, `password` |
+| SELLER | `fullName`, `phone`, `password`, `businessName`, `pickupAddress`, `serviceArea` |
+| DELIVERY | `fullName`, `phone`, `password`, `vehicleType`, optional `vehicleNumber`, `serviceArea` |
+
+The current Android screen posts these payloads to the legacy paths `auth/register`, `auth/register-seller` and `auth/register-delivery`. Those paths are not OTP challenge endpoints. Do not change them to point at the new challenge paths until the start/verify/resend client states and matching server handlers are implemented and tested together.
+
+### Required client state transition
+
+1. Collect the same role-specific registration fields and submit them to the challenge-start endpoint.
+2. On an explicit provider-accepted response only, move to a six-digit OTP screen showing the masked phone number and server-provided expiry/resend timing. A server-unavailable response must stay on the registration screen and must not say an OTP was sent.
+3. Submit only the challenge ID, phone and six-digit code to verification; do not resend the password or profile payload with the verify request.
+4. On successful Customer verification, save the returned access token using the existing encrypted `SessionStore` path and open the Customer home screen.
+5. On successful Seller or Delivery verification, show the pending Owner-approval state; do not save a session token or show an active dashboard.
+6. Resend must use the challenge ID and server timing. A successful resend replaces the old code; the client must not keep accepting or locally cache either code.
+7. Returning from OTP to edit registration details must invalidate/abandon the old challenge server-side before starting another challenge.
+
+### Cutover safety check
+
+The current UI has one shared `showAuthScreen(register)` path across all app flavors. Any OTP UI change therefore needs explicit role checks and physical-device validation for all three registration roles, plus a login regression check for Owner, Customer, Seller and Delivery. Keep the existing legacy endpoints available until that coordinated build is validated; do not mark existing accounts verified as part of the cutover.
