@@ -51,12 +51,17 @@ export function registrationOtpPolicy() {
 }
 
 /**
- * Atomically validates and consumes a challenge. Account creation must be
- * performed by the caller in the same DB transaction in a later API layer.
+ * Atomically validates and consumes a challenge. When supplied, the synchronous
+ * complete callback runs inside the same SQLite transaction as challenge
+ * consumption. Use it for account/profile creation so any failure rolls back
+ * both the account writes and challenge consumption.
  */
-export function consumeRegistrationChallenge({ db, challengeId, phone, purpose, code, now = Date.now() }) {
+export function consumeRegistrationChallenge({
+  db, challengeId, phone, purpose, code, now = Date.now(), complete,
+}) {
   if (!db || typeof challengeId !== "string" || !/^\d{10}$/.test(phone) ||
-      !PURPOSES.has(purpose) || !/^\d{6}$/.test(code)) {
+      !PURPOSES.has(purpose) || !/^\d{6}$/.test(code) ||
+      (complete !== undefined && (typeof complete !== "function" || complete.constructor?.name === "AsyncFunction"))) {
     return { verified: false, reason: "INVALID_OR_EXPIRED" };
   }
 
@@ -76,11 +81,22 @@ export function consumeRegistrationChallenge({ db, challengeId, phone, purpose, 
       return { verified: false, reason: "INVALID_OR_EXPIRED" };
     }
 
+    const payload = decryptRegistrationPayload(challenge.payload_json, { challengeId, phone, purpose });
     const updated = db.prepare(
       "UPDATE phone_verification_challenges SET consumed_at = ? WHERE id = ? AND consumed_at IS NULL AND invalidated_at IS NULL AND attempts < ?",
     ).run(new Date(now).toISOString(), challengeId, MAX_ATTEMPTS);
     if (updated.changes !== 1) return { verified: false, reason: "INVALID_OR_EXPIRED" };
-    return { verified: true, payload: decryptRegistrationPayload(challenge.payload_json, { challengeId, phone, purpose }), passwordHash: challenge.password_hash };
+
+    const completion = complete ? complete({ payload, passwordHash: challenge.password_hash }) : undefined;
+    if (completion && typeof completion.then === "function") {
+      throw new TypeError("Registration challenge completion must be synchronous.");
+    }
+    return {
+      verified: true,
+      payload,
+      passwordHash: challenge.password_hash,
+      ...(complete ? { completion } : {}),
+    };
   });
   return consume.immediate();
 }
