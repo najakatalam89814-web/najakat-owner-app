@@ -69,7 +69,7 @@ async function postJson(path, body) {
   return { status: response.status, body: await response.json() };
 }
 
-test("customer registration creates an active customer session", async () => {
+test("legacy customer registration remains unverified until OTP cutover", async () => {
   const result = await postJson("/api/v1/auth/register", {
     fullName: "New Customer",
     phone: "9120000103",
@@ -80,6 +80,8 @@ test("customer registration creates an active customer session", async () => {
   assert.equal(result.body.user.role, "CUSTOMER");
   assert.equal(result.body.user.isActive, true);
   assert.equal(typeof result.body.accessToken, "string");
+  const verification = db.prepare("SELECT phone_verified_at FROM users WHERE phone = ?").get("9120000103");
+  assert.equal(verification.phone_verified_at, null);
 });
 
 test("seller registration stays pending and cannot log in before Owner approval", async () => {
@@ -95,6 +97,8 @@ test("seller registration stays pending and cannot log in before Owner approval"
   assert.equal(result.body.role, "SELLER");
   assert.equal(result.body.approvalStatus, "PENDING");
   assert.equal(result.body.loginEnabled, false);
+  const verification = db.prepare("SELECT phone_verified_at FROM users WHERE phone = ?").get("9120000104");
+  assert.equal(verification.phone_verified_at, null);
 });
 
 test("delivery registration saves the API service-area value and stays pending", async () => {
@@ -118,6 +122,8 @@ test("delivery registration saves the API service-area value and stays pending",
     "SELECT is_active FROM users WHERE id = ?",
   ).get(result.body.userId);
   assert.equal(inactiveUser.is_active, 0);
+  const verification = db.prepare("SELECT phone_verified_at FROM users WHERE phone = ?").get("9120000105");
+  assert.equal(verification.phone_verified_at, null);
 });
 
 test("registration rejects invalid Indian mobile numbers and unsupported service areas", async () => {
