@@ -1916,7 +1916,9 @@ class MainActivity : Activity() {
                     InputType.TYPE_CLASS_TEXT
                 }
                 if (key == "phone") {
-                    inputType = InputType.TYPE_CLASS_PHONE
+                    // Indian mobile registration accepts exactly ten numeric digits.
+                    inputType = InputType.TYPE_CLASS_NUMBER
+                    keyListener = android.text.method.DigitsKeyListener.getInstance("0123456789")
                     filters = arrayOf(InputFilter.LengthFilter(10))
                 }
                 if (key == "password") {
