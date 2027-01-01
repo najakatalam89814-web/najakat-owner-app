@@ -59,7 +59,8 @@ export function registrationOtpPolicy() {
 export function consumeRegistrationChallenge({
   db, challengeId, phone, purpose, code, now = Date.now(), complete,
 }) {
-  if (!db || typeof challengeId !== "string" || !/^\d{10}$/.test(phone) ||
+  if (!db || !Number.isFinite(now) || !Number.isFinite(new Date(now).getTime()) ||
+      typeof challengeId !== "string" || !/^\d{10}$/.test(phone) ||
       !PURPOSES.has(purpose) || !/^\d{6}$/.test(code) ||
       (complete !== undefined && (typeof complete !== "function" || complete.constructor?.name === "AsyncFunction"))) {
     return { verified: false, reason: "INVALID_OR_EXPIRED" };
@@ -106,7 +107,8 @@ export function consumeRegistrationChallenge({
  * raw phone numbers and IP addresses from entering the audit table.
  */
 export function recordRegistrationOtpAttempt({ db, phone, purpose, ipAddress, eventType, now = Date.now() }) {
-  if (!db || !/^\d{10}$/.test(phone) || !PURPOSES.has(purpose) ||
+  if (!db || !Number.isFinite(now) || !Number.isFinite(new Date(now).getTime()) ||
+      !/^\d{10}$/.test(phone) || !PURPOSES.has(purpose) ||
       typeof ipAddress !== "string" || !ipAddress ||
       !["CHALLENGE_CREATED", "OTP_SENT", "OTP_RESENT", "VERIFY_FAILED", "VERIFY_SUCCEEDED", "PROVIDER_FAILED", "RATE_LIMITED"].includes(eventType)) {
     throw new TypeError("Invalid registration OTP usage event.");
@@ -211,7 +213,8 @@ export function createRegistrationChallengeRecord({ db, phone, purpose, payload,
 }
 
 export function resendRegistrationChallenge({ db, challengeId, phone, purpose, ipAddress, code, now = Date.now() }) {
-  if (!db || typeof challengeId !== "string" || !/^\d{10}$/.test(phone) ||
+  if (!db || !Number.isFinite(now) || !Number.isFinite(new Date(now).getTime()) ||
+      typeof challengeId !== "string" || !/^\d{10}$/.test(phone) ||
       !PURPOSES.has(purpose) || typeof ipAddress !== "string" || !ipAddress ||
       !/^\d{6}$/.test(code)) throw new TypeError("Invalid OTP resend request.");
 
