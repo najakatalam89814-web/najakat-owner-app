@@ -285,6 +285,40 @@ test("Booking rejects incomplete or unconsented pickup GPS coordinates", async (
   assert.equal(db.prepare("SELECT COUNT(*) AS count FROM parcels").get().count, parcelsBefore);
 });
 
+test("Booking rejects incomplete or unconsented receiver delivery GPS coordinates", async () => {
+  const parcelsBefore = db.prepare("SELECT COUNT(*) AS count FROM parcels").get().count;
+  for (const gps of [
+    { deliveryLatitude: 25.91 },
+    { deliveryLatitude: 25.91, deliveryLongitude: 87.47 },
+    { deliveryLatitude: 91, deliveryLongitude: 87.47, deliveryLocationConsent: true },
+    { deliveryLatitude: 25.91, deliveryLongitude: 181, deliveryLocationConsent: true },
+    { deliveryAccuracyMeters: 20 },
+    { deliveryLatitude: 25.91, deliveryLongitude: 87.47, deliveryLocationConsent: true, deliveryAccuracyMeters: 10001 },
+    { deliveryLocationConsent: true },
+  ]) {
+    const response = await requestBooking(customerId, "CUSTOMER", { ...validBooking, ...gps });
+    assert.equal(response.status, 400);
+  }
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM parcels").get().count, parcelsBefore);
+});
+
+test("Booking stores receiver delivery GPS only with explicit consent", async () => {
+  const response = await requestBooking(customerId, "CUSTOMER", {
+    ...validBooking,
+    deliveryLatitude: 25.92,
+    deliveryLongitude: 87.48,
+    deliveryLocationConsent: true,
+    deliveryAccuracyMeters: 8.5,
+  });
+  assert.equal(response.status, 201);
+  const body = await response.json();
+  const parcel = db.prepare("SELECT delivery_latitude, delivery_longitude, delivery_location_consent, delivery_accuracy_meters FROM parcels WHERE tracking_id = ?").get(body.trackingId);
+  assert.equal(parcel.delivery_latitude, 25.92);
+  assert.equal(parcel.delivery_longitude, 87.48);
+  assert.equal(parcel.delivery_location_consent, 1);
+  assert.equal(parcel.delivery_accuracy_meters, 8.5);
+});
+
 test("Booking stores pickup GPS coordinates only with explicit consent", async () => {
   const response = await requestBooking(customerId, "CUSTOMER", {
     ...validBooking,
