@@ -129,8 +129,10 @@ test("Wallet rejects invalid pagination and unauthenticated or unsupported roles
   assert.equal(invalid.status, 400);
   const anonymous = await fetch(url);
   assert.equal(anonymous.status, 401);
+  // A signed token for a role that is not an active database account is rejected
+  // by authentication before route-level role authorization.
   const unsupported = await fetch(url, { headers: headers(customerId, "MANAGER") });
-  assert.equal(unsupported.status, 403);
+  assert.equal(unsupported.status, 401);
 });
 
 test("Wallet endpoint is read-only and exposes no money movement methods", async () => {
