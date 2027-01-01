@@ -37,6 +37,9 @@ test("calculates a transparent suggestion from complete Owner rates", () => {
   assert.equal(result.breakdown.companyCommissionPaise, 1365);
   assert.equal(result.suggestedAmountPaise, 15015);
   assert.equal(result.basis.tariffSource, "OWNER_CONFIGURED");
+  assert.equal(result.basis.distanceSource, "OWNER_ENTERED_NOT_AUTOMATICALLY_VERIFIED");
+  assert.equal(result.distanceVerificationRequired, true);
+  assert.match(result.message, /does not verify road routing/i);
 });
 
 test("rejects invalid measurements and out-of-range commission", () => {
