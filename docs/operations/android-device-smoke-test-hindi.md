@@ -83,3 +83,11 @@
 - Test APK को Play Store या वास्तविक ग्राहकों के लिए production release न मानें।
 - Free test backend पर असली customer, payment या parcel records न डालें।
 - किसी paid provider, live SMS, WhatsApp automation या production deployment को बिना Owner की स्पष्ट मंजूरी चालू न करें।
+
+## Pickup/Delivery GPS की वर्तमान स्थिति
+
+- Customer/Seller booking form में Pickup और Delivery का पता, गाँव/मोहल्ला, पोस्ट ऑफिस, प्रखंड और PIN लिया जाता है। मौजूदा Android manifest में केवल INTERNET permission है; location permission, runtime location request और GPS coordinates capture लागू नहीं हैं।
+- Booking request में pickup latitude/longitude या delivery latitude/longitude भेजे जाने का प्रमाण नहीं मिला। इसलिए ऐप अभी GPS से सीधी दूरी भी नहीं निकाल सकता, और सड़क/route distance अपने-आप निकालना तो उपलब्ध नहीं है।
+- PIN code या locality text को GPS coordinate अथवा वास्तविक सड़क दूरी का विकल्प न मानें। केवल PIN से दूरी का अनुमान लगाकर ग्राहक का किराया तय न करें।
+- अगला implementation चरण: स्पष्ट user consent के साथ pickup/drop location capture, Android permission denial और GPS-off fallback, backend coordinate validation तथा route-distance source की licensing/cost review। जब तक route source सत्यापित न हो, Owner द्वारा manually entered distance ही स्पष्ट रूप से manual रहे।
+- UPI चयन booking request में दर्ज हो सकता है, लेकिन ऐप स्वयं चेतावनी देता है कि UPI payment gateway जुड़ा नहीं है और भुगतान pending रहेगा। इसे UPI QR payment complete या PAID न मानें।
