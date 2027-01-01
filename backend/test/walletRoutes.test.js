@@ -81,6 +81,13 @@ test("Customer wallet returns only own parcel payments and verified refund total
   assert.equal(body.wallet.verifiedRefundAmountPaise, 1000);
   assert.equal(body.wallet.entries.length, 3);
   assert.ok(body.wallet.entries.every((entry) => entry.tracking_id === "NRK-2027-000101"));
+
+  const page = await fetch(url + "?limit=1&offset=1", {
+    headers: headers(customerId, "CUSTOMER"),
+  });
+  const pageBody = await page.json();
+  assert.equal(page.status, 200);
+  assert.equal(pageBody.wallet.entries.length, 1);
 });
 
 test("Seller and Delivery Partner see only their own payout ledger", async () => {
@@ -122,8 +129,8 @@ test("Wallet rejects invalid pagination and unauthenticated or unsupported roles
   assert.equal(invalid.status, 400);
   const anonymous = await fetch(url);
   assert.equal(anonymous.status, 401);
-  const unsupported = await fetch(url, { headers: headers(customerId, "CUSTOMER") });
-  assert.equal(unsupported.status, 200);
+  const unsupported = await fetch(url, { headers: headers(customerId, "MANAGER") });
+  assert.equal(unsupported.status, 403);
 });
 
 test("Wallet endpoint is read-only and exposes no money movement methods", async () => {
