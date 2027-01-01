@@ -17,6 +17,7 @@ import supportRoutes from "./routes/supportRoutes.js";
 import catalogRoutes from "./routes/catalogRoutes.js";
 import cartRoutes from "./routes/cartRoutes.js";
 import paymentRoutes from "./routes/paymentRoutes.js";
+import walletRoutes from "./routes/walletRoutes.js";
 import catalogOrderRoutes from "./routes/catalogOrderRoutes.js";
 import pickupLocationRoutes from "./routes/pickupLocationRoutes.js";
 
@@ -93,6 +94,7 @@ app.use(`${API_PREFIX}`, catalogRoutes);
 app.use(`${API_PREFIX}`, cartRoutes);
 app.use(`${API_PREFIX}`, catalogOrderRoutes);
 app.use(`${API_PREFIX}/payments`, paymentRoutes);
+app.use(`${API_PREFIX}/wallet`, walletRoutes);
 app.use(`${API_PREFIX}`, pickupLocationRoutes);
 
 app.get(`${API_PREFIX}/health`, (_req, res) => {
