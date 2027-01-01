@@ -4,6 +4,12 @@
 package com.najakat.express
 
 import android.app.Activity
+import android.Manifest
+import android.content.pm.PackageManager
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.os.Looper
 import android.app.AlertDialog
 import android.graphics.Color
 import android.graphics.Typeface
@@ -42,6 +48,8 @@ class MainActivity : Activity() {
     private val backgroundColor = Color.rgb(246, 247, 250)
     private val muted = Color.rgb(105, 112, 125)
     private var accessToken: String? = null
+    private var pendingPickupLocationCallback: ((Location?) -> Unit)? = null
+    private val pickupLocationPermissionRequest = 741
     private var tutorTts: TextToSpeech? = null
     private var tutorTtsReady = false
 
@@ -71,6 +79,63 @@ class MainActivity : Activity() {
         ServiceAreaOption("Rupauli, Purnia", "रूपौली"),
         ServiceAreaOption("Srinagar, Purnia", "श्रीनगर")
     )
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == pickupLocationPermissionRequest) {
+            val callback = pendingPickupLocationCallback
+            pendingPickupLocationCallback = null
+            if (grantResults.isNotEmpty() && grantResults.any { it == PackageManager.PERMISSION_GRANTED }) {
+                requestPickupLocationFix(callback)
+            } else {
+                callback?.invoke(null)
+                Toast.makeText(this, "GPS अनुमति नहीं मिली। आप पता हाथ से भर सकते हैं।", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    private fun capturePickupLocation(onCaptured: (Location?) -> Unit) {
+        val fineGranted = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val coarseGranted = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        if (!fineGranted && !coarseGranted) {
+            pendingPickupLocationCallback = onCaptured
+            requestPermissions(
+                arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
+                pickupLocationPermissionRequest
+            )
+            return
+        }
+        requestPickupLocationFix(onCaptured)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun requestPickupLocationFix(onCaptured: ((Location?) -> Unit)?) {
+        if (onCaptured == null) return
+        val manager = getSystemService(LOCATION_SERVICE) as LocationManager
+        val providers = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
+            .filter { provider -> runCatching { manager.isProviderEnabled(provider) }.getOrDefault(false) }
+        if (providers.isEmpty()) {
+            onCaptured(null)
+            Toast.makeText(this, "फोन में Location चालू करें और दोबारा कोशिश करें।", Toast.LENGTH_LONG).show()
+            return
+        }
+        var completed = false
+        val listener = object : LocationListener {
+            override fun onLocationChanged(location: Location) {
+                if (completed) return
+                completed = true
+                runCatching { manager.removeUpdates(this) }
+                onCaptured(location)
+            }
+            override fun onProviderEnabled(provider: String) = Unit
+            override fun onProviderDisabled(provider: String) = Unit
+            @Deprecated("Deprecated by Android")
+            override fun onStatusChanged(provider: String?, status: Int, extras: android.os.Bundle?) = Unit
+        }
+        providers.forEach { provider ->
+            runCatching { manager.requestSingleUpdate(provider, listener, Looper.getMainLooper()) }
+        }
+    }
 
     override fun onDestroy() {
         tutorTts?.stop()
@@ -2100,6 +2165,27 @@ class MainActivity : Activity() {
         field("senderName", "भेजने वाले का नाम")
         field("senderPhone", "भेजने वाले का मोबाइल नंबर", true)
         field("pickupAddress", "Pickup का पूरा पता / वार्ड / मोहल्ला")
+        var pickupGpsLatitude: Double? = null
+        var pickupGpsLongitude: Double? = null
+        val pickupGpsStatus = makeText("GPS लोकेशन अभी दर्ज नहीं हुई है।", 13, muted, false)
+        page.addView(Button(this).apply {
+            text = "मेरी वर्तमान Pickup GPS लोकेशन दर्ज करें"
+            setOnClickListener {
+                pickupGpsStatus.text = "आपकी अनुमति से GPS लोकेशन ली जा रही है..."
+                capturePickupLocation { location ->
+                    if (location != null && location.latitude in -90.0..90.0 && location.longitude in -180.0..180.0) {
+                        pickupGpsLatitude = location.latitude
+                        pickupGpsLongitude = location.longitude
+                        pickupGpsStatus.text = "Pickup GPS लोकेशन दर्ज हुई (सटीकता लगभग ${location.accuracy.toInt()} मीटर)।"
+                    } else {
+                        pickupGpsLatitude = null
+                        pickupGpsLongitude = null
+                        pickupGpsStatus.text = "GPS लोकेशन नहीं मिली। पता हाथ से भरें या दोबारा कोशिश करें।"
+                    }
+                }
+            }
+        }, itemParams())
+        page.addView(pickupGpsStatus, itemParams())
         val pickupLocalityInput = suggestionField("pickupLocality", "Pickup गाँव / मोहल्ला चुनें या लिखें")
         val pickupPostOfficeInput = suggestionField("pickupPostOffice", "Pickup पोस्ट ऑफिस चुनें")
         val serviceAreaCodes = listOf(
@@ -2313,6 +2399,11 @@ class MainActivity : Activity() {
                 .put("itemDescription", values["itemDescription"])
                 .put("weightKg", weight)
                 .put("paymentMethod", payment)
+            if (pickupGpsLatitude != null && pickupGpsLongitude != null) {
+                body.put("pickupLatitude", pickupGpsLatitude)
+                    .put("pickupLongitude", pickupGpsLongitude)
+                    .put("pickupLocationConsent", true)
+            }
 
             submit.isEnabled = false
             bookingQrImage.visibility = View.GONE
