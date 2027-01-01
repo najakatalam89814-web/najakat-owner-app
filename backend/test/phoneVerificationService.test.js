@@ -358,12 +358,12 @@ test.after(() => {
 });
 
 
-test("OTP spend reservation is disabled without an explicit positive monthly cap", () => {
+test("OTP spend reservation is disabled without an explicit positive lifetime cap", () => {
   const result = reserveRegistrationOtpSpend({
     db, requestKey: "request-key-disabled-0001",
     phone: "9876543201", purpose: "CUSTOMER_REGISTRATION",
     ipAddress: "192.0.2.201", estimatedCostPaise: 25,
-    monthlyLimitPaise: 0, now: Date.UTC(2026, 11, 31),
+    totalLimitPaise: 0, now: Date.UTC(2026, 11, 31),
   });
   assert.deepEqual(result, { allowed: false, reason: "SPEND_LIMIT_NOT_CONFIGURED" });
   assert.equal(db.prepare(
@@ -371,31 +371,31 @@ test("OTP spend reservation is disabled without an explicit positive monthly cap
   ).get("request-key-disabled-0001").count, 0);
 });
 
-test("OTP spend reservations enforce the monthly cap atomically and are idempotent", () => {
+test("OTP spend reservations enforce the lifetime cap atomically and are idempotent", () => {
   const now = Date.UTC(2026, 11, 31, 12);
   const first = reserveRegistrationOtpSpend({
     db, requestKey: "request-key-monthly-cap-0001",
     phone: "9876543202", purpose: "CUSTOMER_REGISTRATION",
     ipAddress: "192.0.2.202", estimatedCostPaise: 40,
-    monthlyLimitPaise: 100, now,
+    totalLimitPaise: 100, now,
   });
   const duplicate = reserveRegistrationOtpSpend({
     db, requestKey: "request-key-monthly-cap-0001",
     phone: "9876543202", purpose: "CUSTOMER_REGISTRATION",
     ipAddress: "192.0.2.202", estimatedCostPaise: 40,
-    monthlyLimitPaise: 100, now: now + 1000,
+    totalLimitPaise: 100, now: now + 1000,
   });
   const second = reserveRegistrationOtpSpend({
     db, requestKey: "request-key-monthly-cap-0002",
     phone: "9876543203", purpose: "SELLER_REGISTRATION",
     ipAddress: "192.0.2.203", estimatedCostPaise: 60,
-    monthlyLimitPaise: 100, now: now + 2000,
+    totalLimitPaise: 100, now: now + 2000,
   });
   const blocked = reserveRegistrationOtpSpend({
     db, requestKey: "request-key-monthly-cap-0003",
     phone: "9876543204", purpose: "DELIVERY_REGISTRATION",
     ipAddress: "192.0.2.204", estimatedCostPaise: 1,
-    monthlyLimitPaise: 100, now: now + 3000,
+    totalLimitPaise: 100, now: now + 3000,
   });
   assert.equal(first.allowed, true);
   assert.equal(first.duplicate, false);
@@ -403,7 +403,7 @@ test("OTP spend reservations enforce the monthly cap atomically and are idempote
   assert.equal(duplicate.duplicate, true);
   assert.equal(second.allowed, true);
   assert.deepEqual(blocked, {
-    allowed: false, reason: "MONTHLY_SPEND_LIMIT_REACHED",
+    allowed: false, reason: "TOTAL_SPEND_LIMIT_REACHED",
     spentPaise: 100, limitPaise: 100,
   });
   assert.equal(db.prepare(
@@ -416,10 +416,10 @@ test("OTP spend reservations reject invalid cost, missing cap and malformed keys
     db, requestKey: "request-key-validation-0001",
     phone: "9876543205", purpose: "CUSTOMER_REGISTRATION",
     ipAddress: "192.0.2.205", estimatedCostPaise: 10,
-    monthlyLimitPaise: 100, now: Date.UTC(2026, 11, 31),
+    totalLimitPaise: 100, now: Date.UTC(2026, 11, 31),
   };
   assert.equal(reserveRegistrationOtpSpend({ ...base, estimatedCostPaise: 0 }).allowed, false);
-  assert.equal(reserveRegistrationOtpSpend({ ...base, monthlyLimitPaise: -1 }).allowed, false);
+  assert.equal(reserveRegistrationOtpSpend({ ...base, totalLimitPaise: -1 }).allowed, false);
   assert.equal(reserveRegistrationOtpSpend({ ...base, requestKey: "short" }).allowed, false);
 });
 
@@ -429,7 +429,7 @@ test("OTP spend reservation rejects reuse of an idempotency key for different re
     db, requestKey: "request-key-conflict-check-01",
     phone: "9876543206", purpose: "CUSTOMER_REGISTRATION",
     ipAddress: "192.0.2.206", estimatedCostPaise: 20,
-    monthlyLimitPaise: 100, now,
+    totalLimitPaise: 100, now,
   };
   assert.equal(reserveRegistrationOtpSpend(base).allowed, true);
   assert.deepEqual(reserveRegistrationOtpSpend({
@@ -449,7 +449,7 @@ test("OTP spend reservation ledger is append-only", () => {
   const reserved = reserveRegistrationOtpSpend({
     db, requestKey, phone: "9876543208",
     purpose: "CUSTOMER_REGISTRATION", ipAddress: "192.0.2.208",
-    estimatedCostPaise: 15, monthlyLimitPaise: 100, now,
+    estimatedCostPaise: 15, totalLimitPaise: 100, now,
   });
   assert.equal(reserved.allowed, true);
   assert.throws(() => db.prepare(
@@ -460,32 +460,25 @@ test("OTP spend reservation ledger is append-only", () => {
   ).run(requestKey), /cannot be deleted/);
 });
 
-test("OTP spend cap counts only reservations inside the UTC calendar month", () => {
-  const futureMonth = Date.UTC(2027, 3, 10, 12);
-  const currentMonth = Date.UTC(2027, 2, 31, 23, 59);
-  const future = reserveRegistrationOtpSpend({
-    db, requestKey: "request-key-future-month-0001",
+test("OTP spend cap counts reservations across calendar months", () => {
+  const firstMonth = Date.UTC(2027, 2, 31, 23, 59);
+  const nextMonth = Date.UTC(2027, 3, 1, 0, 1);
+  const first = reserveRegistrationOtpSpend({
+    db, requestKey: "request-key-first-month-0001",
     phone: "9876543211", purpose: "CUSTOMER_REGISTRATION",
     ipAddress: "192.0.2.211", estimatedCostPaise: 90,
-    monthlyLimitPaise: 100, now: futureMonth,
+    totalLimitPaise: 100, now: firstMonth,
   });
-  const current = reserveRegistrationOtpSpend({
-    db, requestKey: "request-key-current-month-0001",
+  const laterMonth = reserveRegistrationOtpSpend({
+    db, requestKey: "request-key-next-month-0001",
     phone: "9876543212", purpose: "CUSTOMER_REGISTRATION",
-    ipAddress: "192.0.2.212", estimatedCostPaise: 90,
-    monthlyLimitPaise: 100, now: currentMonth,
-  });
-  const overLimit = reserveRegistrationOtpSpend({
-    db, requestKey: "request-key-current-month-0002",
-    phone: "9876543213", purpose: "CUSTOMER_REGISTRATION",
-    ipAddress: "192.0.2.213", estimatedCostPaise: 11,
-    monthlyLimitPaise: 100, now: currentMonth + 1000,
+    ipAddress: "192.0.2.212", estimatedCostPaise: 11,
+    totalLimitPaise: 100, now: nextMonth,
   });
 
-  assert.equal(future.allowed, true);
-  assert.equal(current.allowed, true);
-  assert.deepEqual(overLimit, {
-    allowed: false, reason: "MONTHLY_SPEND_LIMIT_REACHED",
+  assert.equal(first.allowed, true);
+  assert.deepEqual(laterMonth, {
+    allowed: false, reason: "TOTAL_SPEND_LIMIT_REACHED",
     spentPaise: 90, limitPaise: 100,
   });
 });
@@ -495,7 +488,7 @@ test("OTP spend reservation rejects timestamps outside the JavaScript date range
     db, requestKey: "request-key-invalid-date-0001",
     phone: "9876543214", purpose: "CUSTOMER_REGISTRATION",
     ipAddress: "192.0.2.214", estimatedCostPaise: 10,
-    monthlyLimitPaise: 100, now: Number.MAX_VALUE,
+    totalLimitPaise: 100, now: Number.MAX_VALUE,
   });
   assert.deepEqual(result, { allowed: false, reason: "SPEND_LIMIT_NOT_CONFIGURED" });
 });
