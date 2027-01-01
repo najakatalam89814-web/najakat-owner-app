@@ -84,8 +84,30 @@ test("OTP usage accounting rejects invalid timestamps before writing", () => {
     );
   }
   assert.equal(db.prepare(
-    "SELECT COUNT(*) AS count FROM phone_verification_usage WHERE phone_hash = ?",
-  ).get("not-a-real-hash").count, 0);
+    "SELECT COUNT(*) AS count FROM phone_verification_usage WHERE purpose = ? AND event_type = ?",
+  ).get("CUSTOMER_REGISTRATION", "CHALLENGE_CREATED").count, 0);
+});
+
+test("OTP resend rejects invalid timestamps without changing the active challenge", () => {
+  const now = Date.now();
+  const phone = "9876543275";
+  const challenge = createRegistrationChallengeRecord({
+    db, phone, purpose: "CUSTOMER_REGISTRATION", payload: {},
+    passwordHash: "resend-timestamp-test-hash", ipAddress: "192.0.2.175",
+    code: "757575", now,
+  });
+  for (const invalidNow of [Number.NaN, Number.POSITIVE_INFINITY, Number.MAX_VALUE]) {
+    assert.throws(() => resendRegistrationChallenge({
+      db, challengeId: challenge.challengeId, phone,
+      purpose: "CUSTOMER_REGISTRATION", ipAddress: "192.0.2.175",
+      code: "757576", now: invalidNow,
+    }), /Invalid OTP resend request/);
+  }
+  const current = db.prepare(
+    "SELECT invalidated_at, consumed_at FROM phone_verification_challenges WHERE id = ?",
+  ).get(challenge.challengeId);
+  assert.equal(current.invalidated_at, null);
+  assert.equal(current.consumed_at, null);
 });
 
 test("challenge creation rejects invalid timestamps before writing to the database", () => {
