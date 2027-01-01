@@ -27,16 +27,19 @@ function customerWallet(userId, limit, offset) {
     WHERE p.customer_id = ? AND r.status = 'SUCCEEDED'
   `).get(userId);
   const rows = db.prepare(`
-    SELECT 'PAYMENT' AS entry_type, py.id AS entry_id, py.amount_paise,
-      py.method AS reference_type, py.status, p.tracking_id, py.created_at
-    FROM payments py JOIN parcels p ON p.id = py.parcel_id
-    WHERE p.customer_id = ?
-    UNION ALL
-    SELECT 'REFUND' AS entry_type, r.id AS entry_id, r.amount_paise,
-      'REFUND' AS reference_type, r.status, p.tracking_id, r.created_at
-    FROM payment_refunds r JOIN payments py ON py.id = r.payment_id
-    JOIN parcels p ON p.id = py.parcel_id
-    WHERE p.customer_id = ?
+    SELECT entry_type, entry_id, amount_paise, reference_type, status, tracking_id, created_at
+    FROM (
+      SELECT 'PAYMENT' AS entry_type, py.id AS entry_id, py.amount_paise,
+        py.method AS reference_type, py.status, p.tracking_id, py.created_at
+      FROM payments py JOIN parcels p ON p.id = py.parcel_id
+      WHERE p.customer_id = ?
+      UNION ALL
+      SELECT 'REFUND' AS entry_type, r.id AS entry_id, r.amount_paise,
+        'REFUND' AS reference_type, r.status, p.tracking_id, r.created_at
+      FROM payment_refunds r JOIN payments py ON py.id = r.payment_id
+      JOIN parcels p ON p.id = py.parcel_id
+      WHERE p.customer_id = ?
+    )
     ORDER BY created_at DESC, entry_id DESC LIMIT ? OFFSET ?
   `).all(userId, userId, limit, offset);
   return {
