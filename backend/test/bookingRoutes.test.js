@@ -275,6 +275,8 @@ test("Booking rejects incomplete or unconsented pickup GPS coordinates", async (
     { pickupLatitude: 25.91, pickupLongitude: 87.47 },
     { pickupLatitude: 91, pickupLongitude: 87.47, pickupLocationConsent: true },
     { pickupLatitude: 25.91, pickupLongitude: 181, pickupLocationConsent: true },
+    { pickupAccuracyMeters: 20 },
+    { pickupLatitude: 25.91, pickupLongitude: 87.47, pickupLocationConsent: true, pickupAccuracyMeters: 10001 },
     { pickupLocationConsent: true },
   ]) {
     const response = await requestBooking(customerId, "CUSTOMER", { ...validBooking, ...gps });
@@ -289,13 +291,15 @@ test("Booking stores pickup GPS coordinates only with explicit consent", async (
     pickupLatitude: 25.91,
     pickupLongitude: 87.47,
     pickupLocationConsent: true,
+    pickupAccuracyMeters: 12.5,
   });
   assert.equal(response.status, 201);
   const body = await response.json();
-  const parcel = db.prepare("SELECT pickup_latitude, pickup_longitude, pickup_location_consent FROM parcels WHERE tracking_id = ?").get(body.trackingId);
+  const parcel = db.prepare("SELECT pickup_latitude, pickup_longitude, pickup_location_consent, pickup_accuracy_meters FROM parcels WHERE tracking_id = ?").get(body.trackingId);
   assert.equal(parcel.pickup_latitude, 25.91);
   assert.equal(parcel.pickup_longitude, 87.47);
   assert.equal(parcel.pickup_location_consent, 1);
+  assert.equal(parcel.pickup_accuracy_meters, 12.5);
 });
 
 test.after(async () => {
