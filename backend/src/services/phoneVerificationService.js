@@ -133,17 +133,17 @@ export function recordRegistrationOtpAttempt({ db, phone, purpose, ipAddress, ev
 /**
  * Conservatively reserves an estimated OTP provider cost before any provider
  * call. A zero/invalid cap blocks reservations. Reservations are append-only
- * and count against the UTC calendar-month cap even if delivery later fails.
+ * and count against the configured lifetime cap even if delivery later fails.
  */
 export function reserveRegistrationOtpSpend({
   db, requestKey, phone, purpose, ipAddress, estimatedCostPaise,
-  monthlyLimitPaise, now = Date.now(),
+  totalLimitPaise, now = Date.now(),
 }) {
   if (!db || typeof requestKey !== "string" || requestKey.length < 16 || requestKey.length > 120 ||
       !/^\d{10}$/.test(phone) || !PURPOSES.has(purpose) ||
       typeof ipAddress !== "string" || !ipAddress ||
       !Number.isSafeInteger(estimatedCostPaise) || estimatedCostPaise <= 0 ||
-      !Number.isSafeInteger(monthlyLimitPaise) || monthlyLimitPaise <= 0 ||
+      !Number.isSafeInteger(totalLimitPaise) || totalLimitPaise <= 0 ||
       !Number.isFinite(now)) {
     return { allowed: false, reason: "SPEND_LIMIT_NOT_CONFIGURED" };
   }
@@ -156,13 +156,6 @@ export function reserveRegistrationOtpSpend({
   const phoneHash = usageHash(`phone:${phone}`);
   const ipHash = usageHash(`ip:${ipAddress}`);
   const createdAt = timestamp.toISOString();
-  const monthStart = new Date(Date.UTC(
-    timestamp.getUTCFullYear(), timestamp.getUTCMonth(), 1,
-  )).toISOString();
-  const nextMonthStart = new Date(Date.UTC(
-    timestamp.getUTCFullYear(), timestamp.getUTCMonth() + 1, 1,
-  )).toISOString();
-
   const reserve = db.transaction(() => {
     const existing = db.prepare(
       "SELECT phone_hash, ip_hash, purpose, estimated_cost_paise FROM phone_verification_spend_reservations WHERE request_key = ?",
@@ -177,15 +170,15 @@ export function reserveRegistrationOtpSpend({
     }
 
     const spent = db.prepare(
-      "SELECT COALESCE(SUM(estimated_cost_paise), 0) AS total FROM phone_verification_spend_reservations WHERE created_at >= ? AND created_at < ?",
-    ).get(monthStart, nextMonthStart).total;
-    if (spent + estimatedCostPaise > monthlyLimitPaise) {
-      return { allowed: false, reason: "MONTHLY_SPEND_LIMIT_REACHED", spentPaise: spent, limitPaise: monthlyLimitPaise };
+      "SELECT COALESCE(SUM(estimated_cost_paise), 0) AS total FROM phone_verification_spend_reservations",
+    ).get().total;
+    if (spent + estimatedCostPaise > totalLimitPaise) {
+      return { allowed: false, reason: "TOTAL_SPEND_LIMIT_REACHED", spentPaise: spent, limitPaise: totalLimitPaise };
     }
     db.prepare(
       "INSERT INTO phone_verification_spend_reservations (request_key, phone_hash, ip_hash, purpose, estimated_cost_paise, created_at) VALUES (?, ?, ?, ?, ?, ?)",
     ).run(requestKey, phoneHash, ipHash, purpose, estimatedCostPaise, createdAt);
-    return { allowed: true, reserved: true, duplicate: false, spentPaise: spent + estimatedCostPaise, limitPaise: monthlyLimitPaise };
+    return { allowed: true, reserved: true, duplicate: false, spentPaise: spent + estimatedCostPaise, limitPaise: totalLimitPaise };
   });
   return reserve.immediate();
 }
