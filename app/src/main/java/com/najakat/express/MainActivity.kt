@@ -2231,6 +2231,37 @@ class MainActivity : Activity() {
         val deliveryPostOfficeInput = suggestionField("deliveryPostOffice", "Delivery पोस्ट ऑफिस चुनें")
         val deliveryAreaPicker = addAreaPicker("Delivery प्रखंड चुनें")
         field("deliveryPincode", "Delivery का 6 अंकों वाला PIN Code", true)
+        var deliveryGpsLatitude: Double? = null
+        var deliveryGpsLongitude: Double? = null
+        var deliveryGpsAccuracyMeters: Double? = null
+        val deliveryGpsStatus = makeText("प्राप्तकर्ता की GPS लोकेशन वैकल्पिक है।", 13, muted, false)
+        page.addView(Button(this).apply {
+            text = "प्राप्तकर्ता की सहमति से Delivery GPS दर्ज करें"
+            setOnClickListener {
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle("प्राप्तकर्ता की अनुमति")
+                    .setMessage("यह लोकेशन इसी फोन की वर्तमान लोकेशन होगी। आगे बढ़ने से पहले सुनिश्चित करें कि प्राप्तकर्ता स्वयं इस फोन पर मौजूद हैं और उन्होंने अपनी Delivery लोकेशन साझा करने की स्पष्ट अनुमति दी है।")
+                    .setNegativeButton("अभी नहीं", null)
+                    .setPositiveButton("प्राप्तकर्ता की अनुमति है") { _, _ ->
+                        deliveryGpsStatus.text = "अनुमति के बाद GPS लोकेशन ली जा रही है..."
+                        capturePickupLocation { location ->
+                            if (location != null && location.latitude in -90.0..90.0 && location.longitude in -180.0..180.0) {
+                                deliveryGpsLatitude = location.latitude
+                                deliveryGpsLongitude = location.longitude
+                                deliveryGpsAccuracyMeters = location.accuracy.toDouble().takeIf { it >= 0.0 }
+                                deliveryGpsStatus.text = "Delivery GPS दर्ज हुई (सटीकता लगभग ${location.accuracy.toInt()} मीटर)।"
+                            } else {
+                                deliveryGpsLatitude = null
+                                deliveryGpsLongitude = null
+                                deliveryGpsAccuracyMeters = null
+                                deliveryGpsStatus.text = "Delivery GPS नहीं मिली। प्राप्तकर्ता से सही Map Pin साझा करने को कहें।"
+                            }
+                        }
+                    }
+                    .show()
+            }
+        }, itemParams())
+        page.addView(deliveryGpsStatus, itemParams())
 
         fun loadVerifiedLocalities(blockPicker: Spinner, localityInput: AutoCompleteTextView,
                                    postOfficeInput: AutoCompleteTextView, pinInput: EditText) {
@@ -2416,6 +2447,12 @@ class MainActivity : Activity() {
                     .put("pickupLongitude", pickupGpsLongitude)
                     .put("pickupLocationConsent", true)
                 pickupGpsAccuracyMeters?.let { body.put("pickupAccuracyMeters", it) }
+            }
+            if (deliveryGpsLatitude != null && deliveryGpsLongitude != null) {
+                body.put("deliveryLatitude", deliveryGpsLatitude)
+                    .put("deliveryLongitude", deliveryGpsLongitude)
+                    .put("deliveryLocationConsent", true)
+                deliveryGpsAccuracyMeters?.let { body.put("deliveryAccuracyMeters", it) }
             }
 
             submit.isEnabled = false
