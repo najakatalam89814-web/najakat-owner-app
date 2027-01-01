@@ -177,6 +177,28 @@ test("expired challenges and exhausted attempts cannot be consumed", () => {
   }).verified, false);
 });
 
+test("OTP challenge expires at the exact five-minute boundary", () => {
+  const createdAt = Date.now();
+  const phone = "9876543285";
+  const challenge = createRegistrationChallengeRecord({
+    db, phone, purpose: "CUSTOMER_REGISTRATION",
+    payload: { fullName: "Boundary Customer" },
+    passwordHash: "boundary-password-hash",
+    ipAddress: "192.0.2.85", code: "858585", now: createdAt,
+  });
+
+  const exactExpiry = consumeRegistrationChallenge({
+    db, challengeId: challenge.challengeId, phone,
+    purpose: "CUSTOMER_REGISTRATION", code: "858585",
+    now: createdAt + registrationOtpPolicy().ttlMs,
+  });
+  assert.deepEqual(exactExpiry, { verified: false, reason: "INVALID_OR_EXPIRED" });
+  assert.equal(
+    db.prepare("SELECT consumed_at FROM phone_verification_challenges WHERE id = ?").get(challenge.challengeId).consumed_at,
+    null,
+  );
+});
+
 test("new challenge invalidates the previous active challenge for the same phone and purpose", () => {
   const now = Date.now();
   const first = createRegistrationChallengeRecord({
