@@ -425,11 +425,14 @@ test("OTP spend reservations reject invalid cost, missing cap and malformed keys
 
 test("OTP spend reservation rejects reuse of an idempotency key for different request details", () => {
   const now = Date.UTC(2027, 0, 1, 13);
+  const alreadyReservedPaise = db.prepare(
+    "SELECT COALESCE(SUM(estimated_cost_paise), 0) AS total FROM phone_verification_spend_reservations",
+  ).get().total;
   const base = {
     db, requestKey: "request-key-conflict-check-01",
     phone: "9876543206", purpose: "CUSTOMER_REGISTRATION",
     ipAddress: "192.0.2.206", estimatedCostPaise: 20,
-    totalLimitPaise: 100, now,
+    totalLimitPaise: alreadyReservedPaise + 100, now,
   };
   assert.equal(reserveRegistrationOtpSpend(base).allowed, true);
   assert.deepEqual(reserveRegistrationOtpSpend({
@@ -445,11 +448,14 @@ test("OTP spend reservation rejects reuse of an idempotency key for different re
 
 test("OTP spend reservation ledger is append-only", () => {
   const now = Date.UTC(2027, 1, 1, 14);
+  const alreadyReservedPaise = db.prepare(
+    "SELECT COALESCE(SUM(estimated_cost_paise), 0) AS total FROM phone_verification_spend_reservations",
+  ).get().total;
   const requestKey = "request-key-append-only-0001";
   const reserved = reserveRegistrationOtpSpend({
     db, requestKey, phone: "9876543208",
     purpose: "CUSTOMER_REGISTRATION", ipAddress: "192.0.2.208",
-    estimatedCostPaise: 15, totalLimitPaise: 100, now,
+    estimatedCostPaise: 15, totalLimitPaise: alreadyReservedPaise + 100, now,
   });
   assert.equal(reserved.allowed, true);
   assert.throws(() => db.prepare(
@@ -463,23 +469,27 @@ test("OTP spend reservation ledger is append-only", () => {
 test("OTP spend cap counts reservations across calendar months", () => {
   const firstMonth = Date.UTC(2027, 2, 31, 23, 59);
   const nextMonth = Date.UTC(2027, 3, 1, 0, 1);
+  const alreadyReservedPaise = db.prepare(
+    "SELECT COALESCE(SUM(estimated_cost_paise), 0) AS total FROM phone_verification_spend_reservations",
+  ).get().total;
+  const totalLimitPaise = alreadyReservedPaise + 100;
   const first = reserveRegistrationOtpSpend({
     db, requestKey: "request-key-first-month-0001",
     phone: "9876543211", purpose: "CUSTOMER_REGISTRATION",
     ipAddress: "192.0.2.211", estimatedCostPaise: 90,
-    totalLimitPaise: 100, now: firstMonth,
+    totalLimitPaise, now: firstMonth,
   });
   const laterMonth = reserveRegistrationOtpSpend({
     db, requestKey: "request-key-next-month-0001",
     phone: "9876543212", purpose: "CUSTOMER_REGISTRATION",
     ipAddress: "192.0.2.212", estimatedCostPaise: 11,
-    totalLimitPaise: 100, now: nextMonth,
+    totalLimitPaise, now: nextMonth,
   });
 
   assert.equal(first.allowed, true);
   assert.deepEqual(laterMonth, {
     allowed: false, reason: "TOTAL_SPEND_LIMIT_REACHED",
-    spentPaise: 90, limitPaise: 100,
+    spentPaise: alreadyReservedPaise + 90, limitPaise: totalLimitPaise,
   });
 });
 
