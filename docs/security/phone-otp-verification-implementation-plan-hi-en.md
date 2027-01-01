@@ -28,14 +28,22 @@ Repository branch: work/owner-delivery-finance-operations
 
 ## Security and cost controls
 
+### Implemented in the current OTP service
+
 - OTP lifetime: 5 minutes.
-- Maximum incorrect attempts: 5; challenge then consumed/locked.
-- Per-phone resend limit: 3 per 30 minutes.
-- Per-account verification attempts: 5 per 15 minutes.
-- Per-IP registration and send limits must be applied together.
+- Maximum incorrect attempts: 5 per challenge; expired, consumed, invalidated, or exhausted challenges are rejected.
+- Resend cooldown: 60 seconds. Each resend rotates the challenge and invalidates the previous code.
+- Durable hourly issuance/resend limits: 3 events per phone hash and 10 events per IP hash, shared across registration purposes.
+- OTP values are six digits; only an HMAC is stored. Registration payloads are encrypted before storage.
+- OTP provider sending remains fail-closed: disabled by default, and even configured credentials do not send until a reviewed provider adapter exists.
+- A lifetime spend reservation cap is enforced by the service when configured; the current initial cap used in service tests is ₹1,000 total, not a monthly allowance.
+
+### Still required before production activation
+
+- Add account-level attempt policy and audit coverage for all request, resend, failed verification, successful verification, and provider-failure events.
 - Use generic responses to prevent phone enumeration.
-- Require an explicit production opt-in and approved provider template before any paid SMS request.
-- Add a hard server-side spend cap and provider account balance/usage alert before activation; credentials alone must not turn SMS on.
+- Confirm provider price, template approval, account balance/usage alerts, and an explicit owner-approved spending cap before enabling paid SMS.
+- Reconcile the final resend policy with product requirements; do not describe the current hourly limit as a 30-minute limit.
 - Do not use the company contact number as an OTP destination or payment address unless it is the account holder's own verified number and the user explicitly requests it.
 
 ## Implementation sequence
