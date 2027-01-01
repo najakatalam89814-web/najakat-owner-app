@@ -136,8 +136,10 @@ export function calculateParcelPriceSuggestion(input = {}) {
       weightKg: input.weightKg,
       distanceKm: input.distanceKm,
       tariffSource: "OWNER_CONFIGURED",
+      distanceSource: "OWNER_ENTERED_NOT_AUTOMATICALLY_VERIFIED",
       companyCommissionBps: tariff.companyCommissionBps,
     },
-    message: "Calculated from Owner-configured rates. Owner must compare, propose and approve the final price before the customer sees it.",
+    distanceVerificationRequired: true,
+    message: "Calculated from Owner-configured rates and an Owner-entered distance. This API does not verify road routing; Owner must check the actual road route before relying on the suggestion, then propose and approve the final price before the customer sees it.",
   };
 }
