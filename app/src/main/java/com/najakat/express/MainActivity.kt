@@ -2176,6 +2176,7 @@ class MainActivity : Activity() {
         field("pickupAddress", "Pickup का पूरा पता / वार्ड / मोहल्ला")
         var pickupGpsLatitude: Double? = null
         var pickupGpsLongitude: Double? = null
+        var pickupGpsAccuracyMeters: Double? = null
         val pickupGpsStatus = makeText("GPS लोकेशन अभी दर्ज नहीं हुई है।", 13, muted, false)
         page.addView(Button(this).apply {
             text = "मेरी वर्तमान Pickup GPS लोकेशन दर्ज करें"
@@ -2185,10 +2186,12 @@ class MainActivity : Activity() {
                     if (location != null && location.latitude in -90.0..90.0 && location.longitude in -180.0..180.0) {
                         pickupGpsLatitude = location.latitude
                         pickupGpsLongitude = location.longitude
+                        pickupGpsAccuracyMeters = location.accuracy.toDouble().takeIf { it >= 0.0 }
                         pickupGpsStatus.text = "Pickup GPS लोकेशन दर्ज हुई (सटीकता लगभग ${location.accuracy.toInt()} मीटर)।"
                     } else {
                         pickupGpsLatitude = null
                         pickupGpsLongitude = null
+                        pickupGpsAccuracyMeters = null
                         pickupGpsStatus.text = "GPS लोकेशन नहीं मिली। पता हाथ से भरें या दोबारा कोशिश करें।"
                     }
                 }
@@ -2412,6 +2415,7 @@ class MainActivity : Activity() {
                 body.put("pickupLatitude", pickupGpsLatitude)
                     .put("pickupLongitude", pickupGpsLongitude)
                     .put("pickupLocationConsent", true)
+                pickupGpsAccuracyMeters?.let { body.put("pickupAccuracyMeters", it) }
             }
 
             submit.isEnabled = false
