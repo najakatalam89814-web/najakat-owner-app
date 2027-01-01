@@ -77,6 +77,9 @@ test("OTP usage accounting rejects invalid timestamps before writing", () => {
     db, phone: "9876543276", purpose: "CUSTOMER_REGISTRATION",
     ipAddress: "192.0.2.176", eventType: "CHALLENGE_CREATED",
   };
+  const before = db.prepare(
+    "SELECT COUNT(*) AS count FROM phone_verification_usage",
+  ).get().count;
   for (const now of [Number.NaN, Number.POSITIVE_INFINITY, Number.MAX_VALUE]) {
     assert.throws(
       () => recordRegistrationOtpAttempt({ ...base, now }),
@@ -84,8 +87,8 @@ test("OTP usage accounting rejects invalid timestamps before writing", () => {
     );
   }
   assert.equal(db.prepare(
-    "SELECT COUNT(*) AS count FROM phone_verification_usage WHERE purpose = ? AND event_type = ?",
-  ).get("CUSTOMER_REGISTRATION", "CHALLENGE_CREATED").count, 0);
+    "SELECT COUNT(*) AS count FROM phone_verification_usage",
+  ).get().count, before);
 });
 
 test("OTP resend rejects invalid timestamps without changing the active challenge", () => {
