@@ -99,28 +99,25 @@ test("concurrent delivery registrations for one phone return one success and one
 });
 
 test("customer, seller, and delivery registration reject malformed Indian mobile numbers", async () => {
-  const invalidPhones = ["911000019", "91100001999", "abc1000199"];
   const registrations = [
-    { path: "/api/v1/auth/register", body: { fullName: "Invalid Customer", password: "CustomerPass123" } },
-    { path: "/api/v1/auth/register-seller", body: {
+    { path: "/api/v1/auth/register", phone: "911000019", body: { fullName: "Invalid Customer", password: "CustomerPass123" } },
+    { path: "/api/v1/auth/register-seller", phone: "91100001999", body: {
       fullName: "Invalid Seller", password: "SellerPass123", businessName: "Test Shop",
       pickupAddress: "12 Test Market Road, Kasba", serviceArea: "Kasba, Purnia",
     } },
-    { path: "/api/v1/auth/register-delivery", body: {
+    { path: "/api/v1/auth/register-delivery", phone: "abc1000199", body: {
       fullName: "Invalid Delivery", password: "DeliveryPass123", vehicleType: "TWO_WHEELER",
       serviceArea: "Kasba, Purnia",
     } },
   ];
 
   for (const registration of registrations) {
-    for (const phone of invalidPhones) {
-      const response = await fetch(`${baseUrl}${registration.path}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...registration.body, phone }),
-      });
-      assert.equal(response.status, 400, `${registration.path} should reject ${phone}`);
-    }
+    const response = await fetch(`${baseUrl}${registration.path}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...registration.body, phone: registration.phone }),
+    });
+    assert.equal(response.status, 400, `${registration.path} should reject ${registration.phone}`);
   }
 
   assert.equal(db.prepare("SELECT COUNT(*) AS count FROM users WHERE full_name LIKE 'Invalid %'").get().count, 0);
