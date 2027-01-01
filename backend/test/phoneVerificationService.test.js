@@ -352,6 +352,45 @@ test("database lifecycle guards reject skipped attempts and terminal-state rewri
   ).run(challenge.challengeId), /lifecycle transition/);
 });
 
+
+test("a synchronous account-creation failure rolls back OTP consumption and partial account writes", () => {
+  const now = Date.now();
+  const phone = "9876543284";
+  const challenge = createRegistrationChallengeRecord({
+    db, phone, purpose: "CUSTOMER_REGISTRATION",
+    payload: { fullName: "Rollback Customer" },
+    passwordHash: "rollback-password-hash",
+    ipAddress: "192.0.2.84", code: "848484", now,
+  });
+
+  assert.throws(() => consumeRegistrationChallenge({
+    db, challengeId: challenge.challengeId, phone,
+    purpose: "CUSTOMER_REGISTRATION", code: "848484", now: now + 1000,
+    complete: () => {
+      db.prepare(
+        "INSERT INTO users (full_name, phone, password_hash, role) VALUES (?, ?, ?, 'CUSTOMER')",
+      ).run("Rollback Customer", phone, "rollback-password-hash");
+      throw new Error("simulated account profile write failure");
+    },
+  }), /simulated account profile write failure/);
+
+  assert.equal(db.prepare("SELECT id FROM users WHERE phone = ?").get(phone), undefined);
+  assert.equal(
+    db.prepare("SELECT consumed_at FROM phone_verification_challenges WHERE id = ?").get(challenge.challengeId).consumed_at,
+    null,
+  );
+
+  const retry = consumeRegistrationChallenge({
+    db, challengeId: challenge.challengeId, phone,
+    purpose: "CUSTOMER_REGISTRATION", code: "848484", now: now + 2000,
+    complete: () => db.prepare(
+      "INSERT INTO users (full_name, phone, password_hash, role) VALUES (?, ?, ?, 'CUSTOMER')",
+    ).run("Rollback Customer", phone, "rollback-password-hash").lastInsertRowid,
+  });
+  assert.equal(retry.verified, true);
+  assert.equal(db.prepare("SELECT id FROM users WHERE phone = ?").get(phone).id, retry.completion);
+});
+
 test.after(() => {
   closeDatabase();
   rmSync(testDirectory, { recursive: true, force: true });
