@@ -407,6 +407,10 @@ export function initializeDatabase() {
     ["pickup_longitude", "REAL"],
     ["pickup_location_consent", "INTEGER NOT NULL DEFAULT 0"],
     ["pickup_accuracy_meters", "REAL"],
+    ["delivery_latitude", "REAL"],
+    ["delivery_longitude", "REAL"],
+    ["delivery_location_consent", "INTEGER NOT NULL DEFAULT 0"],
+    ["delivery_accuracy_meters", "REAL"],
   ]) {
     if (!parcelColumns.has(column)) {
       db.exec(`ALTER TABLE parcels ADD COLUMN ${column} ${definition}`);
