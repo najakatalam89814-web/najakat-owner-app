@@ -131,7 +131,14 @@ class MainActivity : Activity() {
             onCaptured(location)
         }
         listener = object : LocationListener {
-            override fun onLocationChanged(location: Location) = finish(location)
+            override fun onLocationChanged(location: Location) {
+                val ageMillis = (System.currentTimeMillis() - location.time).coerceAtLeast(0L)
+                val accuracyOk = !location.hasAccuracy() || location.accuracy <= 100f
+                // Reject stale cached fixes and very imprecise readings; keep waiting for a better fix.
+                if (ageMillis <= 120_000L && accuracyOk) {
+                    finish(location)
+                }
+            }
             override fun onProviderEnabled(provider: String) = Unit
             override fun onProviderDisabled(provider: String) = Unit
             @Deprecated("Deprecated by Android")
