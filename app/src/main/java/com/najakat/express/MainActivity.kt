@@ -122,12 +122,12 @@ class MainActivity : Activity() {
         }
         var completed = false
         val handler = Handler(Looper.getMainLooper())
-        lateinit var listener: LocationListener
+        var listener: LocationListener? = null
         fun finish(location: Location?) {
             if (completed) return
             completed = true
             handler.removeCallbacksAndMessages(null)
-            if (::listener.isInitialized) runCatching { manager.removeUpdates(listener) }
+            listener?.let { activeListener -> runCatching { manager.removeUpdates(activeListener) } }
             onCaptured(location)
         }
         listener = object : LocationListener {
@@ -138,7 +138,7 @@ class MainActivity : Activity() {
             override fun onStatusChanged(provider: String?, status: Int, extras: android.os.Bundle?) = Unit
         }
         providers.forEach { provider ->
-            runCatching { manager.requestSingleUpdate(provider, listener, Looper.getMainLooper()) }
+            listener?.let { activeListener -> runCatching { manager.requestSingleUpdate(provider, activeListener, Looper.getMainLooper()) } }
         }
         handler.postDelayed({
             finish(null)
