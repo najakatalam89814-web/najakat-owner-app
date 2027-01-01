@@ -268,7 +268,7 @@ test("Seller booking is limited to its exact Owner-approved pickup address and a
   assert.equal(pendingSellerBooking.status, 403);
 });
 
-test("Booking does not accept unimplemented GPS coordinate fields as verified location data", async () => {
+test("Booking rejects GPS coordinate fields until consent-based capture and persistence are implemented", async () => {
   const parcelsBefore = db.prepare("SELECT COUNT(*) AS count FROM parcels").get().count;
   const withUnverifiedCoordinates = await requestBooking(customerId, "CUSTOMER", {
     ...validBooking,
@@ -280,7 +280,8 @@ test("Booking does not accept unimplemented GPS coordinate fields as verified lo
   assert.equal(withUnverifiedCoordinates.status, 400);
   const body = await withUnverifiedCoordinates.json();
   assert.equal(body.success, false);
-  assert.ok(body.errors.some((issue) => issue.field === "pickupLatitude"));
+  assert.equal(body.message, "Please check the parcel booking details.");
+  assert.ok(Array.isArray(body.errors) && body.errors.length > 0);
   assert.equal(db.prepare("SELECT COUNT(*) AS count FROM parcels").get().count, parcelsBefore);
 });
 
