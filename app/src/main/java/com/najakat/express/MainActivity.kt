@@ -302,6 +302,11 @@ class MainActivity : Activity() {
                     "डिलीवरी पार्टनर के पार्सल के लिए Owner यहाँ एक बार उपयोग होने वाला OTP जारी करेगा।"
                 ),
                 MenuItem(
+                    "Wallet & Ledger",
+                    "कंपनी की कमाई और सेटलमेंट का समेकित हिसाब।",
+                    "Owner सभी दर्ज payout ledger entries और स्थिति देखेगा। यह बैंक बैलेंस नहीं है।"
+                ),
+                MenuItem(
                     "Payments & Reports",
                     "Cash, UPI, कमीशन और भुगतान का हिसाब।",
                     "यहाँ Cash और UPI भुगतान, कंपनी कमीशन, Seller भुगतान, Delivery Partner की कमाई और रिपोर्ट दिखाई जाएगी।"
@@ -365,6 +370,11 @@ class MainActivity : Activity() {
                     "हर पार्सल की स्थिति Tracking ID से देखी जा सकेगी।"
                 ),
                 MenuItem(
+                    "Wallet & Earnings",
+                    "आपकी कमाई और सेटलमेंट का हिसाब।",
+                    "यहाँ केवल आपके खाते की दर्ज कमाई और भुगतान स्थिति दिखाई जाएगी।"
+                ),
+                MenuItem(
                     "Payments",
                     "कमीशन और भुगतान का हिसाब।",
                     "Seller अपने पार्सल, कंपनी कमीशन और भुगतान का हिसाब देख सकेगा।"
@@ -403,6 +413,11 @@ class MainActivity : Activity() {
                     "पहले किए गए डिलीवरी कार्यों का रिकॉर्ड यहाँ दिखेगा।"
                 ),
                 MenuItem(
+                    "Wallet & Earnings",
+                    "आपकी कमाई और सेटलमेंट का हिसाब।",
+                    "यहाँ केवल आपके खाते की दर्ज कमाई और भुगतान स्थिति दिखाई जाएगी।"
+                ),
+                MenuItem(
                     "My Earnings",
                     "डिलीवरी भुगतान का हिसाब।",
                     "पूरी की गई डिलीवरी और मिलने वाले भुगतान का हिसाब यहाँ होगा।"
@@ -429,6 +444,11 @@ class MainActivity : Activity() {
                     "Pickup & Delivery",
                     "Pickup और Delivery की जानकारी।",
                     "Pickup और Delivery से जुड़ी जानकारी यहाँ दिखाई जाएगी।"
+                ),
+                MenuItem(
+                    "Wallet & Payments",
+                    "आपके पार्सल भुगतान और रिफंड का हिसाब।",
+                    "यह जमा या खर्च करने योग्य बैलेंस नहीं है; केवल दर्ज भुगतान और सफल रिफंड दिखेंगे।"
                 ),
                 MenuItem(
                     "Payment",
@@ -800,7 +820,60 @@ class MainActivity : Activity() {
         setContentView(scroll)
     }
 
+    private fun showWalletScreen() {
+        val token = accessToken
+        if (token.isNullOrBlank()) { showLoginScreen(); return }
+        val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(20), dp(20), dp(28)); setBackgroundColor(backgroundColor) }
+        val scroll = ScrollView(this).apply { addView(page) }
+        addHeader(page, "Wallet & Ledger")
+        page.addView(makeText("सुरक्षित हिसाब लोड हो रहा है...", 14, muted, false))
+        setContentView(scroll)
+        ApiClient.request("wallet?limit=50&offset=0", accessToken = token) { result ->
+            if (accessToken != token) return@request
+            page.removeAllViews()
+            addHeader(page, "Wallet & Ledger")
+            page.addView(makeText("यह हिसाब है, बैंक बैलेंस या खर्च करने योग्य वॉलेट नहीं।", 14, muted, false))
+            result.fold(
+                onSuccess = { response ->
+                    val wallet = response.optJSONObject("wallet")
+                    if (wallet == null) {
+                        page.addView(makeText("वॉलेट जानकारी उपलब्ध नहीं है।", 15, navy, true))
+                    } else {
+                        val role = BuildConfig.APP_ROLE.lowercase()
+                        val summary = when (role) {
+                            "customer" -> listOf("जमा भुगतान" to wallet.optLong("paidAmountPaise"), "लंबित भुगतान" to wallet.optLong("pendingAmountPaise"), "सफल रिफंड" to wallet.optLong("verifiedRefundAmountPaise"))
+                            "seller", "delivery" -> listOf("लंबित कमाई" to wallet.optLong("pendingEarningsPaise"), "मंजूर कमाई" to wallet.optLong("approvedEarningsPaise"), "भुगतान हो चुका" to wallet.optLong("settledAmountPaise"), "वापस समायोजित" to wallet.optLong("reversedAmountPaise"))
+                            else -> emptyList()
+                        }
+                        summary.forEach { (label, paise) -> page.addView(makeText(label + ": ₹" + String.format(java.util.Locale.ROOT, "%.2f", paise / 100.0), 16, navy, true).apply { setPadding(0, dp(9), 0, dp(9)) }) }
+                        if (role == "owner") {
+                            val totals = wallet.optJSONArray("totalsByStatusAndType")
+                            if (totals != null) for (i in 0 until totals.length()) {
+                                val item = totals.optJSONObject(i) ?: continue
+                                val amount = item.optLong("amount_paise") / 100.0
+                                val line = item.optString("entry_type") + " • " + item.optString("status") + " • ₹" + String.format(java.util.Locale.ROOT, "%.2f", amount) + " (" + item.optInt("entries") + " रिकॉर्ड)"
+                                page.addView(makeText(line, 14, navy, true).apply { setPadding(0, dp(7), 0, dp(7)) })
+                            }
+                        }
+                        page.addView(makeText("लेन-देन / कमाई का रिकॉर्ड", 17, navy, true).apply { setPadding(0, dp(18), 0, dp(8)) })
+                        val entries = wallet.optJSONArray("entries")
+                        if (entries == null || entries.length() == 0) page.addView(makeText("अभी कोई रिकॉर्ड उपलब्ध नहीं है।", 14, muted, false))
+                        else for (i in 0 until entries.length()) {
+                            val entry = entries.optJSONObject(i) ?: continue
+                            val amount = entry.optLong("amount_paise") / 100.0
+                            val kind = if (role == "customer") entry.optString("entry_type") + " • " + entry.optString("tracking_id") + " • " + entry.optString("status") else entry.optString("entry_type") + " • " + entry.optString("status")
+                            page.addView(makeText(kind + "\n₹" + String.format(java.util.Locale.ROOT, "%.2f", amount), 14, navy, false).apply { setPadding(dp(12), dp(12), dp(12), dp(12)); background = rounded(white, 10) }, itemParams())
+                        }
+                        page.addView(makeText(wallet.optString("message"), 13, muted, false).apply { setPadding(0, dp(12), 0, dp(8)) })
+                    }
+                },
+                onFailure = { error -> page.addView(makeText("वॉलेट हिसाब नहीं खुला: " + (error.message ?: "सर्वर से संपर्क नहीं हुआ"), 14, navy, true)) }
+            )
+            page.addView(Button(this).apply { text = "मुख्य पेज पर वापस जाएँ"; setOnClickListener { showHome() } }, itemParams())
+        }
+    }
     private fun showDetail(item: MenuItem) {
+        if (item.title.startsWith("Wallet")) { showWalletScreen(); return }
         if (BuildConfig.APP_ROLE == "owner" && item.title == "Owner Control Center") {
             showOwnerControlCenterScreen()
             return
