@@ -46,6 +46,10 @@ const bookingSchema = z.object({
   pickupLongitude: z.number().min(-180).max(180).optional(),
   pickupLocationConsent: z.boolean().optional(),
   pickupAccuracyMeters: z.number().min(0).max(10000).optional(),
+  deliveryLatitude: z.number().min(-90).max(90).optional(),
+  deliveryLongitude: z.number().min(-180).max(180).optional(),
+  deliveryLocationConsent: z.boolean().optional(),
+  deliveryAccuracyMeters: z.number().min(0).max(10000).optional(),
 }).strict().superRefine((data, context) => {
   const hasLatitude = data.pickupLatitude !== undefined;
   const hasLongitude = data.pickupLongitude !== undefined;
@@ -60,6 +64,20 @@ const bookingSchema = z.object({
   }
   if (data.pickupAccuracyMeters !== undefined && !hasLatitude) {
     context.addIssue({ code: z.ZodIssueCode.custom, path: ["pickupAccuracyMeters"], message: "Pickup accuracy requires GPS coordinates." });
+  }
+  const hasDeliveryLatitude = data.deliveryLatitude !== undefined;
+  const hasDeliveryLongitude = data.deliveryLongitude !== undefined;
+  if (hasDeliveryLatitude !== hasDeliveryLongitude) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["deliveryLatitude"], message: "Both delivery GPS coordinates are required together." });
+  }
+  if (hasDeliveryLatitude && data.deliveryLocationConsent !== true) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["deliveryLocationConsent"], message: "Explicit receiver delivery location consent is required." });
+  }
+  if (!hasDeliveryLatitude && data.deliveryLocationConsent === true) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["deliveryLocationConsent"], message: "Delivery coordinates are required when GPS consent is recorded." });
+  }
+  if (data.deliveryAccuracyMeters !== undefined && !hasDeliveryLatitude) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["deliveryAccuracyMeters"], message: "Delivery accuracy requires GPS coordinates." });
   }
 });
 
@@ -243,8 +261,9 @@ router.post(
           delivery_area, delivery_locality, delivery_post_office, delivery_pincode,
           item_category, item_description, weight_kg,
           quoted_amount_paise, payment_method, status, public_tracking_token_hash,
-          pickup_latitude, pickup_longitude, pickup_location_consent, pickup_accuracy_meters
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?)
+          pickup_latitude, pickup_longitude, pickup_location_consent, pickup_accuracy_meters,
+          delivery_latitude, delivery_longitude, delivery_location_consent, delivery_accuracy_meters
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `).run(
         trackingId,
         bookingUser.id,
@@ -273,6 +292,10 @@ router.post(
         data.pickupLongitude ?? null,
         data.pickupLocationConsent === true ? 1 : 0,
         data.pickupAccuracyMeters ?? null,
+        data.deliveryLatitude ?? null,
+        data.deliveryLongitude ?? null,
+        data.deliveryLocationConsent === true ? 1 : 0,
+        data.deliveryAccuracyMeters ?? null,
       );
 
       db.prepare(
