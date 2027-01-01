@@ -71,6 +71,14 @@
 - Catalog/cart से सामान खरीदने वाला Customer Place Order flow अलग है। जब तक वास्तविक per-Seller shipping quote, atomic stock handling, cancellation/restock, parcel creation और payment reconciliation लागू व परीक्षणित न हों, Place Order को चालू न मानें।
 - टेस्ट में अलग-अलग जाँचें: (1) quote-pending parcel request, (2) Owner द्वारा fare/assignment की जाँच, (3) payment status का server-side सत्यापन। किसी चरण को अगले चरण का विकल्प न मानें।
 
+## किराया गणना की मौजूदा सीमा
+
+- Owner ऐप में Pricing Settings से आधार शुल्क, प्रति किलोमीटर, प्रति किलो, handling, packaging और कंपनी commission की दरें दर्ज की जा सकती हैं। ये दरें Owner के नियंत्रण में रहती हैं।
+- Owner parcel review स्क्रीन में दूरी किलोमीटर में स्वयं भरता है। Backend उसी दी गई दूरी और configured tariff से आंतरिक सुझाव निकालता है।
+- यह अभी GPS से pickup/delivery coordinates लेकर route distance अपने-आप सत्यापित करने वाली सुविधा नहीं है। हाथ से भरी दूरी को GPS-verified न कहें।
+- सुझाव ग्राहक को सीधे नहीं दिखता। Owner review, प्रस्ताव और अंतिम पुष्टि के बाद ही quote पक्का होता है।
+- वास्तविक GPS/route-distance जोड़ने से पहले location permission, map/route provider, data privacy, network failure fallback और संभावित शुल्क की समीक्षा आवश्यक है। बिना Owner की स्पष्ट मंजूरी कोई paid map/route provider चालू न करें।
+
 ## सुरक्षा नियम
 - Test APK को Play Store या वास्तविक ग्राहकों के लिए production release न मानें।
 - Free test backend पर असली customer, payment या parcel records न डालें।
