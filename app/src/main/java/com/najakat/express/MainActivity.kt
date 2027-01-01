@@ -530,6 +530,21 @@ class MainActivity : Activity() {
             setOnClickListener { showSoundPreviewScreen() }
         }, itemParams())
 
+        page.addView(Button(this).apply {
+            text = "NAJAKAT EXPRESS साझा करें"
+            setTextColor(white)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(navy)
+            setOnClickListener {
+                val shareText = "NAJAKAT EXPRESS – पार्सल डिलीवरी सेवा।\nपार्सल भेजने या सेवा की उपलब्धता जानने के लिए संपर्क करें: 8095915180\nकृपया अपने इलाके में सेवा उपलब्ध होने की पुष्टि पहले कर लें।"
+                val sendIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(android.content.Intent.EXTRA_SUBJECT, "NAJAKAT EXPRESS")
+                    putExtra(android.content.Intent.EXTRA_TEXT, shareText)
+                }
+                startActivity(android.content.Intent.createChooser(sendIntent, "NAJAKAT EXPRESS साझा करें"))
+            }
+        }, itemParams())
+
         getMenu(role).forEachIndexed { index, item ->
             val card = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
