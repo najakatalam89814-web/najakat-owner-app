@@ -402,6 +402,15 @@ export function initializeDatabase() {
       db.exec(`ALTER TABLE parcels ADD COLUMN ${column} TEXT`);
     }
   }
+  for (const [column, definition] of [
+    ["pickup_latitude", "REAL"],
+    ["pickup_longitude", "REAL"],
+    ["pickup_location_consent", "INTEGER NOT NULL DEFAULT 0"],
+  ]) {
+    if (!parcelColumns.has(column)) {
+      db.exec(`ALTER TABLE parcels ADD COLUMN ${column} ${definition}`);
+    }
+  }
 
   const refreshedParcelColumns = new Set(
     db.prepare("PRAGMA table_info(parcels)").all().map((column) => column.name),
