@@ -268,21 +268,34 @@ test("Seller booking is limited to its exact Owner-approved pickup address and a
   assert.equal(pendingSellerBooking.status, 403);
 });
 
-test("Booking rejects GPS coordinate fields until consent-based capture and persistence are implemented", async () => {
+test("Booking rejects incomplete or unconsented pickup GPS coordinates", async () => {
   const parcelsBefore = db.prepare("SELECT COUNT(*) AS count FROM parcels").get().count;
-  const withUnverifiedCoordinates = await requestBooking(customerId, "CUSTOMER", {
+  for (const gps of [
+    { pickupLatitude: 25.91 },
+    { pickupLatitude: 25.91, pickupLongitude: 87.47 },
+    { pickupLatitude: 91, pickupLongitude: 87.47, pickupLocationConsent: true },
+    { pickupLatitude: 25.91, pickupLongitude: 181, pickupLocationConsent: true },
+    { pickupLocationConsent: true },
+  ]) {
+    const response = await requestBooking(customerId, "CUSTOMER", { ...validBooking, ...gps });
+    assert.equal(response.status, 400);
+  }
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM parcels").get().count, parcelsBefore);
+});
+
+test("Booking stores pickup GPS coordinates only with explicit consent", async () => {
+  const response = await requestBooking(customerId, "CUSTOMER", {
     ...validBooking,
     pickupLatitude: 25.91,
     pickupLongitude: 87.47,
-    deliveryLatitude: 25.78,
-    deliveryLongitude: 87.48,
+    pickupLocationConsent: true,
   });
-  assert.equal(withUnverifiedCoordinates.status, 400);
-  const body = await withUnverifiedCoordinates.json();
-  assert.equal(body.success, false);
-  assert.equal(body.message, "Please check the parcel booking details.");
-  assert.ok(Array.isArray(body.errors) && body.errors.length > 0);
-  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM parcels").get().count, parcelsBefore);
+  assert.equal(response.status, 201);
+  const body = await response.json();
+  const parcel = db.prepare("SELECT pickup_latitude, pickup_longitude, pickup_location_consent FROM parcels WHERE tracking_id = ?").get(body.trackingId);
+  assert.equal(parcel.pickup_latitude, 25.91);
+  assert.equal(parcel.pickup_longitude, 87.47);
+  assert.equal(parcel.pickup_location_consent, 1);
 });
 
 test.after(async () => {
