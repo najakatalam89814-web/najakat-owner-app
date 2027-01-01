@@ -10,6 +10,7 @@ import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Looper
+import android.os.Handler
 import android.app.AlertDialog
 import android.graphics.Color
 import android.graphics.Typeface
@@ -120,13 +121,17 @@ class MainActivity : Activity() {
             return
         }
         var completed = false
-        val listener = object : LocationListener {
-            override fun onLocationChanged(location: Location) {
-                if (completed) return
-                completed = true
-                runCatching { manager.removeUpdates(this) }
-                onCaptured(location)
-            }
+        val handler = Handler(Looper.getMainLooper())
+        lateinit var listener: LocationListener
+        fun finish(location: Location?) {
+            if (completed) return
+            completed = true
+            handler.removeCallbacksAndMessages(null)
+            if (::listener.isInitialized) runCatching { manager.removeUpdates(listener) }
+            onCaptured(location)
+        }
+        listener = object : LocationListener {
+            override fun onLocationChanged(location: Location) = finish(location)
             override fun onProviderEnabled(provider: String) = Unit
             override fun onProviderDisabled(provider: String) = Unit
             @Deprecated("Deprecated by Android")
@@ -135,6 +140,10 @@ class MainActivity : Activity() {
         providers.forEach { provider ->
             runCatching { manager.requestSingleUpdate(provider, listener, Looper.getMainLooper()) }
         }
+        handler.postDelayed({
+            finish(null)
+            Toast.makeText(this, "GPS सिग्नल नहीं मिला। Location चालू करके दोबारा कोशिश करें।", Toast.LENGTH_LONG).show()
+        }, 20000)
     }
 
     override fun onDestroy() {
