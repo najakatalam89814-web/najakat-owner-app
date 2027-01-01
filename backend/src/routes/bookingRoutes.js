@@ -42,7 +42,22 @@ const bookingSchema = z.object({
   itemDescription: z.string().trim().min(3).max(500),
   weightKg: z.number().positive().max(1000),
   paymentMethod: z.enum([PAYMENT_METHODS.CASH, PAYMENT_METHODS.UPI]),
-}).strict();
+  pickupLatitude: z.number().min(-90).max(90).optional(),
+  pickupLongitude: z.number().min(-180).max(180).optional(),
+  pickupLocationConsent: z.boolean().optional(),
+}).strict().superRefine((data, context) => {
+  const hasLatitude = data.pickupLatitude !== undefined;
+  const hasLongitude = data.pickupLongitude !== undefined;
+  if (hasLatitude !== hasLongitude) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["pickupLatitude"], message: "Both pickup GPS coordinates are required together." });
+  }
+  if (hasLatitude && data.pickupLocationConsent !== true) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["pickupLocationConsent"], message: "Explicit pickup location consent is required." });
+  }
+  if (!hasLatitude && data.pickupLocationConsent === true) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["pickupLocationConsent"], message: "Pickup coordinates are required when GPS consent is recorded." });
+  }
+});
 
 router.get(
   "/serviceable-localities",
@@ -223,8 +238,9 @@ router.post(
           receiver_name, receiver_phone, delivery_address,
           delivery_area, delivery_locality, delivery_post_office, delivery_pincode,
           item_category, item_description, weight_kg,
-          quoted_amount_paise, payment_method, status, public_tracking_token_hash
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)
+          quoted_amount_paise, payment_method, status, public_tracking_token_hash,
+          pickup_latitude, pickup_longitude, pickup_location_consent
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?)
       `).run(
         trackingId,
         bookingUser.id,
@@ -249,6 +265,9 @@ router.post(
         data.paymentMethod,
         PARCEL_STATUSES.QUOTE_PENDING,
         publicTrackingTokenHash,
+        data.pickupLatitude ?? null,
+        data.pickupLongitude ?? null,
+        data.pickupLocationConsent === true ? 1 : 0,
       );
 
       db.prepare(
