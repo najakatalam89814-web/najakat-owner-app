@@ -53,6 +53,41 @@ test("registration OTP policy defines expiry, cooldown, attempt and hourly limit
   });
 });
 
+test("OTP verification rejects invalid timestamps without consuming a challenge", () => {
+  const now = Date.now();
+  const phone = "9876543277";
+  const challenge = createRegistrationChallengeRecord({
+    db, phone, purpose: "CUSTOMER_REGISTRATION", payload: {},
+    passwordHash: "timestamp-test-hash", ipAddress: "192.0.2.177",
+    code: "777777", now,
+  });
+  for (const invalidNow of [Number.NaN, Number.POSITIVE_INFINITY, Number.MAX_VALUE]) {
+    assert.deepEqual(consumeRegistrationChallenge({
+      db, challengeId: challenge.challengeId, phone,
+      purpose: "CUSTOMER_REGISTRATION", code: "777777", now: invalidNow,
+    }), { verified: false, reason: "INVALID_OR_EXPIRED" });
+  }
+  assert.equal(db.prepare(
+    "SELECT consumed_at FROM phone_verification_challenges WHERE id = ?",
+  ).get(challenge.challengeId).consumed_at, null);
+});
+
+test("OTP usage accounting rejects invalid timestamps before writing", () => {
+  const base = {
+    db, phone: "9876543276", purpose: "CUSTOMER_REGISTRATION",
+    ipAddress: "192.0.2.176", eventType: "CHALLENGE_CREATED",
+  };
+  for (const now of [Number.NaN, Number.POSITIVE_INFINITY, Number.MAX_VALUE]) {
+    assert.throws(
+      () => recordRegistrationOtpAttempt({ ...base, now }),
+      /Invalid registration OTP usage event/,
+    );
+  }
+  assert.equal(db.prepare(
+    "SELECT COUNT(*) AS count FROM phone_verification_usage WHERE phone_hash = ?",
+  ).get("not-a-real-hash").count, 0);
+});
+
 test("challenge creation rejects invalid timestamps before writing to the database", () => {
   const base = {
     db, phone: "9876543288", purpose: "CUSTOMER_REGISTRATION",
