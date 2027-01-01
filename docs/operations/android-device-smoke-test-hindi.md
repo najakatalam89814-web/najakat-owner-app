@@ -63,6 +63,14 @@
 - Privacy, security और operational review।
 - Incomplete/placeholder screens की जाँच और उन्हें पूरा करना या launch से हटाना।
 
+## Booking और कीमत की सही जाँच
+
+- सामान्य parcel booking API अभी **बुकिंग अनुरोध** बनाती है। नया parcel पहले `QUOTE_PENDING` स्थिति में बनता है और शुरुआती quoted amount शून्य रहता है। इसे confirmed pickup, final fare या paid booking न समझें।
+- ग्राहक को अंतिम किराया Owner की पुष्टि से पहले न दिखाएँ और न भुगतान माँगें। केवल tracking ID मिलना कीमत तय होने या Delivery Partner assign होने का प्रमाण नहीं है।
+- Seller parcel request के लिए Seller account सक्रिय और Owner-approved होना चाहिए; pickup address और service area Owner-approved विवरण से मेल खाने चाहिए।
+- Catalog/cart से सामान खरीदने वाला Customer Place Order flow अलग है। जब तक वास्तविक per-Seller shipping quote, atomic stock handling, cancellation/restock, parcel creation और payment reconciliation लागू व परीक्षणित न हों, Place Order को चालू न मानें।
+- टेस्ट में अलग-अलग जाँचें: (1) quote-pending parcel request, (2) Owner द्वारा fare/assignment की जाँच, (3) payment status का server-side सत्यापन। किसी चरण को अगले चरण का विकल्प न मानें।
+
 ## सुरक्षा नियम
 - Test APK को Play Store या वास्तविक ग्राहकों के लिए production release न मानें।
 - Free test backend पर असली customer, payment या parcel records न डालें।
