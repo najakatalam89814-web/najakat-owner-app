@@ -1,0 +1,69 @@
+# NAJAKAT EXPRESS — चारों Android ऐप का फोन पर परीक्षण
+
+यह सूची Debug/Test APK के लिए है। CI में सफल build का अर्थ यह नहीं है कि सभी सुविधाएँ वास्तविक फोन पर या production में चालू हैं।
+
+## वर्तमान परीक्षण APK
+- Build: 53054322404
+- Source commit: fb72faa5a53b33854bda343ce0fa7e5d5d1c7fd4
+- प्रकार: Debug/Test; production-signed release नहीं
+- API origin: https://najakat-express-api-free-test.onrender.com
+- यह Render Free test service है; सो सकती है और इसका स्थानीय filesystem स्थायी नहीं है। इसमें असली ग्राहक, parcel या payment डेटा न डालें।
+
+## फोन पर सुरक्षित शुरुआत
+1. APK केवल अपने परीक्षण Android फोन पर install करें। Android यदि unknown-app installation की अनुमति माँगे तो केवल उसी file manager/browser के लिए अस्थायी अनुमति दें जिससे APK खोली जा रही है।
+2. पहले OWNER ऐप खोलें। यदि test server सो रहा हो तो पहली request में देर या असफलता हो सकती है; कुछ देर बाद health/login फिर जाँचें।
+3. केवल test accounts और नकली parcel विवरण इस्तेमाल करें। असली OTP, Aadhaar, बैंक/UPI विवरण या ग्राहक डेटा न डालें।
+4. एक ऐप में login, logout और वापस login जाँचें। फिर दूसरे role वाले ऐप में अलग test account से जाँचें।
+5. कोई वास्तविक भुगतान न करें। CASH/UPI QR स्क्रीन दिखना payment settlement का प्रमाण नहीं है।
+
+## चारों ऐप के परीक्षण बिंदु
+
+### OWNER
+- Login केवल Owner account से सफल हो।
+- Dashboard और parcel सूची खुलें; खाली सूची को error न समझें।
+- Pending Seller और Delivery Partner आवेदन दिखें।
+- Seller/Delivery approval या rejection केवल Owner कर सके।
+- Parcel assignment केवल सक्रिय/approved Delivery Partner को हो।
+- Hub receipt/dispatch scan में tracking ID, वजन और package condition आवश्यक हों।
+- Support queue, audit log और payment summary केवल Owner को दिखें।
+- गलत role/token से Owner endpoints खुलने न पाएं।
+
+### CUSTOMER
+- Registration/login और profile स्क्रीन खुलें।
+- Pickup और delivery के लिए अनुमत Purnia district blocks चुने जा सकें।
+- Parcel booking में आवश्यक जानकारी validate हो।
+- Tracking ID और parcel status दिखें।
+- दूसरे ग्राहक का निजी parcel विवरण न दिखे।
+- Payment status को verified server response के बिना PAID न दिखाया जाए।
+
+### SELLER
+- Seller registration application PENDING रहे जब तक Owner मंजूरी न दे।
+- Pending Seller को operational login/booking अधिकार न मिलें।
+- Owner approval के बाद ही account active हो।
+- Seller केवल अपने orders/parcels और अपने support cases देखे।
+- किसी दूसरे Seller का data access न हो।
+
+### DELIVERY
+- Delivery Partner registration Owner approval तक PENDING रहे।
+- केवल उसी Partner को assigned parcels दिखें।
+- Pickup/hub scan में आवश्यक validation लागू हो।
+- Delivery confirmation में सही, समय-सीमा के भीतर OTP ही स्वीकार हो।
+- गलत OTP, expired OTP और दूसरे Partner के parcel को reject किया जाए।
+
+## परिणाम लिखने का तरीका
+हर बिंदु के सामने PASS / FAIL / NOT TESTED लिखें। FAIL होने पर ऐप का नाम, स्क्रीन का नाम, दिखा हुआ error और Android version लिखें। Password, OTP, Aadhaar, UPI PIN, JWT token या निजी ग्राहक जानकारी screenshot में साझा न करें।
+
+## अभी production release रोकने वाले प्रमुख बिंदु
+- वास्तविक फोन पर चारों apps का end-to-end परीक्षण।
+- स्थायी production database, encrypted off-site backup और restore test।
+- Production HTTPS backend और अलग production API URL।
+- Permanent Android signing keystore और protected release secrets।
+- UPI payment verification/reconciliation; केवल QR display पर्याप्त नहीं।
+- OTP/SMS provider, pricing और Owner की स्पष्ट मंजूरी।
+- Privacy, security और operational review।
+- Incomplete/placeholder screens की जाँच और उन्हें पूरा करना या launch से हटाना।
+
+## सुरक्षा नियम
+- Test APK को Play Store या वास्तविक ग्राहकों के लिए production release न मानें।
+- Free test backend पर असली customer, payment या parcel records न डालें।
+- किसी paid provider, live SMS, WhatsApp automation या production deployment को बिना Owner की स्पष्ट मंजूरी चालू न करें।
