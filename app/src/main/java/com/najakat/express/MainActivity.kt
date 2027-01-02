@@ -1158,7 +1158,11 @@ class MainActivity : Activity() {
             text = "कंपनी को फोन करें: ${NajakatCompanyContact.PHONE}"
             isAllCaps = false
             setOnClickListener {
-                startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:${NajakatCompanyContact.PHONE}")))
+                try {
+                    startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:${NajakatCompanyContact.PHONE}")))
+                } catch (_: android.content.ActivityNotFoundException) {
+                    android.widget.Toast.makeText(this, "फोन करने के लिए कोई डायलर ऐप उपलब्ध नहीं है।", android.widget.Toast.LENGTH_LONG).show()
+                }
             }
         }
         page.addView(callButton, itemParams())
@@ -1166,7 +1170,11 @@ class MainActivity : Activity() {
             text = "WhatsApp पर संदेश भेजें"
             isAllCaps = false
             setOnClickListener {
-                startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(NajakatCompanyContact.WHATSAPP_URL)))
+                try {
+                    startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(NajakatCompanyContact.WHATSAPP_URL)))
+                } catch (_: android.content.ActivityNotFoundException) {
+                    android.widget.Toast.makeText(this, "WhatsApp खोलने के लिए कोई उपयुक्त ऐप उपलब्ध नहीं है।", android.widget.Toast.LENGTH_LONG).show()
+                }
             }
         }
         page.addView(whatsappButton, itemParams())
