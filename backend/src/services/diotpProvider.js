@@ -16,7 +16,7 @@ export class DiOtpProviderError extends Error {
 }
 
 function normalizePhone(phone) {
-  if (typeof phone !== "string" || !/^[6-9]\\d{9}$/.test(phone)) {
+  if (typeof phone !== "string" || !/^[6-9]\d{9}$/.test(phone)) {
     throw new DiOtpProviderError("INVALID_PHONE");
   }
   return phone;
@@ -108,7 +108,7 @@ export async function verifyDiOtpRegistrationCode({
   apiKey = process.env.DIOTP_API_KEY,
 } = {}) {
   if (typeof requestId !== "string" || requestId.length < 1 || requestId.length > 200 ||
-      typeof code !== "string" || !/^\\d{6}$/.test(code)) {
+      typeof code !== "string" || !/^\d{6}$/.test(code)) {
     throw new DiOtpProviderError("INVALID_VERIFICATION_INPUT");
   }
   if (typeof apiKey !== "string" || apiKey.trim().length < 1) {
