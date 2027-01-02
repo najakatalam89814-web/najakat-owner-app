@@ -189,6 +189,25 @@ export function createRegistrationChallengeRecord({ db, phone, purpose, payload,
   if (!db || !/^\d{10}$/.test(phone) || !PURPOSES.has(purpose) ||
       typeof passwordHash !== "string" || !passwordHash || typeof ipAddress !== "string" || !ipAddress ||
       !/^\d{6}$/.test(code)) throw new TypeError("Invalid registration challenge.");
+
+  // Registration payloads are expected to be plain JSON objects. Bound their
+  // serialized size before encryption so malformed or oversized requests never
+  // create a durable challenge that cannot safely be completed later.
+  const safePayload = payload === undefined ? {} : payload;
+  if (!safePayload || typeof safePayload !== "object" || Array.isArray(safePayload) ||
+      ![Object.prototype, null].includes(Object.getPrototypeOf(safePayload))) {
+    throw new TypeError("Registration challenge payload must be a plain object.");
+  }
+  let serializedPayload;
+  try {
+    serializedPayload = JSON.stringify(safePayload);
+  } catch {
+    throw new TypeError("Registration challenge payload must be valid JSON.");
+  }
+  if (typeof serializedPayload !== "string" || Buffer.byteLength(serializedPayload, "utf8") > 16 * 1024) {
+    throw new TypeError("Registration challenge payload exceeds the 16 KB limit.");
+  }
+
   if (!Number.isFinite(now) || !Number.isFinite(new Date(now).getTime()) ||
       !Number.isFinite(new Date(now + OTP_TTL_MS).getTime()) ||
       !Number.isFinite(new Date(now + RESEND_COOLDOWN_MS).getTime())) {
@@ -205,7 +224,7 @@ export function createRegistrationChallengeRecord({ db, phone, purpose, payload,
     ).run(createdAt, phone, purpose);
     db.prepare(
       "INSERT INTO phone_verification_challenges (id, phone, purpose, payload_json, password_hash, code_hmac, expires_at, resend_after, created_ip_hash, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-    ).run(challengeId, phone, purpose, encryptRegistrationPayload(payload ?? {}, { challengeId, phone, purpose }), passwordHash,
+    ).run(challengeId, phone, purpose, encryptRegistrationPayload(safePayload, { challengeId, phone, purpose }), passwordHash,
       hashRegistrationOtp(challengeId, phone, code), expiresAt, resendAfter, ipHash, createdAt);
   });
   create.immediate();
