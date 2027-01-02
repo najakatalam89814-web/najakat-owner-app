@@ -140,6 +140,9 @@ export async function verifyDiOtpRegistrationCode({
       typeof code !== "string" || !/^\d{6}$/.test(code)) {
     throw new DiOtpProviderError("INVALID_VERIFICATION_INPUT");
   }
+  if (process.env.DIOTP_ENABLED !== "true") {
+    throw new DiOtpProviderError("PROVIDER_DISABLED");
+  }
   if (typeof apiKey !== "string" || apiKey.trim().length < 1) {
     throw new DiOtpProviderError("PROVIDER_NOT_CONFIGURED");
   }
