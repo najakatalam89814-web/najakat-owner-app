@@ -199,13 +199,20 @@ export function createRegistrationChallengeRecord({ db, phone, purpose, payload,
     throw new TypeError("Registration challenge payload must be a plain object.");
   }
   let serializedPayload;
+  let normalizedPayload;
   try {
     serializedPayload = JSON.stringify(safePayload);
+    if (typeof serializedPayload === "string") normalizedPayload = JSON.parse(serializedPayload);
   } catch {
     throw new TypeError("Registration challenge payload must be valid JSON.");
   }
   if (typeof serializedPayload !== "string" || Buffer.byteLength(serializedPayload, "utf8") > 16 * 1024) {
     throw new TypeError("Registration challenge payload exceeds the 16 KB limit.");
+  }
+  // toJSON hooks can turn an object into a string, array or null. Persist only
+  // the parsed plain-object representation that was actually size-checked.
+  if (!normalizedPayload || typeof normalizedPayload !== "object" || Array.isArray(normalizedPayload)) {
+    throw new TypeError("Registration challenge payload must serialize to a JSON object.");
   }
 
   if (!Number.isFinite(now) || !Number.isFinite(new Date(now).getTime()) ||
@@ -224,7 +231,7 @@ export function createRegistrationChallengeRecord({ db, phone, purpose, payload,
     ).run(createdAt, phone, purpose);
     db.prepare(
       "INSERT INTO phone_verification_challenges (id, phone, purpose, payload_json, password_hash, code_hmac, expires_at, resend_after, created_ip_hash, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-    ).run(challengeId, phone, purpose, encryptRegistrationPayload(safePayload, { challengeId, phone, purpose }), passwordHash,
+    ).run(challengeId, phone, purpose, encryptRegistrationPayload(normalizedPayload, { challengeId, phone, purpose }), passwordHash,
       hashRegistrationOtp(challengeId, phone, code), expiresAt, resendAfter, ipHash, createdAt);
   });
   create.immediate();
