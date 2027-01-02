@@ -97,3 +97,14 @@ A fresh source-tree check found that the OTP primitives described above are **no
 6. Run backend tests and all four Android build variants before claiming the feature is implemented.
 
 No SMS was sent, no provider was enabled, and no production setting was changed during this audit.
+
+
+## Follow-up correction — schema migrations rechecked (2027-01-02)
+
+The prior audit above incorrectly stated that registration challenge persistence and spend tables were absent. A fresh line-by-line inspection of `backend/src/config/database.js` found migration versions 8–10 already create:
+- `phone_verification_challenges` with salted-HMAC field, expiry, resend time, attempts, consumed and invalidated timestamps, and encrypted-payload storage field;
+- append-only `phone_verification_usage` event ledger with update/delete guards;
+- a partial unique index limiting each phone/purpose to one active challenge and lifecycle-integrity triggers;
+- append-only `phone_verification_spend_reservations` with unique request keys and update/delete guards.
+
+This is a meaningful database foundation, but it is not a working OTP flow. The current branch still lacks the service/API/UI integration and dedicated end-to-end registration OTP tests. The correct status is: **database foundation present; challenge lifecycle service and registration endpoints not yet verified/implemented**. The earlier claim that no challenge table exists is withdrawn. Continue with source-backed checks and keep SMS disabled.
