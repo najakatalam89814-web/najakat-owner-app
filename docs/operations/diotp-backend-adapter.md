@@ -28,10 +28,10 @@ The DiOTP free trial is restricted to the phone number verified by the provider 
 
 ## Remaining integration gates
 
-1. Add a provider-backed challenge persistence model that stores provider request ID rather than local OTP HMAC.
-2. Implement send, resend, and verify routes with existing purpose schemas, phone/IP throttles, single-use challenges, duplicate-phone checks, and atomic account creation.
+1. Implement public send, resend, and verify routes around the provider-backed challenge storage and service layer documented below. Keep provider request IDs server-side.
+2. Add existing purpose schemas, phone/IP throttles, duplicate-phone checks, and atomic account/profile creation to those routes.
 3. Keep Seller and Delivery registrations pending Owner approval and do not issue sessions before approval.
-4. Add approved per-message tariff and positive spend cap before any provider call. A missing cap must fail closed.
+4. Confirm the current per-message tariff and obtain Owner approval for a positive cumulative spend cap before any provider call. A missing cap must fail closed.
 5. Integrate and test all three Android registration flows before considering legacy route cutover.
 6. Keep the adapter disabled until the above are reviewed; do not activate production SMS or recharge automatically.
 
