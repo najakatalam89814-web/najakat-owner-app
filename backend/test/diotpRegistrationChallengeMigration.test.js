@@ -85,3 +85,35 @@ test.after(() => {
   closeDatabase();
   rmSync(testDirectory, { recursive: true, force: true });
 });
+
+
+test("attempt count cannot change after a challenge is consumed or invalidated", () => {
+  insertChallenge("challenge-consumed-lock-00000000001", "provider-request-5", "8095915183");
+  db.prepare("UPDATE diotp_registration_challenges SET consumed_at = ? WHERE id = ?")
+    .run("2027-01-02T10:00:00.000Z", "challenge-consumed-lock-00000000001");
+  assert.throws(
+    () => db.prepare("UPDATE diotp_registration_challenges SET attempts = 1 WHERE id = ?")
+      .run("challenge-consumed-lock-00000000001"),
+    /lifecycle transition/,
+  );
+
+  insertChallenge("challenge-invalid-lock-00000000001", "provider-request-6", "8095915184");
+  db.prepare("UPDATE diotp_registration_challenges SET invalidated_at = ? WHERE id = ?")
+    .run("2027-01-02T10:00:00.000Z", "challenge-invalid-lock-00000000001");
+  assert.throws(
+    () => db.prepare("UPDATE diotp_registration_challenges SET attempts = 1 WHERE id = ?")
+      .run("challenge-invalid-lock-00000000001"),
+    /lifecycle transition/,
+  );
+});
+
+test("database rejects consuming a challenge after five failed attempts", () => {
+  insertChallenge("challenge-attempt-limit-00000001", "provider-request-7", "8095915185");
+  db.prepare("UPDATE diotp_registration_challenges SET attempts = 5 WHERE id = ?")
+    .run("challenge-attempt-limit-00000001");
+  assert.throws(
+    () => db.prepare("UPDATE diotp_registration_challenges SET consumed_at = ? WHERE id = ?")
+      .run("2027-01-02T10:00:00.000Z", "challenge-attempt-limit-00000001"),
+    /lifecycle transition/,
+  );
+});
