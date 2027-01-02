@@ -77,8 +77,13 @@ server-side lifecycle primitives for provider-backed registration:
 
 The service requires the existing `PHONE_OTP_HMAC_SECRET` for hashing request-IP
 metadata and the existing registration payload encryption key configuration.
-It is not mounted to public routes. A future route must call the provider outside
-the SQLite transaction, apply the approved spend reservation before sending,
-and only then persist the provider request ID. Public integration remains
-blocked until the provider tariff, positive spend cap, and owner approval are
-confirmed.
+`assertDiOtpRegistrationChallengeReady()` is a preflight guard: call it before
+any DiOTP send request so missing/invalid HMAC or encryption configuration fails
+closed before a paid SMS can be sent without a persistable challenge. It performs
+no network request and stores no data.
+
+The service is not mounted to public routes. A future route must run preflight,
+apply the approved spend reservation before sending, call the provider outside
+the SQLite transaction, reuse one idempotency key for ambiguous retries, and
+only then persist the provider request ID. Public integration remains blocked
+until the provider tariff, positive spend cap, and Owner approval are confirmed.
