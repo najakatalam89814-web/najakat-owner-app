@@ -107,6 +107,22 @@ test("attempt count cannot change after a challenge is consumed or invalidated",
   );
 });
 
+test("terminal challenge transitions cannot be combined with an attempt increment", () => {
+  insertChallenge("challenge-consume-atomic-000001", "provider-request-8", "8095915186");
+  assert.throws(
+    () => db.prepare("UPDATE diotp_registration_challenges SET attempts = 1, consumed_at = ? WHERE id = ?")
+      .run("2027-01-02T10:00:00.000Z", "challenge-consume-atomic-000001"),
+    /lifecycle transition/,
+  );
+
+  insertChallenge("challenge-invalidate-atomic-00001", "provider-request-9", "8095915187");
+  assert.throws(
+    () => db.prepare("UPDATE diotp_registration_challenges SET attempts = 1, invalidated_at = ? WHERE id = ?")
+      .run("2027-01-02T10:00:00.000Z", "challenge-invalidate-atomic-00001"),
+    /lifecycle transition/,
+  );
+});
+
 test("database rejects consuming a challenge after five failed attempts", () => {
   insertChallenge("challenge-attempt-limit-00000001", "provider-request-7", "8095915185");
   const recordFailedAttempt = db.prepare(
