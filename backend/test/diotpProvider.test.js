@@ -215,18 +215,22 @@ test("send refuses provider calls when the provider is disabled", async () => {
   const previous = process.env.DIOTP_ENABLED;
   process.env.DIOTP_ENABLED = "false";
   let called = false;
-  await assert.rejects(
-    sendDiOtpRegistrationCode({
-      phone: "8095915180",
-      purpose: "CUSTOMER_REGISTRATION",
-      idempotencyKey: "registration-test-key-008",
-      apiKey: "test-only-secret",
-      reserveSpend,
-      fetchImpl: async () => { called = true; },
-    }),
-    (error) => error.code === "PROVIDER_DISABLED",
-  );
-  process.env.DIOTP_ENABLED = previous;
+  try {
+    await assert.rejects(
+      sendDiOtpRegistrationCode({
+        phone: "8095915180",
+        purpose: "CUSTOMER_REGISTRATION",
+        idempotencyKey: "registration-test-key-008",
+        apiKey: "test-only-secret",
+        reserveSpend,
+        fetchImpl: async () => { called = true; },
+      }),
+      (error) => error.code === "PROVIDER_DISABLED",
+    );
+  } finally {
+    if (previous === undefined) delete process.env.DIOTP_ENABLED;
+    else process.env.DIOTP_ENABLED = previous;
+  }
   assert.equal(called, false);
 });
 
