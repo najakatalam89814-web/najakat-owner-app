@@ -245,3 +245,23 @@ test("send refuses provider calls when spend reservation is denied", async () =>
   );
   assert.equal(called, false);
 });
+
+test("verify refuses provider calls when the provider is disabled", async () => {
+  const previous = process.env.DIOTP_ENABLED;
+  process.env.DIOTP_ENABLED = "false";
+  let called = false;
+  try {
+    await assert.rejects(
+      verifyDiOtpRegistrationCode({
+        requestId: "req_test_123",
+        code: "123456",
+        apiKey: "test-only-secret",
+        fetchImpl: async () => { called = true; },
+      }),
+      (error) => error instanceof DiOtpProviderError && error.code === "PROVIDER_DISABLED",
+    );
+  } finally {
+    process.env.DIOTP_ENABLED = previous;
+  }
+  assert.equal(called, false);
+});
