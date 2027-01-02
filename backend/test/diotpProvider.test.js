@@ -97,3 +97,58 @@ test("verify rejects malformed codes before network access", async () => {
   );
   assert.equal(called, false);
 });
+
+test("send rejects invalid Indian phone numbers before network access", async () => {
+  let called = false;
+  await assert.rejects(
+    sendDiOtpRegistrationCode({
+      phone: "1234567890",
+      purpose: "CUSTOMER_REGISTRATION",
+      idempotencyKey: "registration-test-key-004",
+      apiKey: "test-only-secret",
+      fetchImpl: async () => { called = true; },
+    }),
+    (error) => error.code === "INVALID_PHONE",
+  );
+  assert.equal(called, false);
+});
+
+test("send rejects unsupported registration purposes before network access", async () => {
+  let called = false;
+  await assert.rejects(
+    sendDiOtpRegistrationCode({
+      phone: "8095915180",
+      purpose: "PASSWORD_RESET",
+      idempotencyKey: "registration-test-key-005",
+      apiKey: "test-only-secret",
+      fetchImpl: async () => { called = true; },
+    }),
+    (error) => error.code === "INVALID_PURPOSE",
+  );
+  assert.equal(called, false);
+});
+
+test("send maps an ambiguous network failure without exposing request details", async () => {
+  await assert.rejects(
+    sendDiOtpRegistrationCode({
+      phone: "8095915180",
+      purpose: "CUSTOMER_REGISTRATION",
+      idempotencyKey: "registration-test-key-006",
+      apiKey: "test-only-secret",
+      fetchImpl: async () => { throw new Error("sensitive transport detail"); },
+    }),
+    (error) => error.code === "PROVIDER_NETWORK_ERROR" && !error.message.includes("sensitive"),
+  );
+});
+
+test("verify maps expired provider codes", async () => {
+  await assert.rejects(
+    verifyDiOtpRegistrationCode({
+      requestId: "req_test_123",
+      code: "123456",
+      apiKey: "test-only-secret",
+      fetchImpl: async () => ({ ok: false, status: 410, json: async () => ({ error: "expired" }) }),
+    }),
+    (error) => error.code === "PROVIDER_CODE_EXPIRED" && error.status === 410,
+  );
+});
