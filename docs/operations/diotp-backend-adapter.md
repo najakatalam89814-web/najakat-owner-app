@@ -161,3 +161,105 @@ Implementation sequence for the shared Android activity:
 5. Test all four Gradle flavor variants and backend integration together before blocking legacy endpoints.
 
 Current limitation: the repository's Android module has one shared MainActivity and four Gradle flavors, not four independently implemented app modules. Registration changes need role-aware testing across all flavors, even though the shared source is changed once. This audit is documentation only and does not change app behavior or send SMS.
+
+
+## Proposed backend-to-Android API contract (implementation checklist)
+
+This is a proposed contract for the coordinated cutover, not a claim that these
+routes already exist. Keep the route names and response shapes stable once
+implementation begins; Android must never contact DiOTP directly.
+
+### Start a registration challenge
+
+`POST /api/v1/auth/registration-otp/start`
+
+Request JSON:
+```json
+{
+  "role": "CUSTOMER",
+  "fullName": "Example Customer",
+  "phone": "9876543210",
+  "password": "a-long-password"
+}
+```
+
+For SELLER, also require `businessName`, `pickupAddress`, and `serviceArea`.
+For DELIVERY, also require `vehicleType`, `serviceArea`, and accept optional
+`vehicleNumber`. Reject unknown fields and reject OWNER as a self-registration
+role. Validate the complete role-specific payload before reserving spend or
+contacting the provider.
+
+Success response (never include the provider request ID, OTP, password, or
+password hash):
+```json
+{
+  "success": true,
+  "challengeId": "opaque-server-generated-id",
+  "expiresAt": "ISO-8601 timestamp",
+  "resendAfter": "ISO-8601 timestamp"
+}
+```
+
+### Resend a registration challenge
+
+`POST /api/v1/auth/registration-otp/resend`
+
+Request JSON:
+```json
+{
+  "challengeId": "opaque-server-generated-id",
+  "phone": "9876543210",
+  "role": "CUSTOMER"
+}
+```
+
+Enforce the stored resend cooldown, the phone/IP hourly limits, duplicate
+account checks, and the approved spend reservation. A retry after an ambiguous
+provider timeout must reuse the exact same idempotency key for the same send
+operation; a deliberate new resend is a new operation and must reserve a new
+cost. Do not invalidate the previous usable challenge until a replacement
+provider request has succeeded and the new challenge is durably stored.
+
+### Verify and complete registration
+
+`POST /api/v1/auth/registration-otp/verify`
+
+Request JSON:
+```json
+{
+  "challengeId": "opaque-server-generated-id",
+  "phone": "9876543210",
+  "role": "CUSTOMER",
+  "code": "123456"
+}
+```
+
+On a valid CUSTOMER code, create the active customer account and issue the
+same `user`, `accessToken`, `tokenType`, and `expiresIn` fields currently
+expected by the Android CUSTOMER login flow. On valid SELLER or DELIVERY code,
+create the inactive account and profile with `approvalStatus: "PENDING"` and
+`loginEnabled: false`; do not issue an access token. Account/profile creation
+and challenge consumption must be one synchronous SQLite transaction.
+
+### Required shared error behavior
+
+Return a stable `success: false` response with a safe user-facing message for
+invalid/expired/consumed challenge, incorrect code, rate limit, duplicate
+phone, provider trial restriction, provider unavailable, and spend cap reached.
+Do not return raw provider response bodies, internal exception text, request
+IDs, or secret/configuration values. Keep provider failures distinguishable in
+server-side structured logs without logging OTPs or full request payloads.
+
+### Cutover guardrails
+
+- Keep the three existing legacy registration endpoints unchanged until all
+  three Android flavors call and pass integration tests against the new flow.
+- Before cutover, add negative tests that the legacy CUSTOMER endpoint cannot
+  create an active unverified account or issue a token; test SELLER/DELIVERY
+  pending approval separately.
+- Add backend route integration tests for all roles, resend cooldown, duplicate
+  phone races, IP/phone throttles, provider trial restriction, spend-cap denial,
+  provider timeout/idempotent retry, wrong-code lockout, and transaction
+  rollback.
+- This contract is documentation only. It does not mount routes, enable DiOTP,
+  or send SMS.
