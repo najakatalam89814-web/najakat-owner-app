@@ -25,7 +25,7 @@ export function createDiOtpSpendReservation({ db, ipAddress, now = () => new Dat
     if (!Number.isSafeInteger(costPerSmsPaise) || costPerSmsPaise <= 0 ||
         !Number.isSafeInteger(maxSpendPaise) || maxSpendPaise <= 0 ||
         costPerSmsPaise > maxSpendPaise ||
-        typeof phone !== "string" || !/^[6-9]\\d{9}$/.test(phone) ||
+        typeof phone !== "string" || !/^[6-9]\d{9}$/.test(phone) ||
         !PURPOSES.has(purpose) ||
         typeof idempotencyKey !== "string" || idempotencyKey.length < 16 || idempotencyKey.length > 120) {
       return false;
