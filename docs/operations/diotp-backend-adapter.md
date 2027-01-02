@@ -57,3 +57,28 @@ the migration. Route integration must reserve spend before sending, reuse the
 same idempotency key on ambiguous retries, verify with DiOTP, and atomically
 consume the challenge with account/profile creation. Seller and Delivery
 accounts must remain inactive and pending Owner approval.
+
+
+## Provider challenge service layer
+
+`backend/src/services/diotpRegistrationChallengeService.js` now provides the
+server-side lifecycle primitives for provider-backed registration:
+
+- Create a challenge after a successful provider send, encrypting the pending
+  registration payload with the existing AES-256-GCM payload encryption service.
+- Keep the provider request ID server-side; it is not returned in the create
+  result intended for an API response.
+- Read a live challenge for trusted server-side verification, including the
+  provider request ID needed for the DiOTP verify call.
+- Increment failed verification attempts, or atomically consume a verified
+  challenge with synchronous account/profile creation.
+- Roll back challenge consumption if account/profile creation throws.
+- Invalidate an earlier active challenge when a replacement is created.
+
+The service requires the existing `PHONE_OTP_HMAC_SECRET` for hashing request-IP
+metadata and the existing registration payload encryption key configuration.
+It is not mounted to public routes. A future route must call the provider outside
+the SQLite transaction, apply the approved spend reservation before sending,
+and only then persist the provider request ID. Public integration remains
+blocked until the provider tariff, positive spend cap, and owner approval are
+confirmed.
