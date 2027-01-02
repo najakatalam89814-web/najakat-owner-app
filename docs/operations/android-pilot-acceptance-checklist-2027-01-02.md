@@ -46,3 +46,11 @@ For every step record: PASS / FAIL / NOT TESTED, APK build number, phone model +
 
 ## Pilot gate
 Do not announce district-wide coverage or accept real paid orders until the real-device end-to-end test passes, active localities are verified, payment collection/reconciliation is operational, and support/escalation procedures are tested. Start with a small controlled parcel-only pilot.
+
+## Additional account-security finding — registration phone verification
+- The Android registration screen clearly tells the user that mobile OTP is not currently sent and phone ownership is not verified.
+- Backend customer self-registration nevertheless creates an active CUSTOMER account and returns an access token immediately. Login also does not require `phone_verified_at`.
+- Seller and Delivery Partner accounts remain inactive pending Owner approval, but their submitted mobile numbers are also not OTP-verified.
+- This is a known, explicit trust limitation: a correctly formatted number is not proof that the registrant controls that number. Do not describe registration as OTP-verified or treat the number as verified customer identity.
+- Before open public launch, add and test a real provider-backed phone verification flow, then enforce verified-phone status server-side for the intended account actions. Keep the production SMS feature disabled until a provider adapter, privacy/cost review, and owner approval are complete.
+- Until then, use controlled test accounts for device acceptance. If a small real-world pilot is separately approved, manually confirm participant contact details outside the app and keep the pilot limited; do not represent that manual check as app-based OTP verification.
