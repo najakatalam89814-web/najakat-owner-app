@@ -117,3 +117,17 @@ break existing registration clients. The secure cutover must be coordinated:
 
 Until that coordinated cutover is complete, this backend must not be described
 as having mandatory phone-verified registration. No SMS was sent by this audit.
+
+
+### Existing regression coverage
+
+The base-branch test file `backend/test/authLogin.test.js` currently contains
+an explicit test named `legacy customer registration remains unverified until
+OTP cutover`. It demonstrates that the legacy customer registration endpoint
+returns an access token and that the unverified account can log in. This is
+intentional visibility of the known gap, not evidence that OTP is enforced.
+When the coordinated cutover lands, replace this transitional expectation with
+negative assertions: legacy registration must not create an active account or
+issue a token, and login must reject accounts whose phone verification is not
+complete. Keep separate positive tests for successful verified CUSTOMER
+registration and pending SELLER/DELIVERY registration with Owner approval.
