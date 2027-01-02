@@ -87,3 +87,33 @@ apply the approved spend reservation before sending, call the provider outside
 the SQLite transaction, reuse one idempotency key for ambiguous retries, and
 only then persist the provider request ID. Public integration remains blocked
 until the provider tariff, positive spend cap, and Owner approval are confirmed.
+
+
+## Legacy registration cutover audit (2027-01-02)
+
+A read-only audit of the current base-branch `backend/src/routes/authRoutes.js`
+found that the existing public `POST /register` endpoint creates an active
+CUSTOMER account and returns an access token without phone verification. The
+existing `POST /register-seller` and `POST /register-delivery` endpoints also
+create PENDING accounts without phone verification (they correctly do not issue
+sessions before Owner approval).
+
+This is a confirmed registration-verification bypass in the current legacy
+routes. It is deliberately **not changed in this PR**: immediately requiring
+OTP on these endpoints before the three Android apps have been updated could
+break existing registration clients. The secure cutover must be coordinated:
+
+1. Implement and test the new provider-backed challenge routes, including
+   duplicate-phone checks both when starting and completing registration.
+2. Update CUSTOMER, SELLER, and DELIVERY Android registration flows to start,
+   resend, and verify the challenge, and handle provider trial restrictions.
+3. Ensure CUSTOMER receives a session only after successful phone verification;
+   SELLER and DELIVERY stay inactive/PENDING until Owner approval.
+4. Only after all three clients are compatible, remove or hard-block the legacy
+   unverified registration paths. Do not leave a route that can create an
+   active CUSTOMER account without a verified phone.
+5. Add integration tests proving the old bypass is closed and all role/approval
+   rules remain intact before production release.
+
+Until that coordinated cutover is complete, this backend must not be described
+as having mandatory phone-verified registration. No SMS was sent by this audit.
