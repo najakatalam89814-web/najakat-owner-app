@@ -75,3 +75,25 @@ The current Android screen posts these payloads to the legacy paths `auth/regist
 ### Cutover safety check
 
 The current UI has one shared `showAuthScreen(register)` path across all app flavors. Any OTP UI change therefore needs explicit role checks and physical-device validation for all three registration roles, plus a login regression check for Owner, Customer, Seller and Delivery. Keep the existing legacy endpoints available until that coordinated build is validated; do not mark existing accounts verified as part of the cutover.
+
+
+## Repository implementation audit — 2027-01-02
+
+A fresh source-tree check found that the OTP primitives described above are **not present on the current working branch**:
+- There is no registration challenge service/module, registration challenge table, or registration OTP integration test file in the branch tree.
+- `registrationPayloadCrypto.js` exists and has encryption tests, but encryption alone does not implement challenge creation, HMAC verification, expiry, attempt limits, resend, provider submission, or atomic account creation.
+- The database contains `users.phone_verified_at` and a separate `delivery_otp_challenges` table for parcel handover. The latter must not be reused for registration.
+- `smsNotificationService.js` currently exposes parcel-delivery OTP sending only; it is not a registration OTP adapter.
+- Existing `authLogin.test.js` explicitly confirms that a newly registered unverified customer can receive a token and log in. The three legacy registration endpoints remain active.
+
+**Correction to earlier status wording:** the statement in this document that registration challenge storage and verification primitives are tested is not supported by the current branch source tree. Treat those primitives as **not implemented / not verified** until their source files and dedicated tests exist and pass in CI. The tested payload-encryption helper is a prerequisite only, not an OTP challenge implementation.
+
+### Safe next engineering sequence
+1. Implement isolated registration challenge persistence and HMAC/attempt/expiry logic with a new forward-only database migration; keep parcel delivery OTP data separate.
+2. Add a provider interface that is disabled by default and cannot be enabled by test-only configuration in production. Do not call the paid provider.
+3. Add tests for no-provider fail-closed behavior, wrong/expired/replayed codes, resend rotation, rate limits, duplicate phone, concurrent verification, and atomic profile creation.
+4. Add API handlers and tests while keeping the current Android contract unchanged until the coordinated client work is ready.
+5. Only then implement the shared Android Customer/Seller/Delivery two-step screens and the legacy-route cutover. Preserve a recovery path for existing accounts.
+6. Run backend tests and all four Android build variants before claiming the feature is implemented.
+
+No SMS was sent, no provider was enabled, and no production setting was changed during this audit.
