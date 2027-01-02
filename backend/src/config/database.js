@@ -1123,6 +1123,74 @@ export function initializeDatabase() {
     }).immediate();
   }
 
+
+  // Version 11 stores DiOTP provider request IDs separately from locally generated OTP hashes.
+  // The provider owns OTP generation/verification; this table never stores the OTP itself.
+  const diotpRegistrationChallengeVersion = 11;
+  const diotpRegistrationChallengeApplied = db.prepare(
+    "SELECT 1 FROM schema_migrations WHERE version = ?",
+  ).get(diotpRegistrationChallengeVersion);
+
+  if (!diotpRegistrationChallengeApplied) {
+    db.transaction(() => {
+      db.exec(`
+        CREATE TABLE diotp_registration_challenges (
+          id TEXT PRIMARY KEY CHECK (length(id) BETWEEN 32 AND 80),
+          provider_request_id TEXT NOT NULL UNIQUE CHECK (length(provider_request_id) BETWEEN 1 AND 200),
+          phone TEXT NOT NULL CHECK (length(phone) = 10 AND phone NOT GLOB '*[^0-9]*'),
+          purpose TEXT NOT NULL CHECK (
+            purpose IN ('CUSTOMER_REGISTRATION', 'SELLER_REGISTRATION', 'DELIVERY_REGISTRATION')
+          ),
+          payload_json TEXT NOT NULL,
+          password_hash TEXT NOT NULL,
+          channel TEXT NOT NULL DEFAULT 'sms' CHECK (channel = 'sms'),
+          expires_at TEXT NOT NULL,
+          resend_after TEXT NOT NULL,
+          attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts BETWEEN 0 AND 5),
+          consumed_at TEXT,
+          invalidated_at TEXT,
+          created_ip_hash TEXT NOT NULL CHECK (length(created_ip_hash) = 64),
+          created_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );
+
+        CREATE UNIQUE INDEX idx_diotp_registration_one_active
+          ON diotp_registration_challenges(phone, purpose)
+          WHERE consumed_at IS NULL AND invalidated_at IS NULL;
+
+        CREATE INDEX idx_diotp_registration_expiry
+          ON diotp_registration_challenges(expires_at);
+
+        CREATE TRIGGER diotp_registration_identity_no_update
+        BEFORE UPDATE OF id, provider_request_id, phone, purpose, payload_json,
+          password_hash, channel, expires_at, resend_after, created_ip_hash, created_at
+        ON diotp_registration_challenges
+        BEGIN
+          SELECT RAISE(ABORT, 'DiOTP registration challenge identity is immutable');
+        END;
+
+        CREATE TRIGGER diotp_registration_lifecycle_guard
+        BEFORE UPDATE ON diotp_registration_challenges
+        WHEN NEW.attempts < OLD.attempts
+          OR NEW.attempts > OLD.attempts + 1
+          OR (OLD.consumed_at IS NOT NULL AND NEW.consumed_at IS NOT OLD.consumed_at)
+          OR (OLD.invalidated_at IS NOT NULL AND NEW.invalidated_at IS NOT OLD.invalidated_at)
+          OR (NEW.consumed_at IS NOT NULL AND NEW.invalidated_at IS NOT NULL)
+        BEGIN
+          SELECT RAISE(ABORT, 'Invalid DiOTP registration challenge lifecycle transition');
+        END;
+
+        CREATE TRIGGER diotp_registration_no_delete
+        BEFORE DELETE ON diotp_registration_challenges
+        BEGIN
+          SELECT RAISE(ABORT, 'DiOTP registration challenge history cannot be deleted');
+        END;
+
+        INSERT INTO schema_migrations (version, name)
+        VALUES (11, 'diotp_provider_registration_challenge_storage');
+      `);
+    }).immediate();
+  }
+
   return db;
 }
 
