@@ -108,6 +108,32 @@ test("new challenge invalidates previous active challenge for same phone and pur
   }));
 });
 
+test("malformed stored expiry timestamps are rejected safely", () => {
+  const created = createDiOtpRegistrationChallenge({
+    ...base, providerRequestId: "provider-request-invalid-expiry",
+  });
+  db.prepare("UPDATE diotp_registration_challenges SET invalidated_at = ? WHERE id = ?")
+    .run(new Date(base.now + 1).toISOString(), created.challengeId);
+  db.prepare(`
+    INSERT INTO diotp_registration_challenges
+      (id, provider_request_id, phone, purpose, payload_json, password_hash,
+       expires_at, resend_after, created_ip_hash, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run("invalid-expiry-challenge-00000001", "provider-request-invalid-expiry-2",
+    "8095915180", "CUSTOMER_REGISTRATION", "invalid-envelope", "hash",
+    "not-a-date", new Date(base.now + 60000).toISOString(), "a".repeat(64),
+    new Date(base.now).toISOString());
+  assert.equal(getDiOtpRegistrationChallenge({
+    db, challengeId: "invalid-expiry-challenge-00000001",
+    phone: "8095915180", purpose: "CUSTOMER_REGISTRATION", now: base.now,
+  }), null);
+  assert.equal(finishDiOtpRegistrationVerification({
+    db, challengeId: "invalid-expiry-challenge-00000001",
+    phone: "8095915180", purpose: "CUSTOMER_REGISTRATION",
+    verified: true, now: base.now,
+  }).verified, false);
+});
+
 test.after(() => {
   closeDatabase();
   rmSync(directory, { recursive: true, force: true });
