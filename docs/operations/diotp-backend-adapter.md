@@ -133,3 +133,31 @@ negative assertions: legacy registration must not create an active account or
 issue a token, and login must reject accounts whose phone verification is not
 complete. Keep separate positive tests for successful verified CUSTOMER
 registration and pending SELLER/DELIVERY registration with Owner approval.
+
+
+## Android registration compatibility audit (2027-01-02)
+
+The current Android project is one shared app module with four product flavors: owner, customer, seller, and delivery. All flavors share MainActivity.kt and ApiClient.kt. The current registration UI submits directly to the legacy endpoints below; there are no provider challenge start, resend, or verify calls in the current shared activity.
+
+| App flavor | Current registration endpoint | Current successful response handling |
+| --- | --- | --- |
+| CUSTOMER | POST /api/v1/auth/register | Expects user.role and accessToken, then opens the home screen. |
+| SELLER | POST /api/v1/auth/register-seller | Shows the pending Owner-approval message; does not store a session. |
+| DELIVERY | POST /api/v1/auth/register-delivery | Shows the pending Owner-approval message; does not store a session. |
+| OWNER | No public registration button; login only. | Uses POST /api/v1/auth/login. |
+
+The existing request fields are:
+- CUSTOMER: fullName, phone, password.
+- SELLER: the CUSTOMER fields plus businessName, pickupAddress, and serviceArea.
+- DELIVERY: the CUSTOMER fields plus vehicleType, optional vehicleNumber, and serviceArea.
+
+ApiClient already enforces HTTPS and sends JSON, but does not currently provide a registration challenge workflow. The app must not call DiOTP directly: all provider requests, request IDs, API keys, spend reservations, and OTP verification must remain on the backend.
+
+Implementation sequence for the shared Android activity:
+1. Add backend challenge endpoints and contract tests first; do not change the current endpoints until the new backend contract is deployed in a test environment.
+2. Add CUSTOMER start/resend/verify UI and only open the home screen after the verified-registration response includes the expected CUSTOMER role and access token.
+3. Add SELLER and DELIVERY start/resend/verify UI using their existing extra fields. A successful phone verification must submit an application only; it must not create an active session or bypass Owner approval.
+4. Keep OWNER login-only. Do not add DiOTP registration to the Owner flavor.
+5. Test all four Gradle flavor variants and backend integration together before blocking legacy endpoints.
+
+Current limitation: the repository's Android module has one shared MainActivity and four Gradle flavors, not four independently implemented app modules. Registration changes need role-aware testing across all flavors, even though the shared source is changed once. This audit is documentation only and does not change app behavior or send SMS.
