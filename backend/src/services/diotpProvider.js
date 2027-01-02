@@ -34,6 +34,7 @@ export async function sendDiOtpRegistrationCode({
   idempotencyKey,
   fetchImpl = globalThis.fetch,
   apiKey = process.env.DIOTP_API_KEY,
+  reserveSpend,
 } = {}) {
   const normalizedPhone = normalizePhone(phone);
   if (!ALLOWED_PURPOSES.has(purpose)) {
@@ -47,6 +48,34 @@ export async function sendDiOtpRegistrationCode({
   }
   if (typeof fetchImpl !== "function") {
     throw new DiOtpProviderError("PROVIDER_TRANSPORT_UNAVAILABLE");
+  }
+  if (process.env.DIOTP_ENABLED !== "true") {
+    throw new DiOtpProviderError("PROVIDER_DISABLED");
+  }
+  const costPerSmsPaise = Number(process.env.DIOTP_COST_PER_SMS_PAISE);
+  const maxSpendPaise = Number(process.env.DIOTP_MAX_SPEND_PAISE);
+  if (!Number.isSafeInteger(costPerSmsPaise) || costPerSmsPaise <= 0 ||
+      !Number.isSafeInteger(maxSpendPaise) || maxSpendPaise <= 0 ||
+      costPerSmsPaise > maxSpendPaise) {
+    throw new DiOtpProviderError("SPEND_LIMIT_NOT_CONFIGURED");
+  }
+  if (typeof reserveSpend !== "function") {
+    throw new DiOtpProviderError("SPEND_RESERVATION_REQUIRED");
+  }
+  let reserved;
+  try {
+    reserved = await reserveSpend({
+      costPerSmsPaise,
+      maxSpendPaise,
+      phone: normalizedPhone,
+      purpose,
+      idempotencyKey,
+    });
+  } catch {
+    throw new DiOtpProviderError("SPEND_RESERVATION_FAILED");
+  }
+  if (reserved !== true) {
+    throw new DiOtpProviderError("SPEND_RESERVATION_FAILED");
   }
 
   let response;
