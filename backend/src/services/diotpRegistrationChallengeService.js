@@ -97,7 +97,8 @@ export function getDiOtpRegistrationChallenge({ db, challengeId, phone, purpose,
   const row = db.prepare(
     "SELECT * FROM diotp_registration_challenges WHERE id = ? AND phone = ? AND purpose = ?",
   ).get(challengeId, phone, purpose);
-  if (!row || row.consumed_at || row.invalidated_at || Date.parse(row.expires_at) <= now ||
+  const expiry = row ? Date.parse(row.expires_at) : NaN;
+  if (!row || row.consumed_at || row.invalidated_at || !Number.isFinite(expiry) || expiry <= now ||
       row.attempts >= MAX_ATTEMPTS) return null;
   return Object.freeze({
     challengeId: row.id,
@@ -131,7 +132,8 @@ export function finishDiOtpRegistrationVerification({
     const row = db.prepare(
       "SELECT * FROM diotp_registration_challenges WHERE id = ? AND phone = ? AND purpose = ?",
     ).get(challengeId, phone, purpose);
-    if (!row || row.consumed_at || row.invalidated_at || Date.parse(row.expires_at) <= now ||
+    const expiry = row ? Date.parse(row.expires_at) : NaN;
+    if (!row || row.consumed_at || row.invalidated_at || !Number.isFinite(expiry) || expiry <= now ||
         row.attempts >= MAX_ATTEMPTS) return { verified: false, reason: "INVALID_OR_EXPIRED" };
 
     if (!verified) {
