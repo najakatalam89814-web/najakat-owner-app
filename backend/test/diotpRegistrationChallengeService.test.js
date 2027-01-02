@@ -134,6 +134,37 @@ test("malformed stored expiry timestamps are rejected safely", () => {
   }).verified, false);
 });
 
+
+
+test("fifth failed verification locks the challenge and prevents later success", () => {
+  const created = createDiOtpRegistrationChallenge({ ...base, providerRequestId: "provider-request-test-006" });
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const result = finishDiOtpRegistrationVerification({
+      db, challengeId: created.challengeId, phone: base.phone, purpose: base.purpose,
+      verified: false, now: base.now + attempt + 1,
+    });
+    assert.equal(result.verified, false);
+  }
+  assert.equal(db.prepare("SELECT attempts FROM diotp_registration_challenges WHERE id = ?").get(created.challengeId).attempts, 5);
+  assert.equal(getDiOtpRegistrationChallenge({
+    db, challengeId: created.challengeId, phone: base.phone, purpose: base.purpose, now: base.now + 10,
+  }), null);
+  assert.equal(finishDiOtpRegistrationVerification({
+    db, challengeId: created.challengeId, phone: base.phone, purpose: base.purpose,
+    verified: true, now: base.now + 11,
+  }).verified, false);
+});
+
+test("asynchronous account completion is rejected and challenge consumption rolls back", () => {
+  const created = createDiOtpRegistrationChallenge({ ...base, providerRequestId: "provider-request-test-007" });
+  assert.throws(() => finishDiOtpRegistrationVerification({
+    db, challengeId: created.challengeId, phone: base.phone, purpose: base.purpose,
+    verified: true, now: base.now + 1000, complete: () => Promise.resolve("not-allowed"),
+  }), /Challenge completion must be synchronous/);
+  const row = db.prepare("SELECT consumed_at FROM diotp_registration_challenges WHERE id = ?").get(created.challengeId);
+  assert.equal(row.consumed_at, null);
+});
+
 test.after(() => {
   closeDatabase();
   rmSync(directory, { recursive: true, force: true });
