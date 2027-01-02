@@ -77,41 +77,24 @@ The current Android screen posts these payloads to the legacy paths `auth/regist
 The current UI has one shared `showAuthScreen(register)` path across all app flavors. Any OTP UI change therefore needs explicit role checks and physical-device validation for all three registration roles, plus a login regression check for Owner, Customer, Seller and Delivery. Keep the existing legacy endpoints available until that coordinated build is validated; do not mark existing accounts verified as part of the cutover.
 
 
-## Repository implementation audit — 2027-01-02
+## Verified repository implementation status — 2027-01-02
 
-A fresh source-tree check found that the OTP primitives described above are **not present on the current working branch**:
-- There is no registration challenge service/module, registration challenge table, or registration OTP integration test file in the branch tree.
-- `registrationPayloadCrypto.js` exists and has encryption tests, but encryption alone does not implement challenge creation, HMAC verification, expiry, attempt limits, resend, provider submission, or atomic account creation.
-- The database contains `users.phone_verified_at` and a separate `delivery_otp_challenges` table for parcel handover. The latter must not be reused for registration.
-- `smsNotificationService.js` currently exposes parcel-delivery OTP sending only; it is not a registration OTP adapter.
-- Existing `authLogin.test.js` explicitly confirms that a newly registered unverified customer can receive a token and log in. The three legacy registration endpoints remain active.
+The earlier repository audit paragraphs in this document contained incorrect and contradictory statements about whether the challenge service and database foundation existed. They are superseded by this source-verified status:
 
-**Correction to earlier status wording:** the statement in this document that registration challenge storage and verification primitives are tested is not supported by the current branch source tree. Treat the challenge service and database primitives as **implemented at service level**; do not describe the complete registration OTP feature as live until API routes, provider handling, Android integration, and end-to-end CI/device tests are complete. The tested payload-encryption helper is a prerequisite only, not an OTP challenge implementation.
+- Database migrations 8–10 create `phone_verification_challenges`, append-only `phone_verification_usage`, active-challenge uniqueness/lifecycle constraints, and append-only `phone_verification_spend_reservations`.
+- `backend/src/services/phoneVerificationService.js` and `backend/test/phoneVerificationService.test.js` are present. Service-level tests cover challenge/HMAC lifecycle, expiry and attempt limits, resend rotation, durable phone/IP throttles, atomic consumption/rollback, and fail-closed provider behavior.
+- `backend/src/routes/authRoutes.js` does not yet expose the registration challenge start, resend, and verify endpoints.
+- `sendRegistrationOtp` deliberately returns unavailable because there is no reviewed provider-specific adapter. Registration SMS is not enabled and no paid provider has been connected.
+- Android Customer, Seller and Delivery registration still uses the legacy endpoints listed above. Existing customer registration can still create an active unverified account and return a session; Seller/Delivery remain inactive pending Owner approval, which is not phone verification.
+
+Therefore, the accurate boundary is: **database foundation + challenge lifecycle service + service-level tests exist; end-to-end registration OTP is not implemented or live.** Do not tell users an OTP was sent or a phone number was verified unless a real provider accepted the send and the verify transaction succeeded.
 
 ### Safe next engineering sequence
-1. Implement isolated registration challenge persistence and HMAC/attempt/expiry logic with a new forward-only database migration; keep parcel delivery OTP data separate.
-2. Add a provider interface that is disabled by default and cannot be enabled by test-only configuration in production. Do not call the paid provider.
-3. Add tests for no-provider fail-closed behavior, wrong/expired/replayed codes, resend rotation, rate limits, duplicate phone, concurrent verification, and atomic profile creation.
-4. Add API handlers and tests while keeping the current Android contract unchanged until the coordinated client work is ready.
-5. Only then implement the shared Android Customer/Seller/Delivery two-step screens and the legacy-route cutover. Preserve a recovery path for existing accounts.
-6. Run backend tests and all four Android build variants before claiming the feature is implemented.
 
-No SMS was sent, no provider was enabled, and no production setting was changed during this audit.
+1. Add and test API start/resend/verify handlers around the existing service, without changing legacy Android endpoints.
+2. Use a test-only fake provider in isolated tests; ensure it cannot be enabled in production. Keep real SMS disabled.
+3. Test provider acceptance/rejection/timeout, challenge invalidation, duplicate phone, rate limits, expiry, replay, concurrency, and atomic account creation.
+4. Implement coordinated Customer/Seller/Delivery Android OTP states only after a reviewed provider adapter is available and the server contract is stable. Do not ship an OTP screen that cannot actually send a code.
+5. Cut over legacy routes only after all three app flows, backend tests, four-app builds, and physical-device checks pass.
 
-
-## Follow-up correction — schema migrations rechecked (2027-01-02)
-
-The prior audit above incorrectly stated that registration challenge persistence and spend tables were absent. A fresh line-by-line inspection of `backend/src/config/database.js` found migration versions 8–10 already create:
-- `phone_verification_challenges` with salted-HMAC field, expiry, resend time, attempts, consumed and invalidated timestamps, and encrypted-payload storage field;
-- append-only `phone_verification_usage` event ledger with update/delete guards;
-- a partial unique index limiting each phone/purpose to one active challenge and lifecycle-integrity triggers;
-- append-only `phone_verification_spend_reservations` with unique request keys and update/delete guards.
-
-This is a meaningful database foundation, but it is not a working OTP flow. The current branch contains the challenge lifecycle service and dedicated service-level tests, but the registration API routes and Android UI integration are still missing. The correct status is: **database foundation present; challenge lifecycle service and registration endpoints not yet verified/implemented**. The earlier claim that no challenge table exists is withdrawn. Continue with source-backed checks and keep SMS disabled.
-
-
-## Follow-up correction — service and tests found (2027-01-02)
-
-The previous correction was incomplete: `backend/src/services/phoneVerificationService.js` and `backend/test/phoneVerificationService.test.js` are present in the branch. The service implements six-digit random codes, challenge-bound HMAC, timing-safe verification, encrypted pending payloads, expiry, attempt limits, resend rotation, durable phone/IP usage throttles, atomic consume callback, and append-only spend reservations. The service test file exercises these primitives, including rollback and fail-closed provider behaviour.
-
-**Accurate current boundary:** schema + service primitives + service-level tests exist. The start/resend/verify registration HTTP endpoints are not wired in `authRoutes.js`; `sendRegistrationOtp` deliberately returns unavailable because no reviewed provider adapter exists; Android still uses legacy registration endpoints. No claim of end-to-end OTP registration or verified public onboarding is justified yet.
+No SMS was sent, no provider was enabled, and no production setting was changed during this documentation correction.
