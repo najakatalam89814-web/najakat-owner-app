@@ -23,6 +23,23 @@ function validContext({ db, phone, purpose, ipAddress, now }) {
 }
 
 /**
+ * Run before contacting the paid SMS provider. This catches missing or invalid
+ * encryption/HMAC secrets before an OTP can be sent but not persisted.
+ */
+export function assertDiOtpRegistrationChallengeReady({ ipAddress }) {
+  if (typeof ipAddress !== "string" || ipAddress.length < 1) {
+    throw new TypeError("A trusted client IP address is required.");
+  }
+  hashIp(ipAddress);
+  encryptRegistrationPayload({}, {
+    challengeId: "diotp-preflight-check",
+    phone: "9000000000",
+    purpose: "CUSTOMER_REGISTRATION",
+  });
+  return true;
+}
+
+/**
  * Persist the provider request ID only after DiOTP accepts the send request.
  * The encrypted pending registration payload is bound to the new challenge ID.
  */
