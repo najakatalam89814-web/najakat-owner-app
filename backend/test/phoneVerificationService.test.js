@@ -173,6 +173,29 @@ test("challenge creation rejects invalid timestamps before writing to the databa
   ).get(base.phone).count, 0);
 });
 
+test("OTP consume and resend reject empty or oversized challenge IDs", () => {
+  const now = Date.now();
+  const phone = "9876543290";
+  const challenge = createRegistrationChallengeRecord({
+    db, phone, purpose: "CUSTOMER_REGISTRATION", payload: {},
+    passwordHash: "challenge-id-boundary-hash", ipAddress: "192.0.2.190",
+    code: "909090", now,
+  });
+  for (const challengeId of ["", "x".repeat(81)]) {
+    assert.deepEqual(consumeRegistrationChallenge({
+      db, challengeId, phone, purpose: "CUSTOMER_REGISTRATION",
+      code: "909090", now: now + 1000,
+    }), { verified: false, reason: "INVALID_OR_EXPIRED" });
+    assert.throws(() => resendRegistrationChallenge({
+      db, challengeId, phone, purpose: "CUSTOMER_REGISTRATION",
+      ipAddress: "192.0.2.190", code: "909091", now: now + 61000,
+    }), /Invalid OTP resend request/);
+  }
+  assert.equal(db.prepare(
+    "SELECT consumed_at FROM phone_verification_challenges WHERE id = ?",
+  ).get(challenge.challengeId).consumed_at, null);
+});
+
 test("challenge verification increments failed attempts and consumes a valid code once", () => {
   const now = Date.now();
   const code = "004271";
