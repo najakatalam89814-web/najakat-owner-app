@@ -62,7 +62,10 @@ test("fails closed for invalid inputs and missing HMAC secret", () => {
   assert.equal(reserve({ ...base, purpose: "PASSWORD_RESET", idempotencyKey: "diotp-spend-test-key-0005" }), false);
   const secret = process.env.PHONE_OTP_HMAC_SECRET;
   delete process.env.PHONE_OTP_HMAC_SECRET;
-  assert.throws(() => createDiOtpSpendReservation({ db, ipAddress: "127.0.0.1" }), /PHONE_OTP_HMAC_SECRET/);
+  assert.throws(() => reserve({
+    ...base,
+    idempotencyKey: "diotp-spend-test-key-0006",
+  }), /PHONE_OTP_HMAC_SECRET/);
   process.env.PHONE_OTP_HMAC_SECRET = secret;
 });
 
