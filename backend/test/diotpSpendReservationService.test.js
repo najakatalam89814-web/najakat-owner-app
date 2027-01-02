@@ -69,6 +69,44 @@ test("fails closed for invalid inputs and missing HMAC secret", () => {
   process.env.PHONE_OTP_HMAC_SECRET = secret;
 });
 
+
+test("keeps reserved budget consumed after an ambiguous provider outcome", () => {
+  const uncertain = {
+    ...base,
+    costPerSmsPaise: 50,
+    idempotencyKey: "diotp-spend-test-key-0007",
+  };
+  assert.equal(reserve(uncertain), true);
+  assert.equal(reserve(uncertain), true);
+  assert.equal(reserve({
+    ...base,
+    costPerSmsPaise: 1,
+    idempotencyKey: "diotp-spend-test-key-0008",
+  }), false);
+  assert.equal(
+    db.prepare("SELECT SUM(estimated_cost_paise) AS total FROM phone_verification_spend_reservations").get().total,
+    100,
+  );
+});
+
+test("database prevents edits and deletion of the spend ledger", () => {
+  assert.throws(
+    () => db.prepare("UPDATE phone_verification_spend_reservations SET estimated_cost_paise = 1 WHERE request_key = ?")
+      .run(base.idempotencyKey),
+    /append-only/,
+  );
+  assert.throws(
+    () => db.prepare("DELETE FROM phone_verification_spend_reservations WHERE request_key = ?")
+      .run(base.idempotencyKey),
+    /cannot be deleted/,
+  );
+  assert.equal(
+    db.prepare("SELECT estimated_cost_paise FROM phone_verification_spend_reservations WHERE request_key = ?")
+      .get(base.idempotencyKey).estimated_cost_paise,
+    25,
+  );
+});
+
 test.after(() => {
   closeDatabase();
   rmSync(directory, { recursive: true, force: true });
