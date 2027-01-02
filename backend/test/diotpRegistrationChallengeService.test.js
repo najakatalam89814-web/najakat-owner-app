@@ -12,11 +12,24 @@ process.env.REGISTRATION_PAYLOAD_ENCRYPTION_KEY = Buffer.from("01234567890123456
 
 const { db, initializeDatabase, closeDatabase } = await import("../src/config/database.js");
 const {
+  assertDiOtpRegistrationChallengeReady,
   createDiOtpRegistrationChallenge,
   getDiOtpRegistrationChallenge,
   finishDiOtpRegistrationVerification,
 } = await import("../src/services/diotpRegistrationChallengeService.js");
 initializeDatabase();
+
+test("preflight rejects missing security secrets before provider send", () => {
+  const hmacSecret = process.env.PHONE_OTP_HMAC_SECRET;
+  const encryptionKey = process.env.REGISTRATION_PAYLOAD_ENCRYPTION_KEY;
+  delete process.env.PHONE_OTP_HMAC_SECRET;
+  assert.throws(() => assertDiOtpRegistrationChallengeReady({ ipAddress: "127.0.0.1" }), /PHONE_OTP_HMAC_SECRET/);
+  process.env.PHONE_OTP_HMAC_SECRET = hmacSecret;
+  delete process.env.REGISTRATION_PAYLOAD_ENCRYPTION_KEY;
+  assert.throws(() => assertDiOtpRegistrationChallengeReady({ ipAddress: "127.0.0.1" }), /REGISTRATION_PAYLOAD_ENCRYPTION_KEY/);
+  process.env.REGISTRATION_PAYLOAD_ENCRYPTION_KEY = encryptionKey;
+  assert.equal(assertDiOtpRegistrationChallengeReady({ ipAddress: "127.0.0.1" }), true);
+});
 
 const base = {
   db,
