@@ -40,6 +40,10 @@ test("registration OTP HMAC is bound to challenge and phone and verifies safely"
   assert.equal(verifyRegistrationOtp(challengeId, "9876543211", code, digest), false);
   assert.equal(verifyRegistrationOtp(challengeId, phone, "not-six", digest), false);
   assert.equal(verifyRegistrationOtp(challengeId, phone, code, "not-a-hash"), false);
+  assert.equal(verifyRegistrationOtp("", phone, code, digest), false);
+  assert.equal(verifyRegistrationOtp(challengeId, "12345", code, digest), false);
+  assert.throws(() => hashRegistrationOtp("", phone, code), /Invalid OTP challenge identity or code/);
+  assert.throws(() => hashRegistrationOtp(challengeId, "12345", code), /Invalid OTP challenge identity or code/);
 });
 
 test("registration OTP policy defines expiry, cooldown, attempt and hourly limits", () => {
