@@ -1161,7 +1161,7 @@ class MainActivity : Activity() {
                 try {
                     startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:${NajakatCompanyContact.PHONE}")))
                 } catch (_: android.content.ActivityNotFoundException) {
-                    android.widget.Toast.makeText(this, "फोन करने के लिए कोई डायलर ऐप उपलब्ध नहीं है।", android.widget.Toast.LENGTH_LONG).show()
+                    android.widget.Toast.makeText(this@MainActivity, "फोन करने के लिए कोई डायलर ऐप उपलब्ध नहीं है।", android.widget.Toast.LENGTH_LONG).show()
                 }
             }
         }
@@ -1173,7 +1173,7 @@ class MainActivity : Activity() {
                 try {
                     startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(NajakatCompanyContact.WHATSAPP_URL)))
                 } catch (_: android.content.ActivityNotFoundException) {
-                    android.widget.Toast.makeText(this, "WhatsApp खोलने के लिए कोई उपयुक्त ऐप उपलब्ध नहीं है।", android.widget.Toast.LENGTH_LONG).show()
+                    android.widget.Toast.makeText(this@MainActivity, "WhatsApp खोलने के लिए कोई उपयुक्त ऐप उपलब्ध नहीं है।", android.widget.Toast.LENGTH_LONG).show()
                 }
             }
         }
