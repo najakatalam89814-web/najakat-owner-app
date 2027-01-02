@@ -163,6 +163,39 @@ test("verify maps expired provider codes", async () => {
 });
 
 
+
+
+test("verify maps authentication, rate-limit, and provider outage responses", async (t) => {
+  const cases = [
+    [401, "PROVIDER_UNAUTHORIZED"],
+    [429, "PROVIDER_RATE_LIMITED"],
+    [503, "PROVIDER_TEMPORARILY_UNAVAILABLE"],
+  ];
+  for (const [status, code] of cases) {
+    await t.test(String(status), async () => {
+      await assert.rejects(
+        verifyDiOtpRegistrationCode({
+          requestId: "req_test_123",
+          code: "123456",
+          apiKey: "test-only-secret",
+          fetchImpl: async () => ({ ok: false, status, json: async () => ({ error: "provider detail" }) }),
+        }),
+        (error) => error instanceof DiOtpProviderError && error.code === code && error.status === status,
+      );
+    });
+  }
+});
+
+test("verify treats a non-true provider result as unverified", async () => {
+  const result = await verifyDiOtpRegistrationCode({
+    requestId: "req_test_123",
+    code: "123456",
+    apiKey: "test-only-secret",
+    fetchImpl: async () => ({ ok: true, status: 200, json: async () => ({ verified: "true" }) }),
+  });
+  assert.deepEqual(result, { verified: false });
+});
+
 test("send refuses to call provider without an explicit spend reservation", async () => {
   let called = false;
   await assert.rejects(
