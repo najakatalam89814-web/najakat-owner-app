@@ -113,6 +113,27 @@ test("OTP resend rejects invalid timestamps without changing the active challeng
   assert.equal(current.consumed_at, null);
 });
 
+test("challenge creation rejects non-object, circular and oversized payloads before writing", () => {
+  const phone = "9876543287";
+  const base = {
+    db, phone, purpose: "CUSTOMER_REGISTRATION",
+    passwordHash: "payload-validation-hash", ipAddress: "192.0.2.187", code: "878787",
+  };
+  const circular = {};
+  circular.self = circular;
+  const oversized = { fullName: "x".repeat(17 * 1024) };
+
+  for (const payload of ["not-an-object", ["array"], null, circular, oversized]) {
+    assert.throws(
+      () => createRegistrationChallengeRecord({ ...base, payload }),
+      /payload|JSON|16 KB/i,
+    );
+  }
+  assert.equal(db.prepare(
+    "SELECT COUNT(*) AS count FROM phone_verification_challenges WHERE phone = ?",
+  ).get(phone).count, 0);
+});
+
 test("challenge creation rejects invalid timestamps before writing to the database", () => {
   const base = {
     db, phone: "9876543288", purpose: "CUSTOMER_REGISTRATION",
