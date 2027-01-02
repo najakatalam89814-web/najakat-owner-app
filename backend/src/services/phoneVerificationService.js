@@ -65,7 +65,7 @@ export function consumeRegistrationChallenge({
   db, challengeId, phone, purpose, code, now = Date.now(), complete,
 }) {
   if (!db || !Number.isFinite(now) || !Number.isFinite(new Date(now).getTime()) ||
-      typeof challengeId !== "string" || !/^\d{10}$/.test(phone) ||
+      typeof challengeId !== "string" || challengeId.length < 1 || challengeId.length > 80 || !/^\d{10}$/.test(phone) ||
       !PURPOSES.has(purpose) || !/^\d{6}$/.test(code) ||
       (complete !== undefined && (typeof complete !== "function" || complete.constructor?.name === "AsyncFunction"))) {
     return { verified: false, reason: "INVALID_OR_EXPIRED" };
@@ -245,7 +245,7 @@ export function createRegistrationChallengeRecord({ db, phone, purpose, payload,
 
 export function resendRegistrationChallenge({ db, challengeId, phone, purpose, ipAddress, code, now = Date.now() }) {
   if (!db || !Number.isFinite(now) || !Number.isFinite(new Date(now).getTime()) ||
-      typeof challengeId !== "string" || !/^\d{10}$/.test(phone) ||
+      typeof challengeId !== "string" || challengeId.length < 1 || challengeId.length > 80 || !/^\d{10}$/.test(phone) ||
       !PURPOSES.has(purpose) || typeof ipAddress !== "string" || !ipAddress ||
       !/^\d{6}$/.test(code)) throw new TypeError("Invalid OTP resend request.");
 
