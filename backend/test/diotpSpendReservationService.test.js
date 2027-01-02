@@ -51,7 +51,7 @@ test("enforces the maximum approved spend across all reservations", () => {
   assert.equal(reserve({
     ...base,
     costPerSmsPaise: 50,
-    maxSpendPaise: 100,
+    maxSpendPaise: 75,
     idempotencyKey: "diotp-spend-test-key-0003",
   }), false);
   assert.equal(db.prepare("SELECT SUM(estimated_cost_paise) AS total FROM phone_verification_spend_reservations").get().total, 50);
