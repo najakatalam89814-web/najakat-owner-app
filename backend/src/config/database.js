@@ -1174,7 +1174,10 @@ export function initializeDatabase() {
           OR NEW.attempts > OLD.attempts + 1
           OR (OLD.consumed_at IS NOT NULL AND NEW.consumed_at IS NOT OLD.consumed_at)
           OR (OLD.invalidated_at IS NOT NULL AND NEW.invalidated_at IS NOT OLD.invalidated_at)
+          OR (OLD.consumed_at IS NOT NULL AND NEW.attempts <> OLD.attempts)
+          OR (OLD.invalidated_at IS NOT NULL AND NEW.attempts <> OLD.attempts)
           OR (NEW.consumed_at IS NOT NULL AND NEW.invalidated_at IS NOT NULL)
+          OR (NEW.consumed_at IS NOT NULL AND OLD.attempts >= 5)
         BEGIN
           SELECT RAISE(ABORT, 'Invalid DiOTP registration challenge lifecycle transition');
         END;
