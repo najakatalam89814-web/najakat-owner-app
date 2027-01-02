@@ -7,6 +7,12 @@ import {
   verifyDiOtpRegistrationCode,
 } from "../src/services/diotpProvider.js";
 
+process.env.DIOTP_ENABLED = "true";
+process.env.DIOTP_COST_PER_SMS_PAISE = "25";
+process.env.DIOTP_MAX_SPEND_PAISE = "500";
+const reserveSpend = async ({ costPerSmsPaise, maxSpendPaise }) =>
+  costPerSmsPaise === 25 && maxSpendPaise === 500;
+
 test("send refuses to call provider without a secret", async () => {
   let called = false;
   await assert.rejects(
@@ -29,6 +35,7 @@ test("send uses provider request ID and idempotency key without returning an OTP
     purpose: "CUSTOMER_REGISTRATION",
     idempotencyKey: "registration-test-key-002",
     apiKey: "test-only-secret",
+    reserveSpend,
     fetchImpl: async (url, options) => {
       request = { url, options, body: JSON.parse(options.body) };
       return {
@@ -63,6 +70,7 @@ test("send maps provider trial restriction to a stable error", async () => {
       purpose: "CUSTOMER_REGISTRATION",
       idempotencyKey: "registration-test-key-003",
       apiKey: "test-only-secret",
+      reserveSpend,
       fetchImpl: async () => ({ ok: false, status: 403, json: async () => ({ error: "trial_restricted" }) }),
     }),
     (error) => error.code === "PROVIDER_TRIAL_RESTRICTED" && error.status === 403,
@@ -135,6 +143,7 @@ test("send maps an ambiguous network failure without exposing request details", 
       purpose: "CUSTOMER_REGISTRATION",
       idempotencyKey: "registration-test-key-006",
       apiKey: "test-only-secret",
+      reserveSpend,
       fetchImpl: async () => { throw new Error("sensitive transport detail"); },
     }),
     (error) => error.code === "PROVIDER_NETWORK_ERROR" && !error.message.includes("sensitive"),
@@ -151,4 +160,55 @@ test("verify maps expired provider codes", async () => {
     }),
     (error) => error.code === "PROVIDER_CODE_EXPIRED" && error.status === 410,
   );
+});
+
+
+test("send refuses to call provider without an explicit spend reservation", async () => {
+  let called = false;
+  await assert.rejects(
+    sendDiOtpRegistrationCode({
+      phone: "8095915180",
+      purpose: "CUSTOMER_REGISTRATION",
+      idempotencyKey: "registration-test-key-007",
+      apiKey: "test-only-secret",
+      fetchImpl: async () => { called = true; },
+    }),
+    (error) => error.code === "SPEND_RESERVATION_REQUIRED",
+  );
+  assert.equal(called, false);
+});
+
+test("send refuses provider calls when the provider is disabled", async () => {
+  const previous = process.env.DIOTP_ENABLED;
+  process.env.DIOTP_ENABLED = "false";
+  let called = false;
+  await assert.rejects(
+    sendDiOtpRegistrationCode({
+      phone: "8095915180",
+      purpose: "CUSTOMER_REGISTRATION",
+      idempotencyKey: "registration-test-key-008",
+      apiKey: "test-only-secret",
+      reserveSpend,
+      fetchImpl: async () => { called = true; },
+    }),
+    (error) => error.code === "PROVIDER_DISABLED",
+  );
+  process.env.DIOTP_ENABLED = previous;
+  assert.equal(called, false);
+});
+
+test("send refuses provider calls when spend reservation is denied", async () => {
+  let called = false;
+  await assert.rejects(
+    sendDiOtpRegistrationCode({
+      phone: "8095915180",
+      purpose: "CUSTOMER_REGISTRATION",
+      idempotencyKey: "registration-test-key-009",
+      apiKey: "test-only-secret",
+      reserveSpend: async () => false,
+      fetchImpl: async () => { called = true; },
+    }),
+    (error) => error.code === "SPEND_RESERVATION_FAILED",
+  );
+  assert.equal(called, false);
 });
