@@ -19,6 +19,8 @@ The backend-only DiOTP transport adapter and isolated unit tests are present on 
 - Persist only the provider request ID and required challenge metadata, with a five-minute expiry and maximum five verification attempts enforced by the application. Never log the OTP or request body.
 - A network timeout is ambiguous. Any retry must reuse the exact same idempotency key; never create a fresh key for a retry of the same user action.
 - The adapter maps provider status failures to stable internal error codes and does not expose provider response bodies to clients.
+- Sending is fail-closed: `DIOTP_ENABLED` must be exactly `true`, the configured per-message cost and maximum spend must be positive valid paise values, and the cost must not exceed the cap.
+- Every send must supply a `reserveSpend` callback. It must atomically reserve the message cost against the approved cumulative spend cap using the idempotency key and return exactly `true`; missing, denied, or failed reservations stop the provider call. The route must make reservation retries idempotent and reconcile ambiguous provider timeouts.
 
 ## Trial restriction
 
@@ -35,7 +37,7 @@ The DiOTP free trial is restricted to the phone number verified by the provider 
 
 ## Tests
 
-The tests mock the network and cover missing secrets, request payload and idempotency header, trial restriction mapping, provider verification, and malformed-code rejection. They make no live DiOTP request.
+The tests mock the network and cover missing secrets, provider-disabled state, missing/denied spend reservation, request payload and idempotency header, trial restriction mapping, provider verification, and malformed-code rejection. They make no live DiOTP request.
 
 
 ## Provider-backed registration challenge storage
