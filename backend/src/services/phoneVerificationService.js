@@ -28,12 +28,17 @@ export function createRegistrationOtp() {
 }
 
 export function hashRegistrationOtp(challengeId, phone, code) {
-  if (!/^[0-9]{6}$/.test(code)) throw new TypeError("OTP must be six digits.");
+  if (typeof challengeId !== "string" || challengeId.length < 1 || challengeId.length > 80 ||
+      !/^[0-9]{10}$/.test(phone) || !/^[0-9]{6}$/.test(code)) {
+    throw new TypeError("Invalid OTP challenge identity or code.");
+  }
   return hmac(`NAJAKAT-REGISTRATION-OTP:v1:${challengeId}:${phone}:${code}`);
 }
 
 export function verifyRegistrationOtp(challengeId, phone, code, expectedHmac) {
-  if (!/^[0-9]{6}$/.test(code) || typeof expectedHmac !== "string" || !/^[a-f0-9]{64}$/i.test(expectedHmac)) return false;
+  if (typeof challengeId !== "string" || challengeId.length < 1 || challengeId.length > 80 ||
+      !/^[0-9]{10}$/.test(phone) || !/^[0-9]{6}$/.test(code) ||
+      typeof expectedHmac !== "string" || !/^[a-f0-9]{64}$/i.test(expectedHmac)) return false;
   const actual = Buffer.from(hashRegistrationOtp(challengeId, phone, code), "hex");
   const expected = Buffer.from(expectedHmac, "hex");
   return actual.length === expected.length && timingSafeEqual(actual, expected);
