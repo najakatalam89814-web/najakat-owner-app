@@ -134,6 +134,28 @@ test("challenge creation rejects non-object, circular and oversized payloads bef
   ).get(phone).count, 0);
 });
 
+test("challenge creation rejects toJSON payloads that serialize to non-object JSON", () => {
+  const phone = "9876543286";
+  const base = {
+    db, phone, purpose: "CUSTOMER_REGISTRATION",
+    passwordHash: "tojson-validation-hash", ipAddress: "192.0.2.186", code: "868686",
+  };
+  const invalidPayloads = [
+    { toJSON: () => "private string" },
+    { toJSON: () => ["not", "an", "object"] },
+    { toJSON: () => null },
+  ];
+  for (const payload of invalidPayloads) {
+    assert.throws(
+      () => createRegistrationChallengeRecord({ ...base, payload }),
+      /serialize to a JSON object/,
+    );
+  }
+  assert.equal(db.prepare(
+    "SELECT COUNT(*) AS count FROM phone_verification_challenges WHERE phone = ?",
+  ).get(phone).count, 0);
+});
+
 test("challenge creation rejects invalid timestamps before writing to the database", () => {
   const base = {
     db, phone: "9876543288", purpose: "CUSTOMER_REGISTRATION",
