@@ -1903,6 +1903,19 @@ class MainActivity : Activity() {
             ).apply { setPadding(0, dp(18), 0, dp(12)) }
         )
 
+        if (register) {
+            page.addView(
+                makeText(
+                    "महत्वपूर्ण: अभी मोबाइल पर OTP नहीं भेजा जाता। इसलिए रजिस्ट्रेशन मोबाइल नंबर के मालिकाना हक़ की पुष्टि नहीं करता। सही नंबर भरें; OTP सत्यापन सेवा उपलब्ध होने पर अलग से जोड़ी जाएगी।",
+                    13, muted, false
+                ).apply {
+                    setPadding(dp(12), dp(12), dp(12), dp(12))
+                    background = rounded(white, 10)
+                },
+                itemParams()
+            )
+        }
+
         val fields = linkedMapOf<String, EditText>()
         var registrationServiceArea: Spinner? = null
         var registrationVehicleType: Spinner? = null
