@@ -109,8 +109,12 @@ test("attempt count cannot change after a challenge is consumed or invalidated",
 
 test("database rejects consuming a challenge after five failed attempts", () => {
   insertChallenge("challenge-attempt-limit-00000001", "provider-request-7", "8095915185");
-  db.prepare("UPDATE diotp_registration_challenges SET attempts = 5 WHERE id = ?")
-    .run("challenge-attempt-limit-00000001");
+  const recordFailedAttempt = db.prepare(
+    "UPDATE diotp_registration_challenges SET attempts = attempts + 1 WHERE id = ?",
+  );
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    recordFailedAttempt.run("challenge-attempt-limit-00000001");
+  }
   assert.throws(
     () => db.prepare("UPDATE diotp_registration_challenges SET consumed_at = ? WHERE id = ?")
       .run("2027-01-02T10:00:00.000Z", "challenge-attempt-limit-00000001"),
