@@ -36,3 +36,24 @@ The DiOTP free trial is restricted to the phone number verified by the provider 
 ## Tests
 
 The tests mock the network and cover missing secrets, request payload and idempotency header, trial restriction mapping, provider verification, and malformed-code rejection. They make no live DiOTP request.
+
+
+## Provider-backed registration challenge storage
+
+Database migration 11 adds `diotp_registration_challenges`, kept separate from
+`phone_verification_challenges`. DiOTP generates and verifies its own OTP, so
+the local HMAC-code table must not be used for provider-issued codes.
+
+The new table stores only the provider `request_id`, the phone and registration
+purpose, encrypted pending registration payload, password hash, expiry/resend
+timestamps, bounded attempt count, and hashed request-IP metadata. It does not
+store an OTP or an OTP hash. The provider request ID is unique.
+
+SQLite safeguards enforce one active challenge per phone and purpose, immutable
+challenge identity, monotonic attempt counts, one-way consume/invalidate state,
+and append-only challenge history. These are persistence safeguards only:
+there is still no public DiOTP registration route and no SMS is sent by applying
+the migration. Route integration must reserve spend before sending, reuse the
+same idempotency key on ambiguous retries, verify with DiOTP, and atomically
+consume the challenge with account/profile creation. Seller and Delivery
+accounts must remain inactive and pending Owner approval.
