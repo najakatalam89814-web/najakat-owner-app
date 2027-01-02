@@ -74,3 +74,12 @@ The Android app now stores its access token encrypted using AES/GCM with a key h
 ## Release gate
 
 Keep the pull request in Draft. Do not publish or describe these test APKs as production-ready. Before production release, complete working screens and end-to-end role workflows, review session lifecycle, verify production backend and durable storage, implement approved payment/OTP integrations as applicable, configure release signing, and complete a final Release build/test review.
+
+
+## OTP security follow-up — 2027-01-02 (Build #2078)
+
+- Added a 1–80 character challenge-ID boundary to OTP hash/verification, challenge consumption, and resend validation. Regression coverage confirms empty and 81-character IDs are rejected without consuming the valid stored challenge.
+- Exact source commit: `78684e2b8219be939007d2847fd2cf69a6b2e5dd`. GitHub Actions run [#2078](https://github.com/najakatalam89814-web/najakat-owner-app/actions/runs/53236906642) completed successfully: backend syntax checks, complete backend tests, production-container build, all four Android Debug/Test APK builds, checksum-manifest generation, and artifact upload passed.
+- Test artifact `Najakat-Express-Test-APKs`: ID `18441016214`, 10,673,582 bytes, GitHub digest `sha256:f3151241d111750eb4531863fc2439656c51ba098202abe25d551aa87870e27a`; expires 2027-04-02. This is a Debug/Test artifact, not a production-signed release.
+- Important remaining gap: the OTP service primitives are implemented and tested, but registration routes and Android registration screens are not yet wired to a real SMS provider. `sendRegistrationOtp` deliberately fails closed because no reviewed provider adapter is configured. Do not claim customer, seller, or delivery registration phone verification is live; do not enable a paid provider without explicit Owner approval.
+- The next safe implementation step is a feature-flagged backend challenge/verify flow with a test-only adapter isolated from production, end-to-end role tests, and compatibility checks before replacing existing registration behavior. Keep the production send flag disabled until provider, legal/DLT requirements, costs, and Owner approval are complete.
